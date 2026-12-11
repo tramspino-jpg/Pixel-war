@@ -1,0 +1,6 @@
+{
+  "name": "Lands of Blight",
+  "description": "Game hành động sinh tồn pixel-art với hệ thống Tướng, Xe chiến đấu, Kho Súng nâng cấp và kỹ năng đặc biệt riêng biệt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
