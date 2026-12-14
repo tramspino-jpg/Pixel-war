@@ -259,6 +259,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
       newSkillTick: 0.4,
       w10ArsenalTick: 0.3,
       ultra10Tick: 0.85,
+      ultra11Tick: 0.8,
       phoenixCd: 0,
       godChestTimer: 65.0,
       abAutoNukeTimer: 1.25,
@@ -1207,7 +1208,7 @@ function emitIronSpikes(session: GameSession, persist: PersistentState) {
 
 function triggerPlayerDeath(session: GameSession) {
   if (session.dyingTimer > 0 || session.gameOver) return;
-  session.dyingTimer = 2.55;
+  session.dyingTimer = 10.0;
   session.deathBurstDone = false;
   session.deathTombstone = undefined;
   session.screenShake = Math.max(session.screenShake, 4);
@@ -3006,20 +3007,22 @@ function rollSkillStarTier(
   // After defeating the 1st Boss: 5★ rate increases notably, while >5★ (6★–10★) remains very rare!
   const expensiveBoost = isExpensiveHero ? 0.14 : heroUnlockCost >= 50000 ? 0.05 : 0;
   const luck = Math.min(
-    0.24,
-    Math.max(0, (bossKills - 1) * 0.025 + (level - 2) * 0.008 + (wave - 1) * 0.012 + heroStars * 0.01 + expensiveBoost * 0.5)
+    0.28,
+    Math.max(0, (bossKills - 1) * 0.03 + (level - 2) * 0.01 + (wave - 1) * 0.015 + heroStars * 0.012 + expensiveBoost * 0.5)
   );
   const r = Math.random();
 
-  if (bossKills >= 2 && level >= 7 && r > 0.985 - luck * 0.14) return 10;
-  if (bossKills >= 2 && level >= 6 && r > 0.965 - luck * 0.18) return 9;
-  if (bossKills >= 2 && level >= 5 && r > 0.935 - luck * 0.22) return 8;
-  if (level >= 4 && r > 0.895 - luck * 0.25) return 7;
-  if (r > 0.835 - luck * 0.28) return 6;
-  if (r > 0.58 - luck * 0.42) return 5;
-  if (r > 0.38) return 4;
-  if (r > 0.20) return 3;
-  if (r > 0.08) return 2;
+  if (bossKills >= 3 && level >= 10 && r > 0.992 - luck * 0.06) return 12;
+  if (bossKills >= 3 && level >= 8 && r > 0.98 - luck * 0.1) return 11;
+  if (bossKills >= 2 && level >= 7 && r > 0.97 - luck * 0.14) return 10;
+  if (bossKills >= 2 && level >= 6 && r > 0.94 - luck * 0.18) return 9;
+  if (bossKills >= 2 && level >= 5 && r > 0.91 - luck * 0.22) return 8;
+  if (level >= 4 && r > 0.87 - luck * 0.25) return 7;
+  if (r > 0.81 - luck * 0.28) return 6;
+  if (r > 0.55 - luck * 0.42) return 5;
+  if (r > 0.35) return 4;
+  if (r > 0.18) return 3;
+  if (r > 0.07) return 2;
   return 1;
 }
 
@@ -3035,7 +3038,7 @@ function triggerLevelUp(session: GameSession, persist: PersistentState, cb: Engi
   const isExpensiveHero = heroUnlockCost >= 100000;
   const bossKills = session.bossKills || 0;
 
-  // Before 1st Boss kill: lock maxAllowedStar to 2★! Once 1st Boss dies, unlock 5★, then 6★-10★ progressively.
+  // Before 1st Boss kill: lock maxAllowedStar to 2★! Once 1st Boss dies, unlock 5★, then 6★-12★ progressively.
   const maxAllowedStar: SkillStarTier =
     bossKills < 1
       ? 2
@@ -3045,7 +3048,9 @@ function triggerLevelUp(session: GameSession, persist: PersistentState, cb: Engi
         : 5
       : bossKills < 2 && p.level < 7
       ? 7
-      : 10;
+      : bossKills < 3 && p.level < 9
+      ? 10
+      : 12;
 
   const eligibleAll = SKILL_POOL.filter(
     (s) =>
@@ -7500,12 +7505,12 @@ export function stepGame(
     session.dyingTimer = Math.max(0, session.dyingTimer - dt);
     if (session.screenShake > 0) session.screenShake = Math.max(0, session.screenShake - dt * 20);
 
-    // Phase 1 (2.55 -> 1.72): Bay bổng lên không trung trong cột ánh sáng
-    // Phase 2 (1.72 -> 1.12): Lơ lửng trên không, rung lắc dữ dội & phóng tia quá tải
-    // Phase 3 (<= 1.12): Nổ tung kinh thiên & Bia mộ đá RIP rơi đập nát đất ngay chỗ chết!
+    // Phase 1 (10.0 -> 8.0): Bay bổng lên không trung trong cột ánh sáng (Zoom out)
+    // Phase 2 (8.0 -> 7.0): Lơ lửng trên không, rung lắc dữ dội & phóng tia quá tải
+    // Phase 3 (<= 7.0): Nổ tung kinh thiên & Bia mộ đá RIP rơi đập nát đất ngay chỗ chết!
     if (!session.deathBurstDone) {
-      const inBeamAscend = session.dyingTimer > 1.72;
-      const ascendProg = Math.min(1, (2.55 - session.dyingTimer) / 0.83);
+      const inBeamAscend = session.dyingTimer > 8.0;
+      const ascendProg = Math.min(1, (10.0 - session.dyingTimer) / 2.0);
       const easeLift = 1 - Math.pow(1 - ascendProg, 2.2);
       const liftY = easeLift * 56;
 
@@ -7541,7 +7546,7 @@ export function stepGame(
         }
       }
 
-      if (session.dyingTimer <= 1.12) {
+      if (session.dyingTimer <= 7.0) {
         session.deathBurstDone = true;
         session.screenShake = 26;
         audioEngine.playerExplode();

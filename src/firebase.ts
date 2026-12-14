@@ -437,3 +437,34 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     handleFirestoreError(error, OperationType.UPDATE, savePath);
   }
 }
+
+export async function saveCustomAccountToCloud(username: string, password: string, state: PersistentState) {
+  try {
+    const clean = sanitizePersistentState(state);
+    const docRef = doc(db, 'custom_accounts', username.trim().toLowerCase());
+    await setDoc(docRef, {
+      username: username.trim(),
+      password,
+      state: JSON.stringify(clean),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+  } catch (err) {
+    console.error('Error saving custom account to cloud:', err);
+  }
+}
+
+export async function loadCustomAccountFromCloud(username: string, password: string): Promise<PersistentState | null> {
+  try {
+    const docRef = doc(db, 'custom_accounts', username.trim().toLowerCase());
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (data.password !== password) {
+      throw new Error('Sai mật khẩu tài khoản! Vui lòng kiểm tra lại mật khẩu do chủ tài khoản đặt.');
+    }
+    const parsedState = JSON.parse(data.state);
+    return sanitizePersistentState(parsedState);
+  } catch (err) {
+    throw err;
+  }
+}

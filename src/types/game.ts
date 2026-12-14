@@ -131,7 +131,7 @@ export type BossArmorId =
 
 export type WeaponStance = 'gun' | 'sword' | 'shield';
 
-export type SkillStarTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type SkillStarTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export type FacingDir = 'down' | 'up' | 'left' | 'right';
 
@@ -341,6 +341,8 @@ export interface LevelSkillConfig {
     | 'phoenix_rebirth'
     | 'weapon10_arsenal'
     | 'ultra10_skill'
+    | 'ultra11_skill'
+    | 'ultra12_immortal'
     | 'biome_mastery';
 }
 
@@ -1119,6 +1121,7 @@ export interface GameSession {
     newSkillTick: number;
     w10ArsenalTick: number;
     ultra10Tick: number;
+    ultra11Tick: number;
     phoenixCd: number;
     godChestTimer: number;
     abAutoNukeTimer: number;
@@ -1224,6 +1227,7 @@ export interface HudSnapshot {
   viewMode: 'topdown' | 'character_pov';
   aerialFlightTimer?: number;
   immortalSpikeShieldTimer?: number;
+  immortalGodAuraTimer?: number;
   allySkullsCount?: number;
   skullCommandMode?: SkullCommandMode;
 }
