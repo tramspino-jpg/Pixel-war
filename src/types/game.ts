@@ -1,4 +1,55 @@
-export type HeroId = 'warrior' | 'ranger' | 'thief' | 'wizard' | 'paladin' | 'celestial_god';
+export type HeroId =
+  | 'warrior'
+  | 'ranger'
+  | 'thief'
+  | 'wizard'
+  | 'paladin'
+  | 'celestial_god'
+  | 'abyss_sovereign';
+
+export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert';
+
+export interface BiomeConfig {
+  id: BiomeId;
+  name: string;
+  subtitle: string;
+  badgeColor: string;
+  accentColor: string;
+  bgGradient: string;
+  monsterArmorName: string;
+  monsterArmorColor: string;
+  specialFeatureName: string;
+  specialFeatureDesc: string;
+  statName: string;
+  statWithoutPenalty: string;
+  statWithBonus: string;
+  upgradeBaseCost: number;
+}
+
+export interface BiomeTerrainFeature {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  kind:
+    | 'lava_pool'
+    | 'fire_crystal'
+    | 'ice_crystal'
+    | 'blizzard_zone'
+    | 'whirlpool'
+    | 'pearl_bubble'
+    | 'quicksand'
+    | 'desert_oasis'
+    | 'heal_pillar'
+    | 'speed_pad'
+    | 'rage_altar'
+    | 'gift_box'
+    | 'mossy_chest';
+  life: number;
+  maxLife: number;
+  tickTimer: number;
+  phase: number;
+}
 
 export type VehicleId =
   | 'buggy_scout'
@@ -9,7 +60,8 @@ export type VehicleId =
   | 'inferno_drill'
   | 'frost_walker'
   | 'mecha_thunder'
-  | 'dragon_chariot';
+  | 'dragon_chariot'
+  | 'obsidian_dreadnought';
 
 export type GunId =
   | 'pistol_silver'
@@ -23,11 +75,75 @@ export type GunId =
   | 'homing_missile'
   | 'tesla_coil'
   | 'flamethrower_continuous'
-  | 'laser_cannon_super';
+  | 'laser_cannon_super'
+  | 'abyss_reaper_cannon'
+  | 'shock_baton'
+  | 'cryo_laser_beam'
+  | 'void_katana';
 
-export type SkillStarTier = 1 | 2 | 3 | 4 | 5;
+export type VehicleAuxGunId =
+  | 'none'
+  | 'aux_gatling'
+  | 'aux_flame'
+  | 'aux_electric'
+  | 'aux_laser'
+  | 'aux_abyss_beam';
+
+export type VehicleAttachmentId =
+  | 'chainsaw'
+  | 'barbed_wire'
+  | 'ram_spikes'
+  | 'tesla_grid'
+  | 'spinning_scythes';
+
+export interface VehicleAttachmentConfig {
+  id: VehicleAttachmentId;
+  name: string;
+  tag: string;
+  badgeColor: string;
+  unlockCost: number;
+  upgradeBaseCost: number;
+  dmgMult: number;
+  radius: number;
+  desc: string;
+}
+
+export type ShieldId =
+  | 'wood_buckler'
+  | 'iron_kite'
+  | 'steel_tower'
+  | 'crimson_aegis'
+  | 'frost_barrier'
+  | 'thunder_ward'
+  | 'dragon_scale'
+  | 'celestial_bulwark'
+  | 'void_prism'
+  | 'ass_dark';
+
+export type BossArmorId =
+  | 'none'
+  | 'demon_plate'
+  | 'shadow_cloak'
+  | 'magma_carapace'
+  | 'frost_aegis'
+  | 'dragon_mail'
+  | 'void_overlord';
+
+export type WeaponStance = 'gun' | 'sword' | 'shield';
+
+export type SkillStarTier = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export type FacingDir = 'down' | 'up' | 'left' | 'right';
+
+export type ExhaustSmokeColorId =
+  | 'none'
+  | 'crimson'
+  | 'abyss_purple'
+  | 'ice_cyan'
+  | 'hell_gold'
+  | 'toxic_green'
+  | 'void_black'
+  | 'rainbow';
 
 export type EnemyArchetype =
   | 'zombie'
@@ -73,10 +189,12 @@ export interface VehicleConfig {
   speedBonus: number;
   hpBonus: number;
   dmgMult: number;
+  weaponSlotsCount: number;
   bodyColor: string;
   trimColor: string;
   desc: string;
   isNew?: boolean;
+  heroRestricted?: HeroId;
   specialSkill: SpecialSkillInfo;
 }
 
@@ -94,12 +212,69 @@ export interface GunConfig {
   bulletColor: string;
   bulletRadius: number;
   isFireball?: boolean;
+  isMelee?: boolean;
+  isCryoBeam?: boolean;
   aoeRadius?: number;
   pierceBonus?: number;
   desc: string;
   isNew?: boolean;
+  heroRestricted?: HeroId;
   specialSkill: SpecialSkillInfo;
   activeSkill: SpecialSkillInfo;
+}
+
+export interface UnlockableGearSkill {
+  tier: 1 | 2 | 3;
+  requiredSkillLv: number;
+  name: string;
+  tag: string;
+  color: string;
+  summary: string;
+}
+
+export interface VehicleAuxGunConfig {
+  id: Exclude<VehicleAuxGunId, 'none'>;
+  name: string;
+  tag: string;
+  badgeColor: string;
+  barrelColor: string;
+  coreColor: string;
+  unlockCost: number;
+  upgradeBaseCost: number;
+  cooldownSec: number;
+  dmgMult: number;
+  desc: string;
+}
+
+export interface ShieldConfig {
+  id: ShieldId;
+  name: string;
+  tag: string;
+  badgeColor: string;
+  unlockCost: number;
+  upgradeBaseCost: number;
+  armorBonus: number;
+  hpBonus: number;
+  reflectDmgMult: number;
+  reflectProjectiles: boolean;
+  bashRadius: number;
+  primaryColor: string;
+  trimColor: string;
+  coreColor: string;
+  desc: string;
+}
+
+export interface BossArmorConfig {
+  id: Exclude<BossArmorId, 'none'>;
+  name: string;
+  sourceBossVariant: BossVariant;
+  badgeColor: string;
+  armorBonus: number;
+  hpBonus: number;
+  speedBonus: number;
+  dmgMultBonus: number;
+  styleDesc: string;
+  desc: string;
 }
 
 export interface HeroConfig {
@@ -117,6 +292,9 @@ export interface HeroConfig {
   bonusText: string;
   desc: string;
   specialSkill: SpecialSkillInfo;
+  secondSpecialSkill?: SpecialSkillInfo;
+  exclusiveVehicleId?: VehicleId;
+  exclusiveGunId?: GunId;
   palette: {
     helmet: string;
     visor: string;
@@ -134,6 +312,36 @@ export interface LevelSkillConfig {
   desc: string;
   maxStacks: number;
   heroExclusive?: HeroId;
+  biomeExclusive?: BiomeId;
+  minStar?: SkillStarTier;
+  customEffectKind?:
+    | 'nuke'
+    | 'shockwave'
+    | 'multi_laser'
+    | 'orbit_mace'
+    | 'divine_shield'
+    | 'sky_lightning'
+    | 'meteor'
+    | 'void_slash'
+    | 'frost_spike'
+    | 'flame_geyser'
+    | 'passive_hyper'
+    | 'shadow_clone'
+    | 'abyss_beam'
+    | 'dark_nova'
+    | 'boomerang'
+    | 'satellite'
+    | 'thunder_totem'
+    | 'inferno_ring'
+    | 'gravity_well'
+    | 'ricochet_disc'
+    | 'chrono_field'
+    | 'acid_rain'
+    | 'railgun_turret'
+    | 'phoenix_rebirth'
+    | 'weapon10_arsenal'
+    | 'ultra10_skill'
+    | 'biome_mastery';
 }
 
 export interface SkillStarTierMeta {
@@ -152,29 +360,216 @@ export interface SkillStarTierMeta {
   bonusDesc: string;
 }
 
+export interface RolledSkillPerk {
+  id: string;
+  label: string;
+  detail: string;
+  hpBonus?: number;
+  speedBonus?: number;
+  dmgPct?: number;
+  critPct?: number;
+  cdrPct?: number;
+  aoePct?: number;
+  armorPct?: number;
+  healPct?: number;
+  pickupBonus?: number;
+  extraBullets?: number;
+  instantBurst?: 'lightning' | 'shockwave' | 'spikes' | 'nuke' | 'shield';
+}
+
 export interface SkillOffer {
   skill: LevelSkillConfig;
   starTier: SkillStarTier;
+  perk: RolledSkillPerk;
+}
+
+export interface HeroSkinConfig {
+  id: string;
+  heroId: HeroId;
+  name: string;
+  title: string;
+  rarityLabel: string;
+  badgeColor: string;
+  dropWeight: number;
+  motif: 'blaze' | 'frost' | 'void' | 'cyber' | 'divine';
+  capeColor: string;
+  capeDarkColor: string;
+  auraColor: string;
+  wingColor: string;
+  trimColor: string;
+  eyeColor: string;
+  paletteOverrides: Record<string, string>;
+  hpBonus: number;
+  dmgPctBonus: number;
+  speedBonus: number;
+  critBonus: number;
+  armorBonus: number;
+  unlockCostCoins: number;
+  unlockCostDiamonds: number;
+  desc: string;
+}
+
+export type GearSkinKind = 'vehicle' | 'shield' | 'gun';
+
+export interface GearSkinConfig {
+  id: string;
+  kind: GearSkinKind;
+  itemId: string;
+  tier: 1 | 2 | 3;
+  name: string;
+  rarityLabel: string;
+  badgeColor: string;
+  unlockCostCoins: number;
+  unlockCostDiamonds: number;
+  primaryColor: string;
+  secondaryColor: string;
+  trimColor: string;
+  glowColor: string;
+  hpBonus: number;
+  speedBonus: number;
+  dmgPctBonus: number;
+  armorBonus: number;
+  fireRatePctBonus: number;
+  critBonus: number;
+  reflectBonus: number;
+  desc: string;
+}
+
+export type RiskForgeItemKind = 'gun' | 'shield' | 'vehicle' | 'attachment';
+
+export type GachaRewardKind = 'coins' | 'diamonds' | 'gun' | 'shield' | 'vehicle' | 'attachment' | 'skin' | 'gear_skin';
+
+export interface DarkCosmeticState {
+  exhaustColor: ExhaustSmokeColorId;
+  unlockedSmokeColors: ExhaustSmokeColorId[];
+  shadowWingsUnlocked: boolean;
+  shadowWingsEnabled: boolean;
+  gunShockwaveUnlocked: boolean;
+  gunShockwaveEnabled: boolean;
+  darkAuraUnlocked: boolean;
+  darkAuraEnabled: boolean;
 }
 
 export interface PersistentState {
   coins: number;
+  diamonds: number;
+  gachaKeys: number;
+  gachaDailyDate: string;
+  gachaDailyCount: number;
+  skulls: number;
+  darkCoins: number;
   bestTimeSec: number;
   bestKills: number;
   selectedHeroId: HeroId;
-  equippedGunId: GunId;
+  equippedGunId: GunId | 'none';
+  secondaryGunId: GunId | 'none';
   equippedVehicleId: VehicleId;
-  mountedGunId: GunId;
+  mountedGunId: GunId | 'none';
+  vehicleAuxGunId: VehicleAuxGunId;
+  equippedShieldId: ShieldId | 'none';
+  equippedArmorId: BossArmorId;
+  armorFragments: number;
+  darkSteel: number;
   unlockedGuns: Record<GunId, boolean>;
+  gunCounts: Record<string, number>;
   gunLevels: Record<GunId, number>;
   gunStars: Record<GunId, number>;
+  gunSkillLevels: Record<GunId, number>;
   unlockedVehicles: Record<VehicleId, boolean>;
   vehicleLevels: Record<VehicleId, number>;
   vehicleStars: Record<VehicleId, number>;
+  vehicleArmorLevels: Record<VehicleId, number>;
+  vehicleSpeedLevels: Record<VehicleId, number>;
+  vehicleSkillLevels: Record<VehicleId, number>;
+  unlockedVehicleAuxGuns: Record<VehicleAuxGunId, boolean>;
+  vehicleAuxGunLevels: Record<VehicleAuxGunId, number>;
+  unlockedShields: Record<ShieldId, boolean>;
+  shieldLevels: Record<ShieldId, number>;
+  shieldArmorLevels: Record<ShieldId, number>;
+  shieldHpLevels: Record<ShieldId, number>;
+  shieldReflectLevels: Record<ShieldId, number>;
+  unlockedArmors: Record<string, boolean>;
+  forgedGuns: Record<string, number>;
+  forgedVehicles: Record<string, number>;
+  forgedShields: Record<string, number>;
+  forgedHeroes: Record<string, number>;
   unlockedHeroes: Record<HeroId, boolean>;
   heroStars: Record<HeroId, number>;
+  unlockedSkins: Record<string, boolean>;
+  equippedSkins: Record<string, string>;
+  unlockedGearSkins: Record<string, boolean>;
+  equippedVehicleSkins: Record<string, string>;
+  equippedShieldSkins: Record<string, string>;
+  equippedGunSkins: Record<string, string>;
+  riskStatDeltas: Record<string, number>;
+  riskBonusSkills: Record<string, boolean>;
+  halfPowerItems: Record<string, boolean>;
+  selectedBiomeId: BiomeId;
+  biomeMasteryLevels: Record<BiomeId, number>;
+  lastGiftClaimAt?: number;
+  darkCosmetics: DarkCosmeticState;
   soundEnabled: boolean;
+  activeSaveSlot: number;
+  accountSlots: Record<number, PersistentState>;
+  vehicleGunSlots: Record<string, (GunId | 'none')[]>;
+  unlockedAttachments: Record<string, boolean>;
+  equippedAttachments: Record<string, boolean>;
+  attachmentLevels: Record<string, number>;
+  mossyChestsOpened: number;
 }
+
+export type BossPatternType =
+  | 'default_salvo'
+  | 'spike_walls'
+  | 'sonic_knockback'
+  | 'laser_12'
+  | 'chain_bombs'
+  | 'sky_lightning'
+  | 'flame_stream'
+  | 'death_ray'
+  | 'boss_dash'
+  | 'boss_bomb_cluster'
+  | 'boss_shield'
+  | 'boss_spike_cross'
+  | 'boss_fire_wall'
+  | 'boss_death_laser'
+  | 'boss_shuriken_storm'
+  | 'boss_10_light_rays'
+  | 'boss_heal_ring'
+  | 'boss_hyper_spread'
+  | 'boss_meteor_rain'
+  | 'boss_frost_nova'
+  | 'boss_black_hole'
+  | 'boss_orbit_hammers'
+  | 'boss_earthquake'
+  | 'boss_chain_lightning'
+  | 'venom_hydra'
+  | 'blade_tempest'
+  | 'boss_10_star_apocalypse'
+  | 'boss_crimson_vortex'
+  | 'boss_meteor_barrage_12'
+  | 'boss_cross_laser_grid'
+  | 'boss_void_clones'
+  | 'boss_acid_swamp'
+  | 'boss_iron_cage'
+  | 'boss_homing_skulls'
+  | 'boss_solar_flare'
+  | 'boss_thunder_prison'
+  | 'boss_fan_of_knives'
+  | 'boss_frost_blizzard'
+  | 'boss_hellfire_dragon'
+  | 'boss_gravity_crush'
+  | 'boss_blade_pentagram'
+  | 'boss_boulder_avalanche'
+  | 'boss_necromancer_horde'
+  | 'boss_plasma_nova'
+  | 'boss_blood_sacrifice'
+  | 'boss_mirror_barrage'
+  | 'boss_apocalypse_skyfall'
+  | 'boss_abyss_eyebeam'
+  | 'boss_blood_pentagram'
+  | 'boss_skull_frenzy'
+  | 'boss_5_portals';
 
 export interface EnemyEntity {
   id: number;
@@ -187,8 +582,35 @@ export interface EnemyEntity {
   speed: number;
   dmg: number;
   isBoss: boolean;
+  isSummonedBoss?: boolean;
+  hasTriggeredPhase2Portals?: boolean;
   bossName?: string;
   bossVariant?: BossVariant;
+  bossPattern?: BossPatternType;
+  bossPatternTick?: number;
+  bossPlates?: number;
+  bossPlateAngle?: number;
+  bossDeathRayAngle?: number;
+  bossDeathRayTimer?: number;
+  bossChainCastRemaining?: number;
+  bossChainCastTimer?: number;
+  bossShieldTimer?: number;
+  bossHealTimer?: number;
+  bossDashTimer?: number;
+  bossDashVx?: number;
+  bossDashVy?: number;
+  bossAuraAngle?: number;
+  boss10StarTimer?: number;
+  bossLife?: 1 | 2;
+  bossHasSecondLife?: boolean;
+  bossInitialMaxHp?: number;
+  bossReviveTimer?: number;
+  bossChaosFireTimer?: number;
+  bossChaosDashCd?: number;
+  mobShieldTimer?: number;
+  mobDashTimer?: number;
+  mobDashVx?: number;
+  mobDashVy?: number;
   telegraphTimer: number;
   telegraphMax: number;
   isBrute: boolean;
@@ -218,6 +640,7 @@ export interface ProjectileEntity {
     | 'kunai'
     | 'arrow'
     | 'bomb'
+    | 'nuke'
     | 'silver_piercer'
     | 'plasma_singularity'
     | 'holy_lance'
@@ -233,7 +656,13 @@ export interface ProjectileEntity {
     | 'laser_bullet'
     | 'orbital_hammer'
     | 'fire_breath'
-    | 'dragon_fireball';
+    | 'dragon_fireball'
+    | 'abyss_orb'
+    | 'crimson_slash'
+    | 'boomerang_scythe'
+    | 'saw_disc'
+    | 'phoenix_flame'
+    | 'sniper_piercer';
   angle?: number;
   spin?: number;
   knockback?: number;
@@ -250,6 +679,8 @@ export interface ProjectileEntity {
   appliesChain?: boolean;
   isHoming?: boolean;
   isSingularity?: boolean;
+  boomerangReturn?: boolean;
+  ricochetLeft?: number;
   splitCount?: number;
   hitSet: Set<EnemyEntity>;
 }
@@ -272,7 +703,12 @@ export interface EnemyProjectileEntity {
     | 'blade_wave'
     | 'frost_shard'
     | 'venom_glob'
-    | 'boulder';
+    | 'boulder'
+    | 'boss_flame'
+    | 'shuriken'
+    | 'laser_10'
+    | 'cluster_bomb'
+    | 'chain_spark';
   angle?: number;
   spin?: number;
   life: number;
@@ -293,8 +729,19 @@ export interface HazardZone {
     | 'player_poison_mist'
     | 'player_frost_trap'
     | 'player_frost_mist'
+    | 'player_abyss_pool'
+    | 'player_acid_pool'
+    | 'player_chrono_field'
     | 'boss_meteor_warn'
-    | 'boss_lava';
+    | 'boss_lightning_warn'
+    | 'boss_bomb_warn'
+    | 'boss_lava'
+    | 'boss_spike_warn'
+    | 'boss_heal_circle'
+    | 'boss_fire_wall'
+    | 'boss_black_hole'
+    | 'boss_earthquake_warn'
+    | 'boss_acid_pool';
   color: string;
   triggered?: boolean;
 }
@@ -313,6 +760,7 @@ export interface SpikeWallEntity {
   color: string;
   tipColor: string;
   starTier: SkillStarTier;
+  isEnemySpike?: boolean;
   hitSet: Set<EnemyEntity>;
 }
 
@@ -332,6 +780,14 @@ export interface SmitePillarVfx {
   y: number;
   radius: number;
   color: string;
+  life: number;
+  maxLife: number;
+}
+
+export interface DarkTrailMark {
+  x: number;
+  y: number;
+  radius: number;
   life: number;
   maxLife: number;
 }
@@ -372,6 +828,37 @@ export interface FireDragonCompanion {
   facingX: number;
 }
 
+export interface VoidPortalEntity {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  bossVariant?: BossVariant;
+  spawnedBoss?: boolean;
+  angle?: number;
+  spawnDelay?: number;
+  bossSummonsLeft?: number;
+  kind?: 'boss' | 'ally';
+  color?: string;
+  phase?: number;
+  portalBossMult?: number;
+}
+
+export interface ShadowBossSummon {
+  id: number;
+  x: number;
+  y: number;
+  variant: BossVariant;
+  name: string;
+  color: string;
+  life: number;
+  maxLife: number;
+  attackTimer: number;
+  facingX: number;
+}
+
 export interface LaserSalvoStream {
   remainingPulses: number;
   pulseTimer: number;
@@ -387,8 +874,21 @@ export interface LaserSalvoStream {
 export interface RoadPickupEntity {
   x: number;
   y: number;
-  type: 'boss_chest' | 'skill_scroll' | 'heal_kit';
+  type:
+    | 'boss_chest'
+    | 'god_chest'
+    | 'skill_scroll'
+    | 'heal_kit'
+    | 'skull_bone'
+    | 'coin_drop'
+    | 'coin_jackpot'
+    | 'armor_fragment'
+    | 'boss_armor'
+    | 'diamond_gem'
+    | 'gacha_key';
   bobPhase: number;
+  val?: number;
+  armorId?: BossArmorId;
 }
 
 export interface ParticleEntity {
@@ -465,6 +965,8 @@ export interface PlayerRuntime {
   invulnTimer: number;
   shieldTimer: number;
   fireRateBoostTimer: number;
+  speedBoostTimer: number;
+  dmgBoostTimer: number;
   gunOverdriveTimer: number;
   dragonFireTimer: number;
   dashTimer: number;
@@ -477,6 +979,8 @@ export interface PlayerRuntime {
   vehicleSkillMaxCooldown: number;
   heroSkillCooldown: number;
   heroSkillMaxCooldown: number;
+  heroSkill2Cooldown: number;
+  heroSkill2MaxCooldown: number;
   gunSkillCooldown: number;
   gunSkillMaxCooldown: number;
   whirlwindTimer: number;
@@ -486,23 +990,58 @@ export interface PlayerRuntime {
   regenAccum: number;
   skills: Record<string, number>;
   skillStars: Record<string, SkillStarTier>;
+  highestSkillStar: SkillStarTier;
+  hasMysticCircle: boolean;
   starDmgMult: number;
   starCdrMult: number;
   starAoeMult: number;
+  slowTimer?: number;
+  weaponMode: WeaponStance;
+  swordSlashTimer: number;
+  swordSlashAngle: number;
+  swordAutoCd: number;
+  shieldStanceBashCd: number;
+  shieldBlockFlash: number;
+  isFlyingAerial?: boolean;
+  aerialFlightTimer?: number;
+  aerialStrikeTimer?: number;
+  immortalSpikeShieldTimer?: number;
+  immortalSpikeAngle?: number;
 }
 
 export interface GameSession {
   heroId: HeroId;
+  biomeId: BiomeId;
   elapsed: number;
   wave: number;
   kills: number;
   bossKills: number;
+  portalBossKills?: number;
+  comboKills: number;
+  comboTimer: number;
+  bestCombo: number;
   runCoins: number;
+  runDiamonds: number;
+  runGachaKeys: number;
+  runSkulls: number;
+  runArmorFragments: number;
+  lootedArmors: BossArmorId[];
   paused: boolean;
+  autoFirePaused: boolean;
+  viewMode: 'topdown' | 'character_pov';
   choosingSkill: boolean;
   gameOver: boolean;
   dyingTimer: number;
   deathBurstDone: boolean;
+  deathTombstone?: {
+    x: number;
+    y: number;
+    dropY: number;
+    vy: number;
+    landed: boolean;
+    impactTime: number;
+    crackSeed: number;
+  };
   spawnTimer: number;
   bossTimer: number;
   bossSpawnCount: number;
@@ -514,8 +1053,20 @@ export interface GameSession {
   guardianAngle: number;
   dragonOrbAngle: number;
   orbitalHammerAngle: number;
+  mysticCircleAngle: number;
+  maceOrbitAngle: number;
+  infernoRingAngle: number;
+  satelliteAngle: number;
   nextEnemyId: number;
   screenShake: number;
+  biomeFeatures: BiomeTerrainFeature[];
+  biomeFeatureTimer: number;
+  biomeCurrentAngle: number;
+  desertWindGustTimer: number;
+  desertWindPhase: number;
+  desertWindActive: boolean;
+  vehicleAuxAngle: number;
+  spikeRingTick: number;
   dashAfterimages: DashAfterimage[];
   shockwaves: ShockwaveRing[];
   spikeWalls: SpikeWallEntity[];
@@ -528,6 +1079,13 @@ export interface GameSession {
   hazardZones: HazardZone[];
   laserBeams: LaserBeamVfx[];
   smitePillars: SmitePillarVfx[];
+  darkTrailMarks: DarkTrailMark[];
+  voidPortals: VoidPortalEntity[];
+  shadowBossSummons: ShadowBossSummon[];
+  allySkulls: AllySkullMinion[];
+  skullCommandMode: SkullCommandMode;
+  attachmentAngle: number;
+  attachmentTick: number;
   skillTimers: {
     defaultWeapon: number;
     hammer: number;
@@ -552,6 +1110,27 @@ export interface GameSession {
     arcaneOrbHit: number;
     overdriveShot: number;
     dragonTick: number;
+    mysticTick: number;
+    darkTrailTick: number;
+    smokeExhaustTick: number;
+    highTierBurst: number;
+    maceTick: number;
+    abyssSkillTick: number;
+    newSkillTick: number;
+    w10ArsenalTick: number;
+    ultra10Tick: number;
+    phoenixCd: number;
+    godChestTimer: number;
+    abAutoNukeTimer: number;
+    abEyeLaserTimer: number;
+    abEyeLaserBurstCount: number;
+    abDarkCircleTick: number;
+    abTrailDmgTick: number;
+    abDarkVolleyTimer: number;
+    abShockwaveTimer: number;
+    abLaserDomeTimer: number;
+    vehicleAuxCd: number;
+    riskSkillTick: number;
   };
   player: PlayerRuntime;
   enemies: EnemyEntity[];
@@ -566,7 +1145,7 @@ export interface GameSession {
 export interface RadarBlip {
   dx: number;
   dy: number;
-  kind: 'boss' | 'pickup' | 'enemy';
+  kind: 'boss' | 'pickup' | 'god_chest' | 'enemy' | 'skull' | 'armor_loot' | 'diamond';
 }
 
 export interface HudSnapshot {
@@ -581,12 +1160,26 @@ export interface HudSnapshot {
   expToNext: number;
   totalCoins: number;
   runCoins: number;
+  totalDiamonds: number;
+  runDiamonds: number;
+  totalGachaKeys: number;
+  runGachaKeys: number;
+  runSkulls: number;
+  runArmorFragments: number;
+  lootedArmorsCount: number;
+  weaponMode: WeaponStance;
+  hasShield: boolean;
+  shieldName: string;
+  secondaryGunName: string;
   dashCd: number;
   dashMaxCd: number;
   vehCd: number;
   vehMaxCd: number;
   heroCd: number;
   heroMaxCd: number;
+  hero2Cd: number;
+  hero2MaxCd: number;
+  hasSecondHeroSkill: boolean;
   gunSkillCd: number;
   gunSkillMaxCd: number;
   gunCharge: number;
@@ -594,6 +1187,8 @@ export interface HudSnapshot {
   shieldActive: boolean;
   fireBoostActive: boolean;
   overdriveActive: boolean;
+  hasMysticCircle: boolean;
+  highestStar: SkillStarTier;
   manualAim: boolean;
   activeSkills: Array<{
     id: string;
@@ -604,6 +1199,50 @@ export interface HudSnapshot {
     starTier: SkillStarTier;
     exclusive?: HeroId;
   }>;
-  activeBoss: { name: string; hp: number; maxHp: number; phase2: boolean } | null;
+  activeBoss: {
+    name: string;
+    hp: number;
+    maxHp: number;
+    phase2: boolean;
+    bossLife?: 1 | 2;
+    hasSecondLife?: boolean;
+  } | null;
   radarBlips: RadarBlip[];
+  biomeId: BiomeId;
+  biomeName: string;
+  biomeMasteryLv: number;
+  biomeStatusLabel: string;
+  biomePenaltyActive: boolean;
+  desertWindActive?: boolean;
+  vehicleAuxGunName?: string;
+  vehicleAuxGunColor?: string;
+  speedBoostActive: boolean;
+  dmgBoostActive: boolean;
+  comboKills: number;
+  comboTimer: number;
+  autoFirePaused: boolean;
+  viewMode: 'topdown' | 'character_pov';
+  aerialFlightTimer?: number;
+  immortalSpikeShieldTimer?: number;
+  allySkullsCount?: number;
+  skullCommandMode?: SkullCommandMode;
+}
+
+export type SkullCommandMode = 'cursor' | 'guard' | 'hunt';
+
+export interface AllySkullMinion {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  dmg: number;
+  life: number;
+  maxLife: number;
+  attackCd: number;
+  biteTimer: number;
+  phase: number;
+  facingX: number;
+  variant: 'crimson_skull' | 'bone_knight' | 'void_bat';
 }

@@ -1,0 +1,421 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile containing Google Sign-In identity and PII, accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified user email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Player display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Optional avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account registration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "PlayerSave": {
+      "title": "PlayerSave",
+      "description": "Persistent player economy, heroes, weapons, vehicles, biomes, and combat records.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the save owner."
+        },
+        "coins": {
+          "type": "number",
+          "description": "Total Gold Coins (Xu)."
+        },
+        "diamonds": {
+          "type": "number",
+          "description": "Total Diamonds (Kim Cuong) for Gacha fallback."
+        },
+        "gachaKeys": {
+          "type": "number",
+          "description": "Total Boss-dropped Gacha Keys."
+        },
+        "gachaDailyDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "YYYY-MM-DD date string tracking daily Gacha limit."
+        },
+        "gachaDailyCount": {
+          "type": "number",
+          "description": "Gacha spins used today (max 20)."
+        },
+        "skulls": {
+          "type": "number",
+          "description": "Total Boss Skulls."
+        },
+        "darkCoins": {
+          "type": "number",
+          "description": "Total Dark Coins."
+        },
+        "bestTimeSec": {
+          "type": "number",
+          "description": "Best survival duration in seconds."
+        },
+        "bestKills": {
+          "type": "number",
+          "description": "Best single-run kill count."
+        },
+        "selectedHeroId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently selected hero ID."
+        },
+        "equippedGunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped primary gun ID."
+        },
+        "secondaryGunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped secondary dual-wield gun ID or none."
+        },
+        "equippedVehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped vehicle ID."
+        },
+        "mountedGunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently mounted vehicle turret gun ID."
+        },
+        "vehicleAuxGunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently mounted vehicle auxiliary support gun ID or none."
+        },
+        "equippedShieldId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped shield ID or none."
+        },
+        "equippedArmorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped Boss Armor ID or none."
+        },
+        "armorFragments": {
+          "type": "number",
+          "description": "Boss armor forging fragments."
+        },
+        "darkSteel": {
+          "type": "number",
+          "description": "Dark Steel fragments forged from 9 skulls."
+        },
+        "activeSaveSlot": {
+          "type": "number",
+          "description": "Active save slot index (1-10)."
+        },
+        "accountSlots": {
+          "type": "object",
+          "description": "Map of slot index -> PersistentState."
+        },
+        "vehicleGunSlots": {
+          "type": "object",
+          "description": "Map of vehicleId -> array of mounted GunIds."
+        },
+        "unlockedGuns": {
+          "type": "object",
+          "description": "Map of GunId -> boolean."
+        },
+        "gunCounts": {
+          "type": "object",
+          "description": "Map of GunId -> owned physical copy count."
+        },
+        "gunLevels": {
+          "type": "object",
+          "description": "Map of GunId -> number."
+        },
+        "gunStars": {
+          "type": "object",
+          "description": "Map of GunId -> number."
+        },
+        "gunSkillLevels": {
+          "type": "object",
+          "description": "Map of GunId -> number."
+        },
+        "unlockedVehicles": {
+          "type": "object",
+          "description": "Map of VehicleId -> boolean."
+        },
+        "vehicleLevels": {
+          "type": "object",
+          "description": "Map of VehicleId -> number."
+        },
+        "vehicleStars": {
+          "type": "object",
+          "description": "Map of VehicleId -> number."
+        },
+        "vehicleArmorLevels": {
+          "type": "object",
+          "description": "Map of VehicleId -> number."
+        },
+        "vehicleSpeedLevels": {
+          "type": "object",
+          "description": "Map of VehicleId -> number."
+        },
+        "vehicleSkillLevels": {
+          "type": "object",
+          "description": "Map of VehicleId -> number."
+        },
+        "unlockedVehicleAuxGuns": {
+          "type": "object",
+          "description": "Map of VehicleAuxGunId -> boolean."
+        },
+        "vehicleAuxGunLevels": {
+          "type": "object",
+          "description": "Map of VehicleAuxGunId -> number."
+        },
+        "unlockedShields": {
+          "type": "object",
+          "description": "Map of ShieldId -> boolean."
+        },
+        "shieldLevels": {
+          "type": "object",
+          "description": "Map of ShieldId -> number."
+        },
+        "shieldArmorLevels": {
+          "type": "object",
+          "description": "Map of ShieldId -> number."
+        },
+        "shieldHpLevels": {
+          "type": "object",
+          "description": "Map of ShieldId -> number."
+        },
+        "shieldReflectLevels": {
+          "type": "object",
+          "description": "Map of ShieldId -> number."
+        },
+        "unlockedArmors": {
+          "type": "object",
+          "description": "Map of BossArmorId -> boolean."
+        },
+        "forgedGuns": {
+          "type": "object",
+          "description": "Map of GunId -> dark steel forge tier."
+        },
+        "forgedVehicles": {
+          "type": "object",
+          "description": "Map of VehicleId -> dark steel forge tier."
+        },
+        "forgedShields": {
+          "type": "object",
+          "description": "Map of ShieldId -> dark steel forge tier."
+        },
+        "forgedHeroes": {
+          "type": "object",
+          "description": "Map of HeroId -> dark steel forge tier."
+        },
+        "unlockedHeroes": {
+          "type": "object",
+          "description": "Map of HeroId -> boolean."
+        },
+        "heroStars": {
+          "type": "object",
+          "description": "Map of HeroId -> number."
+        },
+        "selectedBiomeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected combat arena biome."
+        },
+        "biomeMasteryLevels": {
+          "type": "object",
+          "description": "Map of BiomeId -> mastery level."
+        },
+        "lastGiftClaimAt": {
+          "type": "number",
+          "description": "Epoch ms of last lucky gift claim."
+        },
+        "darkCosmetics": {
+          "type": "object",
+          "description": "Dark cosmetic customization state."
+        },
+        "soundEnabled": {
+          "type": "boolean",
+          "description": "Audio toggle setting."
+        },
+        "unlockedAttachments": {
+          "type": "object",
+          "description": "Map of VehicleAttachmentId -> boolean."
+        },
+        "equippedAttachments": {
+          "type": "object",
+          "description": "Map of VehicleAttachmentId -> boolean."
+        },
+        "attachmentLevels": {
+          "type": "object",
+          "description": "Map of VehicleAttachmentId -> level number."
+        },
+        "mossyChestsOpened": {
+          "type": "number",
+          "description": "Total count of ancient mossy chests cracked open."
+        },
+        "unlockedSkins": {
+          "type": "object",
+          "description": "Map of SkinId -> boolean."
+        },
+        "equippedSkins": {
+          "type": "object",
+          "description": "Map of HeroId -> equipped SkinId."
+        },
+        "riskStatDeltas": {
+          "type": "object",
+          "description": "Map of RiskItemKey -> cumulative stat delta."
+        },
+        "riskBonusSkills": {
+          "type": "object",
+          "description": "Map of RiskItemKey -> unlocked bonus combat skill boolean."
+        },
+        "halfPowerItems": {
+          "type": "object",
+          "description": "Map of RiskItemKey -> 50% power penalty flag from 2-match Gacha."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial save creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest save update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "coins",
+        "diamonds",
+        "gachaKeys",
+        "gachaDailyDate",
+        "gachaDailyCount",
+        "skulls",
+        "darkCoins",
+        "bestTimeSec",
+        "bestKills",
+        "selectedHeroId",
+        "equippedGunId",
+        "secondaryGunId",
+        "equippedVehicleId",
+        "mountedGunId",
+        "vehicleAuxGunId",
+        "equippedShieldId",
+        "equippedArmorId",
+        "armorFragments",
+        "darkSteel",
+        "unlockedGuns",
+        "gunCounts",
+        "gunLevels",
+        "gunStars",
+        "gunSkillLevels",
+        "unlockedVehicles",
+        "vehicleLevels",
+        "vehicleStars",
+        "vehicleArmorLevels",
+        "vehicleSpeedLevels",
+        "vehicleSkillLevels",
+        "unlockedVehicleAuxGuns",
+        "vehicleAuxGunLevels",
+        "unlockedShields",
+        "shieldLevels",
+        "shieldArmorLevels",
+        "shieldHpLevels",
+        "shieldReflectLevels",
+        "unlockedArmors",
+        "forgedGuns",
+        "forgedVehicles",
+        "forgedShields",
+        "forgedHeroes",
+        "unlockedHeroes",
+        "heroStars",
+        "selectedBiomeId",
+        "biomeMasteryLevels",
+        "lastGiftClaimAt",
+        "darkCosmetics",
+        "soundEnabled",
+        "activeSaveSlot",
+        "accountSlots",
+        "vehicleGunSlots",
+        "unlockedAttachments",
+        "equippedAttachments",
+        "attachmentLevels",
+        "mossyChestsOpened",
+        "unlockedSkins",
+        "equippedSkins",
+        "riskStatDeltas",
+        "riskBonusSkills",
+        "halfPowerItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document isolating PII."
+    },
+    "/users/{userId}/saves/{saveId}": {
+      "schema": { "$ref": "#/entities/PlayerSave" },
+      "description": "Owner-only cloud save state for coins, heroes, weapons, vehicles, and records."
+    }
+  }
+}

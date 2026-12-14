@@ -1,0 +1,253 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Phase 4: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isConfigKey(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.photoURL is string && data.photoURL.size() <= 512 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDarkCosmetics(dc) {
+      return dc is map &&
+        dc.keys().hasAll([
+          'exhaustColor', 'unlockedSmokeColors',
+          'shadowWingsUnlocked', 'shadowWingsEnabled',
+          'gunShockwaveUnlocked', 'gunShockwaveEnabled',
+          'darkAuraUnlocked', 'darkAuraEnabled'
+        ]) &&
+        dc.keys().hasOnly([
+          'exhaustColor', 'unlockedSmokeColors',
+          'shadowWingsUnlocked', 'shadowWingsEnabled',
+          'gunShockwaveUnlocked', 'gunShockwaveEnabled',
+          'darkAuraUnlocked', 'darkAuraEnabled'
+        ]) &&
+        isConfigKey(dc.exhaustColor, 30) &&
+        dc.unlockedSmokeColors is list &&
+        dc.unlockedSmokeColors.size() <= 10 &&
+        dc.shadowWingsUnlocked is bool &&
+        dc.shadowWingsEnabled is bool &&
+        dc.gunShockwaveUnlocked is bool &&
+        dc.gunShockwaveEnabled is bool &&
+        dc.darkAuraUnlocked is bool &&
+        dc.darkAuraEnabled is bool;
+    }
+
+    function isValidSaveEconomy(data) {
+      return data.coins is number && data.coins >= 0 && data.coins <= 1000000000000 &&
+        data.diamonds is number && data.diamonds >= 0 && data.diamonds <= 1000000000 &&
+        data.gachaKeys is number && data.gachaKeys >= 0 && data.gachaKeys <= 1000000000 &&
+        data.gachaDailyDate is string && data.gachaDailyDate.size() <= 20 &&
+        data.gachaDailyCount is number && data.gachaDailyCount >= 0 && data.gachaDailyCount <= 1000 &&
+        data.skulls is number && data.skulls >= 0 && data.skulls <= 1000000000 &&
+        data.darkCoins is number && data.darkCoins >= 0 && data.darkCoins <= 1000000000 &&
+        data.armorFragments is number && data.armorFragments >= 0 && data.armorFragments <= 1000000000 &&
+        data.darkSteel is number && data.darkSteel >= 0 && data.darkSteel <= 1000000000 &&
+        data.bestTimeSec is number && data.bestTimeSec >= 0 && data.bestTimeSec <= 10000000 &&
+        data.bestKills is number && data.bestKills >= 0 && data.bestKills <= 100000000;
+    }
+
+    function isValidSaveEquipment(data) {
+      return isConfigKey(data.selectedHeroId, 40) &&
+        isConfigKey(data.equippedGunId, 40) &&
+        isConfigKey(data.secondaryGunId, 40) &&
+        isConfigKey(data.equippedVehicleId, 40) &&
+        isConfigKey(data.mountedGunId, 40) &&
+        isConfigKey(data.vehicleAuxGunId, 40) &&
+        isConfigKey(data.equippedShieldId, 40) &&
+        isConfigKey(data.equippedArmorId, 40) &&
+        isConfigKey(data.selectedBiomeId, 30);
+    }
+
+    function isValidSaveMaps(data) {
+      return data.unlockedGuns is map && data.unlockedGuns.size() <= 30 &&
+        data.gunCounts is map && data.gunCounts.size() <= 30 &&
+        data.gunLevels is map && data.gunLevels.size() <= 30 &&
+        data.gunStars is map && data.gunStars.size() <= 30 &&
+        data.gunSkillLevels is map && data.gunSkillLevels.size() <= 30 &&
+        data.unlockedVehicles is map && data.unlockedVehicles.size() <= 30 &&
+        data.vehicleLevels is map && data.vehicleLevels.size() <= 30 &&
+        data.vehicleStars is map && data.vehicleStars.size() <= 30 &&
+        data.vehicleArmorLevels is map && data.vehicleArmorLevels.size() <= 30 &&
+        data.vehicleSpeedLevels is map && data.vehicleSpeedLevels.size() <= 30 &&
+        data.vehicleSkillLevels is map && data.vehicleSkillLevels.size() <= 30 &&
+        data.unlockedVehicleAuxGuns is map && data.unlockedVehicleAuxGuns.size() <= 20 &&
+        data.vehicleAuxGunLevels is map && data.vehicleAuxGunLevels.size() <= 20 &&
+        data.unlockedShields is map && data.unlockedShields.size() <= 20 &&
+        data.shieldLevels is map && data.shieldLevels.size() <= 20 &&
+        data.shieldArmorLevels is map && data.shieldArmorLevels.size() <= 20 &&
+        data.shieldHpLevels is map && data.shieldHpLevels.size() <= 20 &&
+        data.shieldReflectLevels is map && data.shieldReflectLevels.size() <= 20 &&
+        data.unlockedArmors is map && data.unlockedArmors.size() <= 20 &&
+        data.forgedGuns is map && data.forgedGuns.size() <= 30 &&
+        data.forgedVehicles is map && data.forgedVehicles.size() <= 30 &&
+        data.forgedShields is map && data.forgedShields.size() <= 20 &&
+        data.forgedHeroes is map && data.forgedHeroes.size() <= 20 &&
+        data.unlockedHeroes is map && data.unlockedHeroes.size() <= 20 &&
+        data.heroStars is map && data.heroStars.size() <= 20 &&
+        data.biomeMasteryLevels is map && data.biomeMasteryLevels.size() <= 10 &&
+        data.unlockedAttachments is map && data.unlockedAttachments.size() <= 20 &&
+        data.equippedAttachments is map && data.equippedAttachments.size() <= 20 &&
+        data.attachmentLevels is map && data.attachmentLevels.size() <= 20 &&
+        data.unlockedSkins is map && data.unlockedSkins.size() <= 60 &&
+        data.equippedSkins is map && data.equippedSkins.size() <= 20 &&
+        data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
+        data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
+        data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
+        data.accountSlots is map &&
+        data.vehicleGunSlots is map;
+    }
+
+    function isValidPlayerSave(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'ownerId', 'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
+          'skulls', 'darkCoins', 'bestTimeSec', 'bestKills',
+          'selectedHeroId', 'equippedGunId', 'secondaryGunId', 'equippedVehicleId', 'mountedGunId', 'vehicleAuxGunId',
+          'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
+          'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
+          'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
+          'unlockedSkins', 'equippedSkins', 'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
+          'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
+          'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
+          'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
+          'unlockedVehicleAuxGuns', 'vehicleAuxGunLevels',
+          'unlockedShields', 'shieldLevels', 'shieldArmorLevels', 'shieldHpLevels', 'shieldReflectLevels',
+          'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
+          'unlockedHeroes', 'heroStars',
+          'selectedBiomeId', 'biomeMasteryLevels',
+          'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
+          'skulls', 'darkCoins', 'bestTimeSec', 'bestKills',
+          'selectedHeroId', 'equippedGunId', 'secondaryGunId', 'equippedVehicleId', 'mountedGunId', 'vehicleAuxGunId',
+          'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
+          'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
+          'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
+          'unlockedSkins', 'equippedSkins', 'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
+          'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
+          'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
+          'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
+          'unlockedVehicleAuxGuns', 'vehicleAuxGunLevels',
+          'unlockedShields', 'shieldLevels', 'shieldArmorLevels', 'shieldHpLevels', 'shieldReflectLevels',
+          'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
+          'unlockedHeroes', 'heroStars',
+          'selectedBiomeId', 'biomeMasteryLevels',
+          'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidSaveEconomy(data) &&
+        isValidSaveEquipment(data) &&
+        isValidSaveMaps(data) &&
+        data.activeSaveSlot is number && data.activeSaveSlot >= 1 && data.activeSaveSlot <= 10 &&
+        data.mossyChestsOpened is number && data.mossyChestsOpened >= 0 &&
+        data.lastGiftClaimAt is number && data.lastGiftClaimAt >= 0 &&
+        isValidDarkCosmetics(data.darkCosmetics) &&
+        data.soundEnabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /saves/{saveId} {
+        allow get: if isValidId(userId) && isValidId(saveId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(saveId) &&
+          isOwner(userId) &&
+          isValidPlayerSave(request.resource.data) &&
+          request.resource.data.ownerId == userId &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(saveId) &&
+          isOwner(userId) &&
+          isValidPlayerSave(request.resource.data) &&
+          request.resource.data.ownerId == resource.data.ownerId &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
+              'skulls', 'darkCoins', 'bestTimeSec', 'bestKills',
+              'selectedHeroId', 'equippedGunId', 'secondaryGunId', 'equippedVehicleId', 'mountedGunId', 'vehicleAuxGunId',
+              'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
+              'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
+              'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
+              'unlockedSkins', 'equippedSkins', 'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
+              'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
+              'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
+              'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
+              'unlockedVehicleAuxGuns', 'vehicleAuxGunLevels',
+              'unlockedShields', 'shieldLevels', 'shieldArmorLevels', 'shieldHpLevels', 'shieldReflectLevels',
+              'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
+              'unlockedHeroes', 'heroStars',
+              'selectedBiomeId', 'biomeMasteryLevels',
+              'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'updatedAt'
+            ])
+          );
+        allow delete: if false;
+      }
+    }
+  }
+}

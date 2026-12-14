@@ -1,26 +1,84 @@
 import React, { useState } from 'react';
-import { RotateCw } from 'lucide-react';
+import { Diamond, RotateCw } from 'lucide-react';
 import {
+  BOSS_ARMORS,
+  getAttachmentComputedStats,
+  getAttachmentUpgradeCost,
+  getBossArmorById,
+  getEquippedMeleeId,
+  getEquippedVehicleStats,
+  getGearSkinById,
+  getGearSkins,
   getGunById,
   getGunComputedStats,
+  getGunExtraCopyCost,
+  getGunOwnedCount,
+  getGunRemainingCount,
+  getGunSkillCost,
   getGunStarCost,
+  getGunThreeSkills,
   getGunUpgradeCost,
+  getHeroById,
+  getHeroComputedStats,
+  getHeroSkinById,
+  getHeroSkins,
+  getShieldArmorCost,
+  getShieldComputedStats,
+  getShieldHpCost,
+  getShieldReflectCost,
+  getShieldUpgradeCost,
+  getVehicleArmorCost,
+  getVehicleAuxGunById,
+  getVehicleAuxGunComputedStats,
+  getVehicleAuxGunUpgradeCost,
   getVehicleComputedStats,
+  getVehicleGunSlots,
+  getVehicleSkillCost,
+  getVehicleSpeedCost,
   getVehicleStarCost,
+  getVehicleThreeSkills,
   getVehicleUpgradeCost,
   GUN_STAR_TIERS,
   GUNS,
+  HEROES,
+  HeroMeleeSelection,
+  setEquippedMeleeInVehicleSlots,
+  SHIELDS,
+  VEHICLE_ATTACHMENTS,
+  VEHICLE_AUX_GUNS,
   VEHICLE_STAR_TIERS,
   VEHICLES,
 } from '../data/gameData';
-import { FacingDir, GunId, PersistentState, VehicleId } from '../types/game';
+import {
+  BossArmorId,
+  FacingDir,
+  GearSkinConfig,
+  GearSkinKind,
+  GunId,
+  HeroId,
+  HeroSkinConfig,
+  PersistentState,
+  ShieldId,
+  VehicleAttachmentId,
+  VehicleAuxGunId,
+  VehicleId,
+  WeaponStance,
+} from '../types/game';
 import { audioEngine } from '../utils/audio';
-import { GunPreviewCanvas, VehiclePreviewCanvas } from './SpritePreview';
+import {
+  GunPreviewCanvas,
+  HeroCloseUpPreviewCanvas,
+  ShieldPreviewCanvas,
+  VehiclePreviewCanvas,
+} from './SpritePreview';
+
+export type ShopMode = 'hero' | 'gun' | 'car' | 'shield' | 'attachments' | null;
 
 interface ShopModalProps {
-  mode: 'gun' | 'car' | null;
+  mode: ShopMode;
   state: PersistentState;
   onUpdateState: (updater: (prev: PersistentState) => PersistentState) => void;
+  onChangeMode?: (nextMode: Exclude<ShopMode, null>) => void;
   onClose: () => void;
 }
 
@@ -32,10 +90,109 @@ const DIR_LABELS: Record<FacingDir, string> = {
   up: 'Quay Lưng',
 };
 
-export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState, onClose }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState, onChangeMode, onClose }) => {
   const [previewDir, setPreviewDir] = useState<FacingDir>('right');
+  const [heroPreviewDir, setHeroPreviewDir] = useState<FacingDir>('down');
+  const [heroPreviewStance, setHeroPreviewStance] = useState<WeaponStance>('gun');
+  const [activeGarageSlot, setActiveGarageSlot] = useState<{ kind: 'gun'; idx: number } | { kind: 'aux' } | null>({
+    kind: 'gun',
+    idx: 0,
+  });
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   if (!mode) return null;
+
+  const showNotice = (msg: string) => {
+    setNoticeMsg(msg);
+  };
+
+  const equippedVehStats = getEquippedVehicleStats(state);
+  const currentVehGunSlots = getVehicleGunSlots(state);
+  const equippedMeleeId = getEquippedMeleeId(state);
+
+  const buyOrToggleAttachment = (attId: VehicleAttachmentId, unlockCost: number) => {
+    const unlocked = !!state.unlockedAttachments?.[attId];
+    if (!unlocked) {
+      if (state.coins < unlockCost) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - unlockCost,
+        unlockedAttachments: { ...(prev.unlockedAttachments || {}), [attId]: true },
+        equippedAttachments: {
+          ...(prev.equippedAttachments || {}),
+          [attId]: true,
+        },
+      }));
+      return;
+    }
+    audioEngine.uiClick();
+    onUpdateState((prev) => {
+      const currentlyEq = !!prev.equippedAttachments?.[attId];
+      return {
+        ...prev,
+        equippedAttachments: {
+          ...(prev.equippedAttachments || {}),
+          [attId]: !currentlyEq,
+        },
+      };
+    });
+  };
+
+  const upgradeAttachment = (attId: VehicleAttachmentId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      attachmentLevels: {
+        ...(prev.attachmentLevels || {}),
+        [attId]: (prev.attachmentLevels?.[attId] || 1) + 1,
+      },
+    }));
+  };
+
+  const setVehicleSlotGun = (slotIdx: number, gunId: GunId | 'none', targetVehId?: VehicleId) => {
+    const vehId = targetVehId || state.equippedVehicleId;
+    if (gunId !== 'none') {
+      const owned = getGunOwnedCount(state, gunId);
+      if (owned <= 0) return;
+      if (vehId === state.equippedVehicleId) {
+        const curSlots = getVehicleGunSlots(state, vehId);
+        let usedElsewhere = 0;
+        if (state.equippedGunId === gunId) usedElsewhere += 1;
+        if (state.secondaryGunId === gunId) usedElsewhere += 1;
+        if (equippedMeleeId === gunId) usedElsewhere += 1;
+        curSlots.forEach((sg, idx) => {
+          if (idx !== slotIdx && sg === gunId) usedElsewhere += 1;
+        });
+        if (usedElsewhere >= owned) {
+          audioEngine.playerHurt();
+          showNotice(
+            `Bạn chỉ có ${owned} khẩu ${getGunById(gunId).name}! Hãy gỡ khỏi ô khác hoặc bấm MUA THÊM +1 để lắp thêm.`
+          );
+          return;
+        }
+      }
+    }
+    setNoticeMsg(null);
+    audioEngine.pickupSkill(2);
+    onUpdateState((prev) => {
+      const vehCfg = getVehicleByIdHelper(vehId);
+      const curList = [...getVehicleGunSlots(prev, vehId)];
+      while (curList.length < vehCfg.weaponSlotsCount) {
+        curList.push('none');
+      }
+      curList[slotIdx] = gunId;
+      return {
+        ...prev,
+        vehicleGunSlots: {
+          ...(prev.vehicleGunSlots || {}),
+          [vehId]: curList,
+        },
+      };
+    });
+  };
 
   const cyclePreviewDir = () => {
     audioEngine.uiClick();
@@ -46,15 +203,42 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
     const unlocked = !!state.unlockedGuns?.[gunId];
     if (!unlocked) {
       if (state.coins < unlockCost) return;
+      setNoticeMsg(null);
       audioEngine.upgrade();
       onUpdateState((prev) => ({
         ...prev,
         coins: prev.coins - unlockCost,
         unlockedGuns: { ...prev.unlockedGuns, [gunId]: true },
+        gunCounts: { ...(prev.gunCounts || {}), [gunId]: Math.max(1, prev.gunCounts?.[gunId] || 0) },
         equippedGunId: gunId,
         mountedGunId: gunId,
       }));
     } else {
+      if (state.equippedGunId === gunId) {
+        setNoticeMsg(null);
+        audioEngine.uiClick();
+        onUpdateState((prev) => ({
+          ...prev,
+          equippedGunId: 'none',
+          mountedGunId: 'none',
+        }));
+        return;
+      }
+      const owned = getGunOwnedCount(state, gunId);
+      let usedOther = 0;
+      if (state.secondaryGunId === gunId) usedOther += 1;
+      if (equippedMeleeId === gunId) usedOther += 1;
+      currentVehGunSlots.forEach((sg) => {
+        if (sg === gunId) usedOther += 1;
+      });
+      if (usedOther >= owned) {
+        audioEngine.playerHurt();
+        showNotice(
+          `Khẩu ${getGunById(gunId).name} đã được lắp hết (${owned}/${owned})! Hãy gỡ ở Súng 2 / Xe hoặc MUA THÊM +1.`
+        );
+        return;
+      }
+      setNoticeMsg(null);
       audioEngine.pickupExp();
       onUpdateState((prev) => ({
         ...prev,
@@ -62,6 +246,54 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
         mountedGunId: gunId,
       }));
     }
+  };
+
+  const buyExtraGunCopy = (gunId: GunId, copyCost: number) => {
+    if (state.coins < copyCost) return;
+    setNoticeMsg(null);
+    audioEngine.upgrade();
+    onUpdateState((prev) => {
+      const curOwned = getGunOwnedCount(prev, gunId);
+      return {
+        ...prev,
+        coins: prev.coins - copyCost,
+        unlockedGuns: { ...(prev.unlockedGuns || {}), [gunId]: true },
+        gunCounts: { ...(prev.gunCounts || {}), [gunId]: curOwned + 1 },
+      };
+    });
+  };
+
+  const toggleSecondaryGun = (gunId: GunId) => {
+    if (!state.unlockedGuns?.[gunId]) return;
+    if (state.secondaryGunId === gunId) {
+      setNoticeMsg(null);
+      audioEngine.uiClick();
+      onUpdateState((prev) => ({
+        ...prev,
+        secondaryGunId: 'none',
+      }));
+      return;
+    }
+    const owned = getGunOwnedCount(state, gunId);
+    let usedOther = 0;
+    if (state.equippedGunId === gunId) usedOther += 1;
+    if (equippedMeleeId === gunId) usedOther += 1;
+    currentVehGunSlots.forEach((sg) => {
+      if (sg === gunId) usedOther += 1;
+    });
+    if (usedOther >= owned) {
+      audioEngine.playerHurt();
+      showNotice(
+        `Không đủ bản sao ${getGunById(gunId).name} cho Súng 2 (${owned} khẩu đang dùng hết)! Hãy bấm MUA THÊM +1 hoặc gỡ khỏi ô khác.`
+      );
+      return;
+    }
+    setNoticeMsg(null);
+    audioEngine.pickupExp();
+    onUpdateState((prev) => ({
+      ...prev,
+      secondaryGunId: gunId,
+    }));
   };
 
   const upgradeGun = (gunId: GunId, cost: number) => {
@@ -81,6 +313,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
       ...prev,
       coins: prev.coins - cost,
       gunStars: { ...prev.gunStars, [gunId]: curStars + 1 },
+    }));
+  };
+
+  const upgradeGunSkill = (gunId: GunId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      gunSkillLevels: { ...prev.gunSkillLevels, [gunId]: (prev.gunSkillLevels?.[gunId] || 1) + 1 },
     }));
   };
 
@@ -114,6 +356,36 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
     }));
   };
 
+  const upgradeVehicleArmor = (vehId: VehicleId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      vehicleArmorLevels: { ...prev.vehicleArmorLevels, [vehId]: (prev.vehicleArmorLevels?.[vehId] || 1) + 1 },
+    }));
+  };
+
+  const upgradeVehicleSpeed = (vehId: VehicleId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      vehicleSpeedLevels: { ...prev.vehicleSpeedLevels, [vehId]: (prev.vehicleSpeedLevels?.[vehId] || 1) + 1 },
+    }));
+  };
+
+  const upgradeVehicleSkill = (vehId: VehicleId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      vehicleSkillLevels: { ...prev.vehicleSkillLevels, [vehId]: (prev.vehicleSkillLevels?.[vehId] || 1) + 1 },
+    }));
+  };
+
   const upgradeVehicleStar = (vehId: VehicleId, curStars: number, cost: number) => {
     if (curStars >= 3 || state.coins < cost) return;
     audioEngine.upgrade();
@@ -133,7 +405,379 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
     }));
   };
 
-  const currentGun = getGunById(state.equippedGunId);
+  const buyOrEquipAuxGun = (auxId: Exclude<VehicleAuxGunId, 'none'>, unlockCost: number) => {
+    const unlocked = !!state.unlockedVehicleAuxGuns?.[auxId];
+    if (!unlocked) {
+      if (state.coins < unlockCost) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - unlockCost,
+        unlockedVehicleAuxGuns: { ...prev.unlockedVehicleAuxGuns, [auxId]: true },
+        vehicleAuxGunId: auxId,
+      }));
+    } else {
+      audioEngine.pickupExp();
+      onUpdateState((prev) => ({
+        ...prev,
+        vehicleAuxGunId: prev.vehicleAuxGunId === auxId ? 'none' : auxId,
+      }));
+    }
+  };
+
+  const upgradeAuxGun = (auxId: Exclude<VehicleAuxGunId, 'none'>, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      vehicleAuxGunLevels: {
+        ...prev.vehicleAuxGunLevels,
+        [auxId]: (prev.vehicleAuxGunLevels?.[auxId] || 1) + 1,
+      },
+    }));
+  };
+
+  const buyOrEquipShield = (shieldId: ShieldId, unlockCost: number) => {
+    const unlocked = !!state.unlockedShields?.[shieldId];
+    if (!unlocked) {
+      if (state.coins < unlockCost) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - unlockCost,
+        unlockedShields: { ...prev.unlockedShields, [shieldId]: true },
+        equippedShieldId: shieldId,
+      }));
+    } else {
+      audioEngine.pickupExp();
+      onUpdateState((prev) => ({
+        ...prev,
+        equippedShieldId: shieldId,
+      }));
+    }
+  };
+
+  const upgradeShieldLevel = (shieldId: ShieldId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      shieldLevels: { ...prev.shieldLevels, [shieldId]: (prev.shieldLevels?.[shieldId] || 1) + 1 },
+    }));
+  };
+
+  const upgradeShieldArmor = (shieldId: ShieldId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      shieldArmorLevels: { ...prev.shieldArmorLevels, [shieldId]: (prev.shieldArmorLevels?.[shieldId] || 1) + 1 },
+    }));
+  };
+
+  const upgradeShieldHp = (shieldId: ShieldId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      shieldHpLevels: { ...prev.shieldHpLevels, [shieldId]: (prev.shieldHpLevels?.[shieldId] || 1) + 1 },
+    }));
+  };
+
+  const upgradeShieldReflect = (shieldId: ShieldId, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      shieldReflectLevels: {
+        ...prev.shieldReflectLevels,
+        [shieldId]: (prev.shieldReflectLevels?.[shieldId] || 1) + 1,
+      },
+    }));
+  };
+
+  const hasPrimaryGun = state.equippedGunId !== 'none' && !!state.unlockedGuns?.[state.equippedGunId];
+  const currentGun = hasPrimaryGun ? getGunById(state.equippedGunId as GunId) : null;
+  const secondaryGun = state.secondaryGunId && state.secondaryGunId !== 'none' && !!state.unlockedGuns?.[state.secondaryGunId]
+    ? getGunById(state.secondaryGunId)
+    : null;
+
+  const selectHero = (heroId: HeroId) => {
+    audioEngine.uiClick();
+    onUpdateState((prev) => {
+      const curGun = prev.equippedGunId !== 'none' ? getGunById(prev.equippedGunId as GunId) : null;
+      const secGun = prev.secondaryGunId && prev.secondaryGunId !== 'none' ? getGunById(prev.secondaryGunId) : null;
+      const curVeh = getVehicleByIdHelper(prev.equippedVehicleId);
+      const resetGun =
+        curGun && curGun.heroRestricted && curGun.heroRestricted !== heroId
+          ? prev.unlockedGuns?.pistol_silver
+            ? 'pistol_silver'
+            : 'none'
+          : prev.equippedGunId;
+      const resetSecGun =
+        secGun && secGun.heroRestricted && secGun.heroRestricted !== heroId ? 'none' : prev.secondaryGunId;
+      const resetVeh = curVeh.heroRestricted && curVeh.heroRestricted !== heroId ? 'buggy_scout' : prev.equippedVehicleId;
+      return {
+        ...prev,
+        selectedHeroId: heroId,
+        equippedGunId: resetGun,
+        secondaryGunId: resetSecGun,
+        mountedGunId: resetGun,
+        equippedVehicleId: resetVeh,
+      };
+    });
+  };
+
+  function getVehicleByIdHelper(id: VehicleId) {
+    return VEHICLES.find((v) => v.id === id) || VEHICLES[0];
+  }
+
+  const equipMeleeWeapon = (meleeId: HeroMeleeSelection) => {
+    if (meleeId !== 'hero_blade') {
+      if (!state.unlockedGuns?.[meleeId]) return;
+      if (equippedMeleeId === meleeId) {
+        setNoticeMsg(null);
+        audioEngine.uiClick();
+        onUpdateState((prev) => ({
+          ...prev,
+          vehicleGunSlots: setEquippedMeleeInVehicleSlots(prev.vehicleGunSlots, 'hero_blade'),
+        }));
+        return;
+      }
+      const owned = getGunOwnedCount(state, meleeId);
+      let usedOther = 0;
+      if (state.equippedGunId === meleeId) usedOther += 1;
+      if (state.secondaryGunId === meleeId) usedOther += 1;
+      currentVehGunSlots.forEach((sg) => {
+        if (sg === meleeId) usedOther += 1;
+      });
+      if (usedOther >= owned) {
+        audioEngine.playerHurt();
+        showNotice(`Bạn đã dùng hết bản sao ${getGunById(meleeId).name}! Hãy gỡ ở ô khác hoặc MUA THÊM +1.`);
+        return;
+      }
+    }
+    setNoticeMsg(null);
+    audioEngine.pickupSkill(2);
+    onUpdateState((prev) => ({
+      ...prev,
+      vehicleGunSlots: setEquippedMeleeInVehicleSlots(prev.vehicleGunSlots, meleeId),
+    }));
+  };
+
+  const equipBossArmor = (armorId: BossArmorId) => {
+    if (armorId !== 'none' && !state.unlockedArmors?.[armorId]) return;
+    audioEngine.pickupExp();
+    onUpdateState((prev) => ({
+      ...prev,
+      equippedArmorId: armorId,
+    }));
+  };
+
+  const curHero = getHeroById(state.selectedHeroId);
+  const curHeroUnlocked = !!state.unlockedHeroes?.[curHero.id];
+  const curHeroStars = state.heroStars?.[curHero.id] || 0;
+  const curHeroComputed = getHeroComputedStats(state, curHero.id);
+  const curHeroSkin = getHeroSkinById(state.equippedSkins?.[curHero.id]);
+  const curHeroUpgradeCost = !curHeroUnlocked
+    ? curHero.unlockCost
+    : Math.round(curHero.upgradeCost * Math.pow(1.45, curHeroStars));
+  const curHeroForgeLv = state.forgedHeroes?.[curHero.id] || 0;
+  const curShieldForgeLv =
+    state.equippedShieldId && state.equippedShieldId !== 'none'
+      ? state.forgedShields?.[state.equippedShieldId] || 0
+      : 0;
+  const meleeWeaponOptions = GUNS.filter((g) => g.isMelee);
+
+  const equipOrUnlockHeroSkin = (sk: HeroSkinConfig, payWith?: 'coins' | 'diamonds') => {
+    const unlocked = !!state.unlockedSkins?.[sk.id];
+    if (unlocked) {
+      audioEngine.pickupExp();
+      onUpdateState((prev) => ({
+        ...prev,
+        equippedSkins: { ...(prev.equippedSkins || {}), [sk.heroId]: sk.id },
+      }));
+      return;
+    }
+    if (payWith === 'coins') {
+      if (state.coins < sk.unlockCostCoins) return;
+      audioEngine.levelUp();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - sk.unlockCostCoins,
+        unlockedSkins: { ...(prev.unlockedSkins || {}), [sk.id]: true },
+        equippedSkins: { ...(prev.equippedSkins || {}), [sk.heroId]: sk.id },
+      }));
+      return;
+    }
+    if (payWith === 'diamonds') {
+      if ((state.diamonds || 0) < sk.unlockCostDiamonds) return;
+      audioEngine.levelUp();
+      onUpdateState((prev) => ({
+        ...prev,
+        diamonds: Math.max(0, (prev.diamonds || 0) - sk.unlockCostDiamonds),
+        unlockedSkins: { ...(prev.unlockedSkins || {}), [sk.id]: true },
+        equippedSkins: { ...(prev.equippedSkins || {}), [sk.heroId]: sk.id },
+      }));
+    }
+  };
+
+  const getEquippedGearSkinMap = (kind: GearSkinKind): Record<string, string> => {
+    if (kind === 'vehicle') return state.equippedVehicleSkins || {};
+    if (kind === 'shield') return state.equippedShieldSkins || {};
+    return state.equippedGunSkins || {};
+  };
+
+  const setEquippedGearSkinInPrev = (prev: PersistentState, kind: GearSkinKind, itemId: string, skinId: string): PersistentState => {
+    if (kind === 'vehicle') {
+      return { ...prev, equippedVehicleSkins: { ...(prev.equippedVehicleSkins || {}), [itemId]: skinId } };
+    }
+    if (kind === 'shield') {
+      return { ...prev, equippedShieldSkins: { ...(prev.equippedShieldSkins || {}), [itemId]: skinId } };
+    }
+    return { ...prev, equippedGunSkins: { ...(prev.equippedGunSkins || {}), [itemId]: skinId } };
+  };
+
+  const handleGearSkinAction = (sk: GearSkinConfig, payWith?: 'coins' | 'diamonds') => {
+    const unlocked = !!state.unlockedGearSkins?.[sk.id];
+    if (unlocked) {
+      audioEngine.pickupExp();
+      onUpdateState((prev) => setEquippedGearSkinInPrev(prev, sk.kind, sk.itemId, sk.id));
+      return;
+    }
+    if (payWith === 'coins') {
+      if (state.coins < sk.unlockCostCoins) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...setEquippedGearSkinInPrev(prev, sk.kind, sk.itemId, sk.id),
+        coins: prev.coins - sk.unlockCostCoins,
+        unlockedGearSkins: { ...(prev.unlockedGearSkins || {}), [sk.id]: true },
+      }));
+      return;
+    }
+    if (payWith === 'diamonds') {
+      if ((state.diamonds || 0) < sk.unlockCostDiamonds) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...setEquippedGearSkinInPrev(prev, sk.kind, sk.itemId, sk.id),
+        diamonds: Math.max(0, (prev.diamonds || 0) - sk.unlockCostDiamonds),
+        unlockedGearSkins: { ...(prev.unlockedGearSkins || {}), [sk.id]: true },
+      }));
+    }
+  };
+
+  const renderGearSkinSelector = (kind: GearSkinKind, itemId: string, itemUnlocked: boolean) => {
+    const skins = getGearSkins(kind, itemId);
+    const activeSkinId = getEquippedGearSkinMap(kind)[itemId] || 'default';
+    const activeSkin = getGearSkinById(activeSkinId);
+    const formatGearBuff = (sk: GearSkinConfig) => {
+      const parts: string[] = [];
+      if (sk.hpBonus > 0) parts.push(`+${sk.hpBonus} HP`);
+      if (sk.dmgPctBonus > 0) parts.push(`+${Math.round(sk.dmgPctBonus * 100)}% ST`);
+      if (sk.speedBonus > 0) parts.push(`+${sk.speedBonus} Tốc`);
+      if (sk.fireRatePctBonus > 0) parts.push(`+${Math.round(sk.fireRatePctBonus * 100)}% Bắn`);
+      if (sk.critBonus > 0) parts.push(`+${Math.round(sk.critBonus * 100)}% CM`);
+      if (sk.armorBonus > 0) parts.push(`+${Math.round(sk.armorBonus * 100)}% Giáp`);
+      if (sk.reflectBonus > 0) parts.push(`+x${sk.reflectBonus} Phản`);
+      return parts.join(' · ');
+    };
+
+    return (
+      <div className="bg-[#121916] border border-[#ffd43b]/30 rounded p-2 space-y-1.5">
+        <div className="flex items-center justify-between gap-1 text-[10px]">
+          <span className="font-bold text-[#ffd43b]">SKIN VIP (3 MẪU · BUFF CHỈ SỐ)</span>
+          <span className="font-bold truncate max-w-[140px]" style={{ color: activeSkin ? activeSkin.badgeColor : '#adb5bd' }}>
+            {activeSkin ? activeSkin.name : 'Mặc Định'}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              audioEngine.uiClick();
+              onUpdateState((prev) => setEquippedGearSkinInPrev(prev, kind, itemId, 'default'));
+            }}
+            className={`px-2 py-1 rounded border text-[10px] font-bold text-left cursor-pointer ${
+              activeSkinId === 'default'
+                ? 'bg-[#ffd43b] text-[#111412] border-white'
+                : 'bg-[#1a221d] text-[#c7d6c8] border-white/15 hover:border-white/35'
+            }`}
+          >
+            <div>Mặc Định</div>
+            <div className="text-[9px] opacity-80">Nguyên bản</div>
+          </button>
+          {skins.map((sk) => {
+            const unl = !!state.unlockedGearSkins?.[sk.id];
+            const eq = activeSkinId === sk.id;
+            return (
+              <div
+                key={sk.id}
+                className={`rounded border p-1.5 flex flex-col justify-between gap-1 ${
+                  eq
+                    ? 'bg-[#2a2214] border-white ring-1 ring-[#ffd43b]'
+                    : unl
+                    ? 'bg-[#1a1f28] border-white/25'
+                    : 'bg-[#14171c] border-white/10'
+                }`}
+              >
+                <div className="flex items-center gap-1 min-w-0">
+                  <span
+                    className="inline-block w-2.5 h-2.5 rounded-full shrink-0 border border-white/60"
+                    style={{ backgroundColor: sk.primaryColor, boxShadow: `0 0 6px ${sk.glowColor}` }}
+                  />
+                  <span className="text-[10px] font-bold truncate" style={{ color: sk.badgeColor }}>
+                    T{sk.tier} · {sk.name.split(' · ')[0]}
+                  </span>
+                </div>
+                <div className="text-[9px] font-mono-num text-[#8ce99a] leading-tight line-clamp-2">
+                  {formatGearBuff(sk)}
+                </div>
+                {unl ? (
+                  <button
+                    type="button"
+                    onClick={() => handleGearSkinAction(sk)}
+                    className={`w-full py-0.5 rounded text-[9px] font-bold cursor-pointer ${
+                      eq ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#2b4032] text-white hover:bg-[#3b5944]'
+                    }`}
+                  >
+                    {eq ? '✓ Đang dùng' : 'Trang bị'}
+                  </button>
+                ) : !itemUnlocked ? (
+                  <div className="text-[9px] text-center text-[#868e96] py-0.5">Mua món để nâng</div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      disabled={state.coins < sk.unlockCostCoins}
+                      onClick={() => handleGearSkinAction(sk, 'coins')}
+                      className="py-0.5 px-1 rounded bg-[#fab005] disabled:bg-[#2c3035] disabled:text-[#6c757d] text-[#111412] text-[9px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
+                      title={`Mở khóa bằng ${sk.unlockCostCoins.toLocaleString()} Xu`}
+                    >
+                      {(sk.unlockCostCoins / 1000).toFixed(0)}k Xu
+                    </button>
+                    <button
+                      type="button"
+                      disabled={(state.diamonds || 0) < sk.unlockCostDiamonds}
+                      onClick={() => handleGearSkinAction(sk, 'diamonds')}
+                      className="py-0.5 px-1 rounded bg-[#22b8cf] disabled:bg-[#2c3035] disabled:text-[#6c757d] text-[#111412] text-[9px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
+                      title={`Mở khóa bằng ${sk.unlockCostDiamonds} Kim Cương`}
+                    >
+                      {sk.unlockCostDiamonds}💎
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-5">
@@ -141,51 +785,762 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/10 pb-3">
           <div>
             <h2 className="font-arcade text-lg sm:text-2xl font-bold text-[#ffd43b]">
-              {mode === 'gun'
-                ? `KHO VŨ KHÍ TỐI TÂN (${GUNS.length} LOẠI SÚNG)`
-                : `GARAGE XE CHIẾN ĐẤU (${VEHICLES.length} LOẠI XE)`}
+              {mode === 'hero'
+                ? `Nhân Vật & Trang Bị Cận Cảnh (${curHero.name})`
+                : mode === 'gun'
+                ? `Kho Vũ Khí (${GUNS.length} Loại · Cầm 2 Súng & Lắp Xe)`
+                : mode === 'car'
+                ? `Garage Xe Chiến Đấu (${VEHICLES.length} Xe)`
+                : mode === 'attachments'
+                ? `Trang Bị Cận Chiến & Phòng Thủ Xe (${VEHICLE_ATTACHMENTS.length} Món)`
+                : `Kho Khiên Phòng Thủ (${SHIELDS.length} Loại)`}
             </h2>
-            <p className="text-xs sm:text-sm text-[#b7c7b9]">
-              {mode === 'gun'
-                ? 'Nâng cấp 1★–3★ đổi màu sắc, gắn ống ngắm laser, tản nhiệt phát sáng, đạn màu mới & tăng tốc bắn.'
-                : 'Nâng cấp 1★–3★ bọc thêm giáp thép/vàng, đinh chắn trước, giảm sát thương & giảm hồi chiêu [SPACE].'}
+            <p className="text-xs sm:text-sm text-[#b7c7b9] mt-0.5">
+              {mode === 'hero'
+                ? 'Xem nhân vật phóng đại cận cảnh trước mắt để gắn trực tiếp súng lên hai tay, chọn vũ khí cận chiến, khiên và giáp.'
+                : mode === 'gun'
+                ? 'Trang bị 2 súng cầm tay, mở khóa 3 chiêu riêng cho từng súng và lắp trực tiếp vào các ô súng trên xe (tự bắn 100% uy lực).'
+                : mode === 'car'
+                ? 'Xe đang chọn nằm ngay trên đầu Garage với các ô trống thật để gắn súng từ kho, tháp pháo và cưa phòng thủ.'
+                : mode === 'attachments'
+                ? 'Gắn máy cưa, dây thép gai, mũi gai đâm, lưới điện Tesla và lưỡi liềm xoay quanh xe để chặn quái áp sát.'
+                : 'Mua và nâng cấp 4 chỉ số (Cấp, Giáp %, Máu, Phản Đòn) cho 10 loại khiên đến Khiên Ass Dark.'}
             </p>
+            {onChangeMode && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'hero', label: 'Nhân Vật' },
+                    { id: 'gun', label: 'Kho Súng' },
+                    { id: 'car', label: 'Garage Xe' },
+                    { id: 'attachments', label: 'Trang Bị Xe' },
+                    { id: 'shield', label: 'Kho Khiên' },
+                  ] as Array<{ id: Exclude<ShopMode, null>; label: string }>
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      onChangeMode(t.id);
+                    }}
+                    className={`px-3 py-1.5 min-h-[36px] text-xs font-bold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      mode === t.id
+                        ? 'bg-[#ffd43b] text-[#111412]'
+                        : 'bg-[#1a221c] text-[#c7d6c8] hover:bg-[#253128]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {mode === 'gun' && (
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-mono-num tabular-nums text-[#c6d4c7]">
+                <span>
+                  Súng 1: <strong className="text-[#8ce99a]">{currentGun ? currentGun.name : 'Trống'}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Súng 2: <strong className="text-[#a5d8ff]">{secondaryGun ? secondaryGun.name : 'Chưa gắn'}</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  Xe hiện tại: <strong className="text-[#ffd43b]">{equippedVehStats.veh.name} ({equippedVehStats.veh.weaponSlotsCount} ô súng)</strong>
+                </span>
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-2.5">
-            {mode === 'car' && (
+            {(mode === 'car' || mode === 'hero') && (
               <button
-                onClick={cyclePreviewDir}
-                className="pixel-btn px-3 py-1.5 bg-[#2b4032] text-[#d8f5a2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+                onClick={() => {
+                  if (mode === 'hero') {
+                    audioEngine.uiClick();
+                    setHeroPreviewDir((cur) => DIR_ORDER[(DIR_ORDER.indexOf(cur) + 1) % DIR_ORDER.length]);
+                  } else {
+                    cyclePreviewDir();
+                  }
+                }}
+                className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#2b4032] text-[#d8f5a2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                <span>Hướng: {DIR_LABELS[previewDir]}</span>
+                <span>Hướng: {DIR_LABELS[mode === 'hero' ? heroPreviewDir : previewDir]}</span>
               </button>
             )}
-            <div className="bg-[#181f1a] border-2 border-[#0e120f] px-3 py-1.5 rounded-md flex items-center gap-2 text-sm">
+            <div className="bg-[#0e1f26] border-2 border-[#22b8cf]/70 px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm tabular-nums">
+              <Diamond className="w-3.5 h-3.5 text-[#00f0ff]" />
+              <span className="font-mono-num text-[#66d9e8] font-bold">{(state.diamonds || 0).toLocaleString()}</span>
+            </div>
+            <div className="bg-[#181f1a] border-2 border-[#0e120f] px-3 py-1.5 rounded-md flex items-center gap-2 text-sm tabular-nums">
               <span className="inline-block w-3.5 h-3.5 rounded-full bg-[#ffd43b] border border-[#0e120f]" />
-              <span className="font-mono-num text-[#ffd43b] font-bold">{state.coins}</span>
+              <span className="font-mono-num text-[#ffd43b] font-bold">{state.coins.toLocaleString()}</span>
             </div>
             <button
               onClick={onClose}
-              className="pixel-btn px-4 py-1.5 bg-[#c92a2a] text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+              className="pixel-btn min-h-[40px] px-4 py-1.5 bg-[#c92a2a] text-white text-xs sm:text-sm font-bold whitespace-nowrap"
             >
               ĐÓNG
             </button>
           </div>
         </div>
 
+        {noticeMsg && (
+          <div className="bg-[#3d171c] border border-[#ff6b6b] text-[#ffe3e3] px-3 py-2 rounded text-xs font-bold flex items-center justify-between gap-2 shrink-0">
+            <span>⚠️ {noticeMsg}</span>
+            <button onClick={() => setNoticeMsg(null)} className="text-[11px] underline cursor-pointer">
+              Ẩn
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 overflow-y-auto custom-scroll pr-1">
-          {mode === 'gun'
-            ? GUNS.map((gun) => {
+          {mode === 'hero' ? (
+            <>
+              {/* Close-up Giant Character Showcase + Direct Hand/Melee/Shield/Armor Slots */}
+              <div className="col-span-full grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-5 pixel-panel p-4 bg-[#1c2620] border-2 border-[#ffd43b]/45 flex flex-col justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-bold text-[#9cb09e]">
+                        {curHeroSkin ? curHeroSkin.title : curHero.title}
+                      </div>
+                      <h3 className="font-arcade text-xl font-bold text-white flex items-center gap-2">
+                        <span>{curHero.name}</span>
+                        <span
+                          className="text-[10px] font-mono-num px-1.5 py-0.5 rounded border border-white/25"
+                          style={{
+                            backgroundColor: curHeroSkin ? curHeroSkin.badgeColor : '#2b352d',
+                            color: curHeroSkin ? '#111412' : '#d8e6da',
+                          }}
+                        >
+                          {curHeroSkin ? 'NỮ THẦN VIP' : 'NAM GỐC'}
+                        </span>
+                      </h3>
+                    </div>
+                    <div className="font-mono-num text-xs font-bold px-2.5 py-1 rounded bg-[#131915] border border-[#ffd43b]/40 text-[#ffd43b]">
+                      {curHeroUnlocked ? `★ ${curHeroStars}/5 SAO` : 'CHƯA MỞ'}
+                    </div>
+                  </div>
+
+                  {/* Huge Character Close-up Canvas */}
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const data = e.dataTransfer.getData('text/plain');
+                      if (data.startsWith('hero:')) {
+                        audioEngine.uiClick();
+                        selectHero(data.replace('hero:', '') as HeroId);
+                      }
+                    }}
+                    className="w-full py-2 bg-[#121814] border-2 border-[#0e120f] rounded flex flex-col items-center justify-center relative cursor-pointer"
+                  >
+                    <HeroCloseUpPreviewCanvas
+                      heroId={curHero.id}
+                      stars={curHeroStars}
+                      dir={heroPreviewDir}
+                      stance={heroPreviewStance}
+                      gunId={hasPrimaryGun ? state.equippedGunId : 'none'}
+                      gunSkinId={hasPrimaryGun && state.equippedGunId !== 'none' ? state.equippedGunSkins?.[state.equippedGunId] || 'default' : 'default'}
+                      gunStars={hasPrimaryGun && state.equippedGunId !== 'none' ? state.gunStars?.[state.equippedGunId] || 0 : 0}
+                      secondaryGunId={secondaryGun ? secondaryGun.id : 'none'}
+                      secondaryGunSkinId={secondaryGun ? state.equippedGunSkins?.[secondaryGun.id] || 'default' : 'default'}
+                      secondaryGunStars={secondaryGun ? state.gunStars?.[secondaryGun.id] || 0 : 0}
+                      meleeId={equippedMeleeId}
+                      meleeSkinId={equippedMeleeId !== 'hero_blade' ? state.equippedGunSkins?.[equippedMeleeId] || 'default' : 'default'}
+                      meleeStars={equippedMeleeId !== 'hero_blade' ? state.gunStars?.[equippedMeleeId] || 0 : 0}
+                      shieldId={state.equippedShieldId}
+                      shieldSkinId={state.equippedShieldId !== 'none' ? state.equippedShieldSkins?.[state.equippedShieldId] || 'default' : 'default'}
+                      armorId={state.equippedArmorId}
+                      forgeLv={curHeroForgeLv}
+                      gunForgeLv={hasPrimaryGun && state.equippedGunId !== 'none' ? state.forgedGuns?.[state.equippedGunId] || 0 : 0}
+                      shieldForgeLv={curShieldForgeLv}
+                      skinId={state.equippedSkins?.[curHero.id] || 'default'}
+                      darkWings={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.shadowWingsEnabled}
+                      darkAura={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.darkAuraEnabled}
+                      width={260}
+                      height={228}
+                    />
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 px-2 pb-1">
+                      {(
+                        [
+                          { id: 'gun', label: 'Thế [1] Súng' },
+                          { id: 'sword', label: 'Thế [2] Cận Chiến' },
+                          { id: 'shield', label: 'Thế [3] Khiên' },
+                        ] as Array<{ id: WeaponStance; label: string }>
+                      ).map((stBtn) => (
+                        <button
+                          key={stBtn.id}
+                          onClick={() => {
+                            audioEngine.uiClick();
+                            setHeroPreviewStance(stBtn.id);
+                          }}
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer transition-colors ${
+                            heroPreviewStance === stBtn.id
+                              ? 'bg-[#ffd43b] text-[#111412]'
+                              : 'bg-[#212b24] text-[#c7d6c8] hover:bg-[#2c3a30]'
+                          }`}
+                        >
+                          {stBtn.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Hero Quick Switcher */}
+                  <div>
+                    <div className="text-[11px] font-bold text-[#9cb09e] mb-1.5">CHỌN TƯỚNG HIỂN THỊ</div>
+                    <div className="grid grid-cols-4 sm:grid-cols-7 lg:grid-cols-4 gap-1.5">
+                      {HEROES.map((h) => {
+                        const sel = state.selectedHeroId === h.id;
+                        const unl = !!state.unlockedHeroes?.[h.id];
+                        return (
+                          <button
+                            key={h.id}
+                            draggable
+                            onDragStart={(ev) => ev.dataTransfer.setData('text/plain', 'hero:' + h.id)}
+                            onClick={() => selectHero(h.id)}
+                            className={`px-2 py-1.5 rounded border text-[10px] font-bold truncate cursor-pointer ${
+                              sel
+                                ? 'bg-[#ffd43b] text-[#111412] border-white'
+                                : unl
+                                ? 'bg-[#222d26] text-[#e8f5e9] border-white/15 hover:border-white/40'
+                                : 'bg-[#171c19] text-[#7c8a7e] border-white/10'
+                            }`}
+                            title={h.name}
+                          >
+                            {h.name.split(' ')[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Hero Skin VIP Upgrade Switcher (Male Base -> VIP Female + Stat Buffs) */}
+                  <div className="bg-[#141c17] border border-[#e599f7]/45 rounded p-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#e599f7]">
+                      <span>SKIN CHIẾN THẦN NAM VIP ({getHeroSkins(curHero.id).filter((s) => !!state.unlockedSkins?.[s.id]).length}/5)</span>
+                      <span className="text-[10px] text-[#ffd43b]">
+                        {curHeroSkin ? curHeroSkin.name : 'Chiến Thần Nam (Mặc Định)'}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#c8d8ca]">
+                      Mọi skin mới đều là <strong className="text-[#ffd43b]">Chiến Thần Nam VIP</strong> siêu ngầu, giáp trụ tối thượng kèm buff chỉ số cực mạnh!
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        onUpdateState((prev) => ({
+                          ...prev,
+                          equippedSkins: { ...(prev.equippedSkins || {}), [curHero.id]: 'default' },
+                        }));
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
+                        !state.equippedSkins?.[curHero.id] || state.equippedSkins?.[curHero.id] === 'default'
+                          ? 'bg-[#ffd43b] text-[#111412] border-white'
+                          : 'bg-[#1c241e] text-[#c7d6c8] border-white/15 hover:border-white/35'
+                      }`}
+                    >
+                      <span>Mặc Định (Chiến Binh Nam Gốc)</span>
+                      <span className="text-[10px] opacity-80">Nguyên bản</span>
+                    </button>
+
+                    <div className="space-y-1.5 max-h-56 overflow-y-auto custom-scroll pr-1">
+                      {getHeroSkins(curHero.id).map((sk) => {
+                        const skUnl = !!state.unlockedSkins?.[sk.id];
+                        const skEq = state.equippedSkins?.[curHero.id] === sk.id;
+                        return (
+                          <div
+                            key={sk.id}
+                            className={`rounded border p-2 space-y-1 ${
+                              skEq
+                                ? 'bg-[#2a1f36] border-white ring-1 ring-[#ffd43b]'
+                                : skUnl
+                                ? 'bg-[#1e1928] border-white/25'
+                                : 'bg-[#12141a] border-white/10'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] font-bold truncate" style={{ color: sk.badgeColor }}>
+                                ♀ {sk.name}
+                              </span>
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/50 text-[#ffe066] shrink-0">
+                                {sk.rarityLabel}
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
+                              +{sk.hpBonus} HP · +{Math.round(sk.dmgPctBonus * 100)}% ST · +{sk.speedBonus} Tốc · +
+                              {Math.round(sk.critBonus * 100)}% CM · +{Math.round(sk.armorBonus * 100)}% Giáp
+                            </div>
+                            {skUnl ? (
+                              <button
+                                onClick={() => equipOrUnlockHeroSkin(sk)}
+                                className={`w-full py-1 rounded text-[10px] font-bold cursor-pointer ${
+                                  skEq
+                                    ? 'bg-[#51cf66] text-[#111412]'
+                                    : 'bg-[#7048e8] hover:bg-[#7950f2] text-white'
+                                }`}
+                              >
+                                {skEq ? '✓ ĐANG MẶC SKIN NỮ VIP' : 'TRANG BỊ SKIN NỮ VIP'}
+                              </button>
+                            ) : (
+                              <div className="grid grid-cols-2 gap-1.5">
+                                <button
+                                  disabled={state.coins < sk.unlockCostCoins}
+                                  onClick={() => equipOrUnlockHeroSkin(sk, 'coins')}
+                                  className="py-1 px-1.5 rounded bg-[#fab005] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
+                                >
+                                  Nâng {sk.unlockCostCoins.toLocaleString()} Xu
+                                </button>
+                                <button
+                                  disabled={(state.diamonds || 0) < sk.unlockCostDiamonds}
+                                  onClick={() => equipOrUnlockHeroSkin(sk, 'diamonds')}
+                                  className="py-1 px-1.5 rounded bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
+                                >
+                                  Nâng {sk.unlockCostDiamonds} 💎
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Stats & Star Upgrade CTA */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-4 gap-1.5 text-center font-mono-num text-xs">
+                      <div className="bg-[#141b16] rounded p-1.5 border border-white/10">
+                        <div className="text-[10px] text-[#9cb09e]">HP</div>
+                        <div className="font-bold text-[#ff8787]">{curHeroComputed.maxHp}</div>
+                      </div>
+                      <div className="bg-[#141b16] rounded p-1.5 border border-white/10">
+                        <div className="text-[10px] text-[#9cb09e]">Tốc</div>
+                        <div className="font-bold text-[#74c0fc]">{curHeroComputed.speed}</div>
+                      </div>
+                      <div className="bg-[#141b16] rounded p-1.5 border border-white/10">
+                        <div className="text-[10px] text-[#9cb09e]">ST</div>
+                        <div className="font-bold text-[#ffd43b]">{curHeroComputed.baseDmg}</div>
+                      </div>
+                      <div className="bg-[#141b16] rounded p-1.5 border border-white/10">
+                        <div className="text-[10px] text-[#9cb09e]">Giáp</div>
+                        <div className="font-bold text-[#69db7c]">{Math.round(curHeroComputed.armorPct * 100)}%</div>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (!curHeroUnlocked) {
+                          if (state.coins < curHero.unlockCost) return;
+                          audioEngine.upgrade();
+                          onUpdateState((prev) => ({
+                            ...prev,
+                            coins: prev.coins - curHero.unlockCost,
+                            unlockedHeroes: { ...prev.unlockedHeroes, [curHero.id]: true },
+                          }));
+                        } else if (curHeroStars < 5 && state.coins >= curHeroUpgradeCost) {
+                          audioEngine.upgrade();
+                          onUpdateState((prev) => ({
+                            ...prev,
+                            coins: prev.coins - curHeroUpgradeCost,
+                            heroStars: { ...prev.heroStars, [curHero.id]: curHeroStars + 1 },
+                          }));
+                        }
+                      }}
+                      disabled={
+                        curHeroUnlocked
+                          ? curHeroStars >= 5 || state.coins < curHeroUpgradeCost
+                          : state.coins < curHero.unlockCost
+                      }
+                      className="pixel-btn min-h-[40px] w-full py-2 px-3 bg-[#fab005] text-[#111412] font-bold text-xs font-mono-num"
+                    >
+                      {!curHeroUnlocked
+                        ? `MỞ KHÓA TƯỚNG (${curHero.unlockCost.toLocaleString()} XU)`
+                        : curHeroStars >= 5
+                        ? 'ĐÃ ĐẠT TỐI ĐA 5★'
+                        : `NÂNG SAO LÊN ${curHeroStars + 1}★ (${curHeroUpgradeCost.toLocaleString()} XU)`}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right Column: Direct Hand Guns, Melee Weapon, Shield & Boss Armor Loadout */}
+                <div className="lg:col-span-7 flex flex-col gap-3">
+                  {/* 1. Primary & Secondary Hand Guns */}
+                  <div className="pixel-panel p-3.5 bg-[#1a241e] border border-[#ffd43b]/35 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="font-arcade text-sm font-bold text-[#ffd43b]">
+                        1. GẮN SÚNG LÊN HAI TAY NHÂN VẬT
+                      </h4>
+                      <span className="text-[11px] text-[#c2d4c5] font-mono-num">
+                        Tay Phải: <strong className="text-[#69db7c]">{currentGun ? currentGun.name : 'Trống'}</strong> · Tay Trái:{' '}
+                        <strong className="text-[#a5d8ff]">{secondaryGun ? secondaryGun.name : 'Trống'}</strong>
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto custom-scroll pr-1">
+                      {GUNS.map((g) => {
+                        const unl = !!state.unlockedGuns?.[g.id];
+                        const owned = getGunOwnedCount(state, g.id);
+                        const rem = getGunRemainingCount(state, g.id);
+                        const wrongHero = !!g.heroRestricted && g.heroRestricted !== state.selectedHeroId;
+                        const isMain = state.equippedGunId === g.id;
+                        const isSec = state.secondaryGunId === g.id;
+                        return (
+                          <div
+                            key={g.id}
+                            className={`rounded border p-2 flex items-center justify-between gap-2 ${
+                              isMain
+                                ? 'bg-[#1f3a29] border-[#51cf66]'
+                                : isSec
+                                ? 'bg-[#261b3a] border-[#b197fc]'
+                                : unl
+                                ? 'bg-[#141b16] border-white/15'
+                                : 'bg-[#111512] border-white/5 opacity-60'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <GunPreviewCanvas
+                                gunId={g.id}
+                                skinId={state.equippedGunSkins?.[g.id] || 'default'}
+                                stars={state.gunStars?.[g.id] || 0}
+                                scale={1.7}
+                                width={48}
+                                height={34}
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-white truncate">{g.name}</div>
+                                <div className="text-[10px] font-mono-num text-[#9cb09e]">
+                                  {unl ? `Có x${owned} · Còn ${rem}` : `${g.unlockCost.toLocaleString()} XU`}
+                                </div>
+                              </div>
+                            </div>
+                            {unl && !wrongHero ? (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setHeroPreviewStance('gun');
+                                    buyOrEquipGun(g.id, 0);
+                                  }}
+                                  className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${
+                                    isMain
+                                      ? 'bg-[#51cf66] text-[#111412]'
+                                      : rem > 0
+                                      ? 'bg-[#4dabf7] text-[#111412]'
+                                      : 'bg-[#2a312c] text-[#868e96]'
+                                  }`}
+                                >
+                                  {isMain ? '✓ Tay 1' : 'Tay 1'}
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setHeroPreviewStance('gun');
+                                    toggleSecondaryGun(g.id);
+                                  }}
+                                  className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${
+                                    isSec
+                                      ? 'bg-[#9c36b5] text-white'
+                                      : rem > 0
+                                      ? 'bg-[#2b4032] text-[#a5d8ff]'
+                                      : 'bg-[#212529] text-[#6c757d]'
+                                  }`}
+                                >
+                                  {isSec ? 'Gỡ 2' : 'Tay 2'}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-[#868e96] shrink-0">
+                                {wrongHero ? 'Riêng Abyss' : 'Chưa mua'}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 2. Melee Weapon Slot */}
+                  <div className="pixel-panel p-3.5 bg-[#231920] border border-[#ff6b8b]/40 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-arcade text-sm font-bold text-[#ff8787]">
+                        2. VŨ KHÍ CẬN CHIẾN (THẾ [2] KIẾM / CẬN CHIẾN)
+                      </h4>
+                      <span className="text-[11px] font-bold text-[#ffd43b]">
+                        {equippedMeleeId === 'hero_blade'
+                          ? 'Kiếm Chiến Thần'
+                          : getGunById(equippedMeleeId).name}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <button
+                        onClick={() => {
+                          setHeroPreviewStance('sword');
+                          equipMeleeWeapon('hero_blade');
+                        }}
+                        className={`rounded border p-2.5 text-left cursor-pointer transition-colors ${
+                          equippedMeleeId === 'hero_blade'
+                            ? 'bg-[#3b1c26] border-[#ff6b8b] ring-1 ring-[#ff8787]'
+                            : 'bg-[#171216] border-white/15 hover:border-white/35'
+                        }`}
+                      >
+                        <div className="text-xs font-bold text-white">Kiếm Chiến Thần</div>
+                        <div className="text-[10px] text-[#c8d8ca] mt-0.5">
+                          Vung kiếm chém vòng cung &amp; chém nát đạn địch
+                        </div>
+                        <div className="text-[10px] font-bold text-[#69db7c] mt-1">
+                          {equippedMeleeId === 'hero_blade' ? '✓ ĐANG CẦM' : 'CHỌN CẦM'}
+                        </div>
+                      </button>
+
+                      {meleeWeaponOptions.map((mw) => {
+                        const unl = !!state.unlockedGuns?.[mw.id];
+                        const eq = equippedMeleeId === mw.id;
+                        const rem = getGunRemainingCount(state, mw.id);
+                        return (
+                          <button
+                            key={mw.id}
+                            disabled={!unl}
+                            onClick={() => {
+                              setHeroPreviewStance('sword');
+                              equipMeleeWeapon(mw.id);
+                            }}
+                            className={`rounded border p-2.5 text-left transition-colors ${
+                              eq
+                                ? 'bg-[#19333a] border-[#00f0ff] ring-1 ring-[#66d9e8] cursor-pointer'
+                                : unl
+                                ? 'bg-[#151c20] border-white/15 hover:border-white/40 cursor-pointer'
+                                : 'bg-[#111517] border-white/5 opacity-60 cursor-not-allowed'
+                            }`}
+                          >
+                            <div className="text-xs font-bold text-white truncate">{mw.name}</div>
+                            <div className="text-[10px] text-[#b7d1d9] mt-0.5 line-clamp-2">{mw.tag}</div>
+                            <div className="text-[10px] font-bold mt-1 font-mono-num" style={{ color: eq ? '#69db7c' : '#ffd43b' }}>
+                              {eq ? '✓ ĐANG CẦM (GỠ)' : unl ? `CHỌN (Còn ${rem})` : `MUA Ở KHO SÚNG (${mw.unlockCost.toLocaleString()})`}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* 3. Shield & Boss Armor Slots */}
+                  <div className="pixel-panel p-3.5 bg-[#182422] border border-[#20c997]/40 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="font-arcade text-sm font-bold text-[#63e6be]">
+                        3. KHIÊN BẢO VỆ (THẾ [3]) &amp; GIÁP BOSS
+                      </h4>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 max-h-36 overflow-y-auto custom-scroll pr-1">
+                      {SHIELDS.map((sh) => {
+                        const unl = !!state.unlockedShields?.[sh.id];
+                        const eq = state.equippedShieldId === sh.id;
+                        return (
+                          <button
+                            key={sh.id}
+                            disabled={!unl}
+                            onClick={() => {
+                              setHeroPreviewStance('shield');
+                              buyOrEquipShield(sh.id, 0);
+                            }}
+                            className={`rounded border p-1.5 flex flex-col items-center gap-1 text-center ${
+                              eq
+                                ? 'bg-[#193b32] border-[#38d9a9] cursor-pointer'
+                                : unl
+                                ? 'bg-[#131c19] border-white/15 hover:border-white/35 cursor-pointer'
+                                : 'bg-[#101513] border-white/5 opacity-55 cursor-not-allowed'
+                            }`}
+                          >
+                            <ShieldPreviewCanvas
+                              shieldId={sh.id}
+                              skinId={state.equippedShieldSkins?.[sh.id] || 'default'}
+                              scale={2.0}
+                              width={44}
+                              height={34}
+                            />
+                            <div className="text-[10px] font-bold text-white truncate w-full">{sh.name}</div>
+                            <div className="text-[9px] font-mono-num text-[#63e6be]">
+                              {eq ? '✓ Đeo' : unl ? 'Chọn' : 'Khóa'}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="border-t border-white/10 pt-2">
+                      <div className="text-[11px] font-bold text-[#e599f7] mb-1.5">Giáp Boss Đeo Trên Người</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          onClick={() => equipBossArmor('none')}
+                          className={`px-2.5 py-1 rounded border text-[11px] font-bold cursor-pointer ${
+                            state.equippedArmorId === 'none'
+                              ? 'bg-[#ffd43b] text-[#111412] border-white'
+                              : 'bg-[#151a17] text-[#c2d1c4] border-white/15'
+                          }`}
+                        >
+                          Không mặc giáp
+                        </button>
+                        {BOSS_ARMORS.map((arm) => {
+                          const unl = !!state.unlockedArmors?.[arm.id];
+                          const eq = state.equippedArmorId === arm.id;
+                          return (
+                            <button
+                              key={arm.id}
+                              disabled={!unl}
+                              onClick={() => equipBossArmor(arm.id)}
+                              className={`px-2.5 py-1 rounded border text-[11px] font-bold ${
+                                eq
+                                  ? 'bg-[#7048e8] text-white border-white cursor-pointer'
+                                  : unl
+                                  ? 'bg-[#1c1626] text-[#e599f7] border-[#7048e8]/40 cursor-pointer hover:border-[#e599f7]'
+                                  : 'bg-[#121417] text-[#6c757d] border-white/5 opacity-55 cursor-not-allowed'
+                              }`}
+                            >
+                              {arm.name} {eq ? '✓' : unl ? '' : '(Khóa)'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : mode === 'gun' ? (
+            <>
+              {/* Direct Vehicle Slot Mounting Dock inside Gun Shop */}
+              <div className="col-span-full pixel-panel p-3.5 bg-[#1a251e] border border-[#51cf66]/40 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-arcade text-sm sm:text-base font-bold text-[#8ce99a]">
+                      Ô Lắp Súng Trên Xe ({equippedVehStats.veh.name} · {equippedVehStats.veh.weaponSlotsCount} Slot)
+                    </h3>
+                    <p className="text-xs text-[#c2d4c5] mt-0.5">
+                      Chọn bất kỳ súng nào đã mua trong kho để lắp vào xe; các ô súng sẽ tự động bắn với 100% sát thương của súng đó.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {Array.from({ length: equippedVehStats.veh.weaponSlotsCount }).map((_, slotIdx) => {
+                    const slotGunId = currentVehGunSlots[slotIdx] || 'none';
+                    const isEmpty = slotGunId === 'none';
+                    return (
+                      <div
+                        key={slotIdx}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const gId = e.dataTransfer.getData('text/plain') as GunId;
+                          if (gId) {
+                            audioEngine.uiClick();
+                            setVehicleSlotGun(slotIdx, gId);
+                          }
+                        }}
+                        className="rounded border border-white/15 bg-[#121914] p-2.5 flex flex-col gap-1.5"
+                      >
+                        <div className="flex items-center justify-between text-xs font-mono-num">
+                          <span className="text-[#8ce99a] font-bold">Ô Súng #{slotIdx + 1}</span>
+                          <button
+                            onClick={() => setVehicleSlotGun(slotIdx, 'none')}
+                            className="text-[10px] text-[#ff6b6b] hover:text-white font-bold cursor-pointer"
+                          >
+                            [Gỡ Súng]
+                          </button>
+                        </div>
+                        <select
+                          value={slotGunId}
+                          onChange={(e) => setVehicleSlotGun(slotIdx, e.target.value as GunId | 'none')}
+                          className="w-full min-h-[38px] bg-[#1a241d] text-white text-xs rounded border border-[#2f6b47] px-2 py-1"
+                        >
+                          <option value="none">-- Trống (Chưa gắn) --</option>
+                          {GUNS.map((g) => {
+                            const unl = !!state.unlockedGuns?.[g.id];
+                            const rem = getGunRemainingCount(state, g.id);
+                            const isHere = slotGunId === g.id;
+                            return (
+                              <option key={g.id} value={g.id} disabled={!unl || (!isHere && rem <= 0)}>
+                                {g.name} {!unl ? '(Chưa mở)' : isHere ? '(Đang gắn)' : rem > 0 ? `(Còn ${rem})` : '(Hết bản sao)'}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Side Inventory of All Purchased Guns for Direct Drag-and-Drop / Quick Mounting */}
+                <div className="bg-[#121914] border border-[#51cf66]/30 rounded p-3 space-y-2 mt-2">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#8ce99a]">
+                    <span>KHO SÚNG ĐÃ MUA (Mỗi khẩu không tự nhân bản · kéo hoặc bấm gắn):</span>
+                    <span className="text-[10px] text-[#ffd43b] bg-[#121c18] px-2 py-0.5 rounded border border-[#2f6b47]">
+                      💡 Hết bản sao? Bấm MUA THÊM +1 bên dưới!
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                    {GUNS.map((g) => {
+                      const owned = getGunOwnedCount(state, g.id);
+                      if (owned <= 0) return null;
+                      const rem = getGunRemainingCount(state, g.id);
+                      return (
+                        <div
+                          key={g.id}
+                          draggable={rem > 0}
+                          onDragStart={(ev) => ev.dataTransfer.setData('text/plain', g.id)}
+                          className={`bg-[#1b261e] border rounded p-2 flex flex-col items-center justify-between gap-1 text-center transition-all shadow-md ${
+                            rem > 0
+                              ? 'border-[#2f6b47] cursor-grab active:cursor-grabbing hover:border-[#ffd43b] hover:scale-[1.03]'
+                              : 'border-white/10 opacity-65'
+                          }`}
+                          title={rem > 0 ? 'Kéo súng này và thả vào ô súng trên xe' : 'Đã lắp hết bản sao — mua thêm hoặc gỡ ở ô khác'}
+                        >
+                          <div className="text-[9px] font-mono-num font-bold text-[#8ce99a]">
+                            Có x{owned} · Còn {rem}
+                          </div>
+                          <div className="text-[11px] font-bold text-white truncate max-w-full">{g.name}</div>
+                          <div className="text-[10px] text-[#ffd43b]">{g.tag}</div>
+                          <div className="flex flex-wrap gap-1 w-full justify-center mt-1">
+                            {Array.from({ length: equippedVehStats.veh.weaponSlotsCount }).map((_, sIdx) => (
+                              <button
+                                key={sIdx}
+                                disabled={rem <= 0}
+                                onClick={() => {
+                                  audioEngine.uiClick();
+                                  setVehicleSlotGun(sIdx, g.id);
+                                }}
+                                className={`px-1.5 py-0.5 text-[9px] font-bold rounded ${
+                                  rem > 0
+                                    ? 'bg-[#2f6b47] hover:bg-[#51cf66] text-[#111412] cursor-pointer'
+                                    : 'bg-[#222924] text-[#6c757d] cursor-not-allowed'
+                                }`}
+                                title={`Gắn vào Ô #${sIdx + 1}`}
+                              >
+                                Ô #{sIdx + 1}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              {GUNS.map((gun) => {
                 const unlocked = !!state.unlockedGuns?.[gun.id];
+                const ownedCount = getGunOwnedCount(state, gun.id);
+                const remainingCount = getGunRemainingCount(state, gun.id);
+                const extraCopyCost = getGunExtraCopyCost(gun);
                 const equipped = state.equippedGunId === gun.id;
+                const secondaryEquipped = state.secondaryGunId === gun.id;
                 const gStats = getGunComputedStats(state, gun.id);
                 const lv = gStats.lv;
+                const skillLv = gStats.skillLv;
                 const stars = gStats.stars;
                 const upgCost = getGunUpgradeCost(gun, lv);
+                const skillCost = getGunSkillCost(gun, skillLv);
                 const starCost = getGunStarCost(gun, stars);
                 const nextStarMeta = stars < 3 ? GUN_STAR_TIERS[stars] : null;
                 const curStarMeta = stars > 0 ? GUN_STAR_TIERS[stars - 1] : null;
+                const restrictedHeroLocked = !!gun.heroRestricted && !state.unlockedHeroes?.[gun.heroRestricted];
+                const wrongHeroEquipped = !!gun.heroRestricted && state.selectedHeroId !== gun.heroRestricted;
 
                 return (
                   <div
@@ -193,6 +1548,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
                       equipped
                         ? 'ring-2 ring-[#ffd43b] bg-[#334337]'
+                        : secondaryEquipped
+                        ? 'ring-2 ring-[#74c0fc] bg-[#24323f]'
+                        : gun.heroRestricted
+                        ? 'ring-1 ring-[#ff2a4b]/70 bg-[#281a20]'
                         : gun.isNew
                         ? 'ring-1 ring-[#ffa94d]/60 bg-[#2d332a]'
                         : 'bg-[#2a342c]'
@@ -200,22 +1559,61 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold truncate" style={{ color: gun.isNew ? '#ffa94d' : '#a3b5a4' }}>
-                          {gun.isNew ? `MỚI · ${gun.tag}` : gun.tag}
+                        <span
+                          className="font-semibold truncate"
+                          style={{ color: gun.heroRestricted ? '#ff4d6d' : gun.isNew ? '#ffa94d' : '#a3b5a4' }}
+                        >
+                          {gun.heroRestricted ? `ĐỘC QUYỀN · ABYSS` : gun.isNew ? `MỚI · ${gun.tag}` : gun.tag}
                         </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          {unlocked && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#142a21] text-[#69db7c] border border-[#38d9a9]/50 text-[10px] font-mono-num font-bold">
+                              x{ownedCount} (Còn {remainingCount})
+                            </span>
+                          )}
+                          {gStats.isHalfPower && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#3b1518] text-[#ff8787] border border-[#ff6b6b]/60 text-[10px] font-mono-num font-bold">
+                              -50% SM
+                            </span>
+                          )}
+                          {gStats.hasRiskSkill && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#16333d] text-[#66d9e8] border border-[#00f0ff]/60 text-[10px] font-mono-num font-bold">
+                              +CHIÊU MỚI
+                            </span>
+                          )}
+                          {gStats.riskDelta !== 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold border ${
+                                gStats.riskDelta > 0
+                                  ? 'bg-[#193622] text-[#8ce99a] border-[#51cf66]/60'
+                                  : 'bg-[#381818] text-[#ffa8a8] border-[#ff6b6b]/60'
+                              }`}
+                            >
+                              Chỉ số {gStats.riskDelta > 0 ? `+${gStats.riskDelta}` : gStats.riskDelta}
+                            </span>
+                          )}
+                          {gStats.forgeLv > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#36111c] text-[#ff4d6d] border border-[#ff2a4b]/60 text-[10px] font-mono-num font-bold">
+                              RÈN +{gStats.forgeLv}
+                            </span>
+                          )}
                           <span className="font-mono-num text-xs tracking-tight text-[#ffd43b]">
                             {'★'.repeat(stars)}
                             <span className="text-[#4a574d]">{'★'.repeat(3 - stars)}</span>
                           </span>
-                          <span className={`font-mono-num font-bold ${equipped ? 'text-[#ffd43b]' : 'text-[#c2d1c4]'}`}>
-                            {equipped ? `DÙNG · LV.${lv}` : unlocked ? `LV.${lv}` : 'CHƯA MỞ'}
+                          <span className={`font-mono-num font-bold ${equipped ? 'text-[#ffd43b]' : secondaryEquipped ? 'text-[#74c0fc]' : 'text-[#c2d1c4]'}`}>
+                            {equipped ? `S1 · LV.${lv}` : secondaryEquipped ? `S2 · LV.${lv}` : unlocked ? `LV.${lv}` : 'CHƯA MỞ'}
                           </span>
                         </div>
                       </div>
 
                       <div className="relative w-full h-20 bg-[#18201a] border-2 border-[#0e120f] rounded flex items-center justify-center">
-                        <GunPreviewCanvas gunId={gun.id} stars={stars} />
+                        <GunPreviewCanvas
+                          gunId={gun.id}
+                          skinId={state.equippedGunSkins?.[gun.id] || 'default'}
+                          stars={stars}
+                          forgeLv={gStats.forgeLv}
+                        />
                         <div
                           className="absolute bottom-1.5 right-1.5 flex items-center gap-1 bg-black/55 px-1.5 py-0.5 rounded border border-white/10"
                           title="Màu đạn hiện tại"
@@ -228,7 +1626,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             }}
                           />
                           <span className="text-[9px] text-[#dce8dc] font-mono-num">
-                            {stars >= 3 ? 'Đạn Thần' : stars === 2 ? 'Pha Lê' : stars === 1 ? 'Neon' : 'Cơ bản'}
+                            {gStats.forgeLv > 0 ? `Bóng Tối +${gStats.forgeLv}` : stars >= 3 ? 'Đạn Thần' : stars === 2 ? 'Pha Lê' : stars === 1 ? 'Neon' : 'Cơ bản'}
                           </span>
                         </div>
                       </div>
@@ -248,7 +1646,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             Xuyên {gStats.pierce} · {gStats.pellets} Tia
                           </span>
                           <span className="text-[#ffe066]">
-                            +{Math.round(gStats.critBonus * 100)}% CM · Đạn x{gStats.bulletSpeedMult.toFixed(2)}
+                            Chiêu LV.{skillLv} (x{gStats.skillMult.toFixed(2)})
                           </span>
                         </div>
                       </div>
@@ -276,75 +1674,508 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
 
                       <div className="bg-[#18201a] border border-white/10 rounded p-2">
                         <div className="text-[11px] font-bold text-[#ffd43b]">
-                          NỘI TẠI: {gun.specialSkill.name} (Mỗi {gun.specialSkill.triggerEveryShots} phát)
+                          Nội Tại: {gun.specialSkill.name} (Mỗi {gun.specialSkill.triggerEveryShots} phát)
                         </div>
                         <div className="text-[11px] text-[#c7d6c8] mt-0.5 leading-snug">
                           {gun.specialSkill.summary}
                         </div>
                       </div>
+
+                      <div className="bg-[#141b16] border border-white/10 rounded p-2 space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#8ce99a]">
+                          3 Chiêu Riêng Mở Khóa (Chiêu LV.{skillLv})
+                        </div>
+                        {getGunThreeSkills(gun).map((sk) => {
+                          const active = unlocked && skillLv >= sk.requiredSkillLv;
+                          return (
+                            <div
+                              key={sk.tier}
+                              className={`text-[10px] leading-snug border-t border-white/5 pt-1 ${
+                                active ? 'text-[#e8f5e9]' : 'text-[#7e8f80]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 font-bold">
+                                <span style={{ color: active ? sk.color : '#8b998c' }}>{sk.name}</span>
+                                <span className="font-mono-num shrink-0">
+                                  {active ? 'Đã mở' : `Mở ở Chiêu Lv.${sk.requiredSkillLv}`}
+                                </span>
+                              </div>
+                              <div>{sk.summary}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {renderGearSkinSelector('gun', gun.id, unlocked)}
                     </div>
 
                     <div className="flex flex-col gap-2 pt-1">
                       {!unlocked ? (
                         <button
                           onClick={() => buyOrEquipGun(gun.id, gun.unlockCost)}
-                          disabled={state.coins < gun.unlockCost}
+                          disabled={restrictedHeroLocked || wrongHeroEquipped || state.coins < gun.unlockCost}
                           className="pixel-btn flex-1 py-2 px-3 bg-[#ffd43b] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
                         >
-                          MUA ({gun.unlockCost} XU)
+                          {restrictedHeroLocked || wrongHeroEquipped
+                            ? `CẦN CHỌN ABYSS (${gun.unlockCost.toLocaleString()} XU)`
+                            : `MUA 1 KHẨU (${gun.unlockCost.toLocaleString()} XU)`}
                         </button>
                       ) : (
                         <>
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => buyOrEquipGun(gun.id, 0)}
-                              disabled={equipped}
+                              disabled={wrongHeroEquipped}
                               className={`pixel-btn flex-1 py-2 px-2 text-xs font-bold whitespace-nowrap ${
-                                equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#4dabf7] text-[#111412]'
+                                equipped
+                                  ? 'bg-[#51cf66] text-[#111412]'
+                                  : remainingCount > 0
+                                  ? 'bg-[#4dabf7] text-[#111412]'
+                                  : 'bg-[#2b332d] text-[#868e96]'
                               }`}
                             >
-                              {equipped ? 'ĐÃ TRANG BỊ' : 'TRANG BỊ'}
+                              {equipped
+                                ? '✓ SÚNG 1 (GỠ)'
+                                : wrongHeroEquipped
+                                ? 'RIÊNG ABYSS'
+                                : remainingCount > 0
+                                ? 'GẮN SÚNG 1'
+                                : 'HẾT BẢN SAO'}
                             </button>
                             <button
-                              onClick={() => upgradeGun(gun.id, upgCost)}
-                              disabled={state.coins < upgCost}
-                              className="pixel-btn flex-1 py-2 px-2 bg-[#fab005] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
+                              onClick={() => toggleSecondaryGun(gun.id)}
+                              disabled={wrongHeroEquipped}
+                              className={`pixel-btn flex-1 py-2 px-2 text-xs font-bold whitespace-nowrap ${
+                                secondaryEquipped
+                                  ? 'bg-[#9c36b5] text-white'
+                                  : remainingCount > 0
+                                  ? 'bg-[#2b4032] text-[#a5d8ff]'
+                                  : 'bg-[#24282b] text-[#6c757d]'
+                              }`}
                             >
-                              NÂNG LV ({upgCost})
+                              {secondaryEquipped ? 'GỠ SÚNG 2' : remainingCount > 0 ? 'GẮN SÚNG 2' : 'HẾT BẢN SAO'}
                             </button>
                           </div>
                           <button
-                            onClick={() => upgradeGunStar(gun.id, stars, starCost)}
-                            disabled={stars >= 3 || state.coins < starCost}
-                            className={`pixel-btn w-full py-1.5 px-2 text-xs font-bold font-mono-num whitespace-nowrap ${
-                              stars >= 3
-                                ? 'bg-[#364238] text-[#ffd43b]'
-                                : 'bg-gradient-to-r from-[#f59f00] to-[#ffd43b] text-[#111412]'
-                            }`}
+                            onClick={() => buyExtraGunCopy(gun.id, extraCopyCost)}
+                            disabled={wrongHeroEquipped || state.coins < extraCopyCost}
+                            className="pixel-btn w-full py-1.5 px-2 bg-[#12b886] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
                           >
-                            {stars >= 3
-                              ? 'ĐÃ ĐẠT 3★ THẦN KHÍ'
-                              : `NÂNG ${stars + 1}★ SÚNG (${starCost} XU)`}
+                            + MUA THÊM KHẨU NỮA (x{ownedCount + 1}) · {extraCopyCost.toLocaleString()} XU
                           </button>
+                          <button
+                            onClick={() => upgradeGun(gun.id, upgCost)}
+                            disabled={state.coins < upgCost}
+                            className="pixel-btn w-full py-1.5 px-2 bg-[#fab005] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
+                          >
+                            NÂNG CẤP SÚNG LV.{lv + 1} ({upgCost.toLocaleString()} XU)
+                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => upgradeGunSkill(gun.id, skillCost)}
+                              disabled={state.coins < skillCost}
+                              className="pixel-btn flex-1 py-1.5 px-2 bg-[#e8590c] text-white text-[11px] font-bold font-mono-num whitespace-nowrap"
+                            >
+                              CHIÊU LV.{skillLv + 1} ({skillCost.toLocaleString()})
+                            </button>
+                            <button
+                              onClick={() => upgradeGunStar(gun.id, stars, starCost)}
+                              disabled={stars >= 3 || state.coins < starCost}
+                              className={`pixel-btn flex-1 py-1.5 px-2 text-[11px] font-bold font-mono-num whitespace-nowrap ${
+                                stars >= 3
+                                  ? 'bg-[#364238] text-[#ffd43b]'
+                                  : 'bg-gradient-to-r from-[#f59f00] to-[#ffd43b] text-[#111412]'
+                              }`}
+                            >
+                              {stars >= 3 ? 'ĐẠT 3★ THẦN KHÍ' : `${stars + 1}★ (${starCost.toLocaleString()})`}
+                            </button>
+                          </div>
                         </>
                       )}
                     </div>
                   </div>
                 );
-              })
-            : VEHICLES.map((veh) => {
+              })}
+            </>
+          ) : mode === 'car' ? (
+            <>
+              {/* TOP-OF-GARAGE GIANT SELECTED VEHICLE SHOWCASE & REAL INTERACTIVE SLOTS */}
+              <div className="col-span-full pixel-panel p-4 bg-[#18252b] border-2 border-[#ffd43b]/60 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                  <div>
+                    <div className="text-[11px] font-bold text-[#ffd43b] tracking-wide">
+                      XE ĐANG LÁI TRÊN ĐẦU GARAGE · GẮN SÚNG &amp; ĐỒ HỖ TRỢ TRỰC TIẾP
+                    </div>
+                    <h3 className="font-arcade text-lg sm:text-xl font-bold text-white">
+                      {equippedVehStats.veh.name} · LV.{equippedVehStats.lv}{' '}
+                      <span className="text-[#ffd43b]">{'★'.repeat(equippedVehStats.stars)}</span>
+                    </h3>
+                  </div>
+                  <div className="text-xs font-mono-num text-[#8ce99a] font-bold">
+                    {equippedVehStats.veh.weaponSlotsCount} Ô Súng Gắn Xe · Giáp{' '}
+                    {Math.round(equippedVehStats.armorPct * 100)}% · ST x{equippedVehStats.dmgMult.toFixed(2)}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                  {/* Giant Live Vehicle Display */}
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const data = e.dataTransfer.getData('text/plain');
+                      if (data.startsWith('attachment:')) {
+                        const attId = data.replace('attachment:', '') as VehicleAttachmentId;
+                        audioEngine.uiClick();
+                        buyOrToggleAttachment(attId, 0);
+                      }
+                    }}
+                    className="lg:col-span-5 bg-[#10181c] border-2 border-[#0e120f] rounded-lg p-3 flex flex-col items-center justify-center relative cursor-pointer"
+                  >
+                    <VehiclePreviewCanvas
+                      vehicleId={equippedVehStats.veh.id}
+                      skinId={state.equippedVehicleSkins?.[equippedVehStats.veh.id] || 'default'}
+                      stars={equippedVehStats.stars}
+                      forgeLv={equippedVehStats.forgeLv}
+                      dir={previewDir}
+                      slotGuns={currentVehGunSlots}
+                      slotGunStars={state.gunStars}
+                      slotGunSkins={state.equippedGunSkins}
+                      equippedAttachments={state.equippedAttachments}
+                      auxGunId={state.vehicleAuxGunId}
+                      scale={4.7}
+                      width={310}
+                      height={168}
+                    />
+                    <div className="text-[11px] text-[#9ec5d1] mt-1 font-mono-num">
+                      Hiển thị trực tiếp súng từng ô, skin xe, tháp pháo &amp; cưa/gai quanh xe
+                    </div>
+                    <div className="w-full mt-2">
+                      {renderGearSkinSelector('vehicle', equippedVehStats.veh.id, true)}
+                    </div>
+                  </div>
+
+                  {/* Real Interactive Equipment Slots Surrounding Vehicle */}
+                  <div className="lg:col-span-7 space-y-3">
+                    {/* Gun Slots + Aux Turret Slot */}
+                    <div>
+                      <div className="text-[11px] font-bold text-[#ffe066] mb-1.5">
+                        Ô TRỐNG GẮN SÚNG TỪ KHO SÚNG &amp; THÁP PHÁO (NHẤN VÀO Ô ĐỂ CHỌN ĐỒ LẮP)
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {Array.from({ length: equippedVehStats.veh.weaponSlotsCount }).map((_, slotIdx) => {
+                          const gId = currentVehGunSlots[slotIdx] || 'none';
+                          const isEmpty = gId === 'none';
+                          const gCfg = !isEmpty ? getGunById(gId) : null;
+                          const selectedSlot = activeGarageSlot?.kind === 'gun' && activeGarageSlot.idx === slotIdx;
+                          return (
+                            <div
+                              key={slotIdx}
+                              draggable={!isEmpty}
+                              onDragStart={(ev) => ev.dataTransfer.setData('text/plain', gId)}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const droppedGunId = e.dataTransfer.getData('text/plain') as GunId;
+                                if (droppedGunId) {
+                                  audioEngine.uiClick();
+                                  setVehicleSlotGun(slotIdx, droppedGunId);
+                                }
+                              }}
+                              onClick={() => {
+                                audioEngine.uiClick();
+                                setActiveGarageSlot(selectedSlot ? null : { kind: 'gun', idx: slotIdx });
+                              }}
+                              className={`rounded border-2 p-2 flex items-center gap-2 text-left cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-all ${
+                                selectedSlot
+                                  ? 'bg-[#283b2e] border-[#ffd43b] ring-1 ring-[#ffd43b]'
+                                  : isEmpty
+                                  ? 'bg-[#151c18] border-dashed border-[#2f6b47] hover:border-[#ffd43b]'
+                                  : 'bg-[#121c18] border-[#2f6b47] hover:border-[#ffd43b]'
+                              }`}
+                            >
+                              {!isEmpty && gCfg ? (
+                                <>
+                                  <GunPreviewCanvas
+                                    gunId={gCfg.id}
+                                    skinId={state.equippedGunSkins?.[gCfg.id] || 'default'}
+                                    stars={state.gunStars?.[gCfg.id] || 0}
+                                    scale={1.65}
+                                    width={46}
+                                    height={32}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="text-[9px] font-bold text-[#ffd43b]">Ô SÚNG #{slotIdx + 1} ⇄</div>
+                                    <div className="text-xs font-bold text-white truncate">{gCfg.name}</div>
+                                  </div>
+                                </>
+                              ) : (
+                                <div className="py-1 text-center w-full">
+                                  <div className="text-[9px] font-bold text-[#8ce99a]">Ô SÚNG #{slotIdx + 1}</div>
+                                  <div className="text-[11px] font-bold text-[#adb5bd]">+ Trống (Lắp súng)</div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {/* Aux Turret Real Slot */}
+                        <button
+                          onClick={() => {
+                            audioEngine.uiClick();
+                            setActiveGarageSlot(activeGarageSlot?.kind === 'aux' ? null : { kind: 'aux' });
+                          }}
+                          className={`rounded border-2 p-2 flex flex-col justify-center text-left cursor-pointer transition-colors ${
+                            activeGarageSlot?.kind === 'aux'
+                              ? 'bg-[#173640] border-[#00f0ff] ring-1 ring-[#66d9e8]'
+                              : 'bg-[#121b20] border-[#22b8cf]/55 hover:border-[#66d9e8]'
+                          }`}
+                        >
+                          <div className="text-[10px] font-bold text-[#66d9e8]">Ô THÁP PHÁO NÓC XE</div>
+                          <div className="text-xs font-bold text-white truncate mt-0.5">
+                            {state.vehicleAuxGunId && state.vehicleAuxGunId !== 'none'
+                              ? getVehicleAuxGunById(state.vehicleAuxGunId)?.name
+                              : 'Ô Trống (Chưa gắn)'}
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Inline Picker Drawer for Selected Slot */}
+                    {activeGarageSlot?.kind === 'gun' && (
+                      <div className="bg-[#111815] border border-[#51cf66]/45 rounded p-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[11px] font-bold text-[#8ce99a]">
+                            Chọn súng gắn vào Ô #{activeGarageSlot.idx + 1}:
+                          </div>
+                          <button
+                            onClick={() => {
+                              audioEngine.uiClick();
+                              setVehicleSlotGun(activeGarageSlot.idx, 'none' as GunId);
+                            }}
+                            className="px-2 py-0.5 bg-[#e03131] hover:bg-[#f03e3e] text-white text-[10px] font-bold rounded"
+                          >
+                            Gỡ Súng (Trống)
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scroll pr-1">
+                          {GUNS.filter((g) => !!state.unlockedGuns?.[g.id]).map((g) => {
+                            const isAssigned = currentVehGunSlots[activeGarageSlot.idx] === g.id;
+                            const wrongHero = !!g.heroRestricted && g.heroRestricted !== state.selectedHeroId;
+                            const rem = getGunRemainingCount(state, g.id);
+                            const blocked = wrongHero || (!isAssigned && rem <= 0);
+                            return (
+                              <button
+                                key={g.id}
+                                disabled={blocked}
+                                onClick={() => setVehicleSlotGun(activeGarageSlot.idx, g.id)}
+                                className={`px-2 py-1 rounded border text-[11px] font-bold flex items-center gap-1.5 ${
+                                  isAssigned
+                                    ? 'bg-[#51cf66] text-[#111412] border-white cursor-pointer'
+                                    : blocked
+                                    ? 'bg-[#1a1518] text-[#7a646b] border-white/10 cursor-not-allowed'
+                                    : 'bg-[#1b2720] text-[#e8f5e9] border-white/15 hover:border-[#ffd43b] cursor-pointer'
+                                }`}
+                              >
+                                <span>
+                                  {g.name} ({isAssigned ? 'Đang gắn' : `Còn ${rem}`})
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {activeGarageSlot?.kind === 'aux' && (
+                      <div className="bg-[#111a1e] border border-[#3bc9db]/45 rounded p-2.5 space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#66d9e8]">
+                          Chọn Súng Phụ Nóc Xe (đã mở khóa):
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            onClick={() => {
+                              audioEngine.uiClick();
+                              onUpdateState((prev) => ({ ...prev, vehicleAuxGunId: 'none' }));
+                            }}
+                            className={`px-2.5 py-1 rounded border text-[11px] font-bold cursor-pointer ${
+                              !state.vehicleAuxGunId || state.vehicleAuxGunId === 'none'
+                                ? 'bg-[#ffd43b] text-[#111412] border-white'
+                                : 'bg-[#172126] text-[#b7d1d9] border-white/15'
+                            }`}
+                          >
+                            Để Trống
+                          </button>
+                          {VEHICLE_AUX_GUNS.map((aux) => {
+                            const unl = !!state.unlockedVehicleAuxGuns?.[aux.id];
+                            const eq = state.vehicleAuxGunId === aux.id;
+                            return (
+                              <button
+                                key={aux.id}
+                                disabled={!unl && state.coins < aux.unlockCost}
+                                onClick={() => buyOrEquipAuxGun(aux.id as Exclude<VehicleAuxGunId, 'none'>, aux.unlockCost)}
+                                className={`px-2.5 py-1 rounded border text-[11px] font-bold cursor-pointer ${
+                                  eq
+                                    ? 'bg-[#22b8cf] text-[#111412] border-white'
+                                    : unl
+                                    ? 'bg-[#182a32] text-[#a5f3fc] border-[#22b8cf]/50'
+                                    : 'bg-[#1c1a14] text-[#ffe066] border-[#ffd43b]/40'
+                                }`}
+                              >
+                                {aux.name} {!unl ? `(Mua ${aux.unlockCost.toLocaleString()})` : eq ? '✓' : ''}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Melee / Defense Attachment Slots Right on Top Showcase */}
+                    <div>
+                      <div className="text-[11px] font-bold text-[#ffa94d] mb-1.5">
+                        5 Ô ĐỒ HỖ TRỢ CẬN CHIẾN &amp; PHÒNG THỦ QUANH XE (CƯA · THÉP GAI · GAI · ĐIỆN · LƯỠI LIỀM)
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {VEHICLE_ATTACHMENTS.map((att) => {
+                          const unl = !!state.unlockedAttachments?.[att.id];
+                          const eq = !!state.equippedAttachments?.[att.id];
+                          return (
+                            <button
+                              key={att.id}
+                              draggable
+                              onDragStart={(ev) => ev.dataTransfer.setData('text/plain', 'attachment:' + att.id)}
+                              disabled={!unl && state.coins < att.unlockCost}
+                              onClick={() => buyOrToggleAttachment(att.id, att.unlockCost)}
+                              className={`rounded border p-2 text-left cursor-grab transition-colors ${
+                                eq
+                                  ? 'bg-[#233b28] border-[#51cf66] ring-1 ring-[#69db7c]'
+                                  : unl
+                                  ? 'bg-[#161e19] border-white/20 hover:border-[#ffa94d]'
+                                  : 'bg-[#1a1514] border-white/10 hover:border-[#ffd43b]/50'
+                              }`}
+                            >
+                              <div className="text-[10px] font-bold truncate" style={{ color: att.badgeColor }}>
+                                {att.name}
+                              </div>
+                              <div className="text-[10px] font-mono-num mt-0.5 font-bold text-white">
+                                {eq ? '✓ Đang gắn' : unl ? '+ Gắn vào xe' : `Mua ${att.unlockCost.toLocaleString()}`}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+                <div className="col-span-full pixel-panel p-3.5 bg-[#19262c] border-2 border-[#3bc9db]/55 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-arcade text-sm sm:text-base font-bold text-[#66d9e8]">
+                        SÚNG PHỤ HỖ TRỢ GẮN XE (LASER · LỬA · ĐIỆN · TỰ ĐỘNG BẮN)
+                      </h3>
+                      <p className="text-xs text-[#b7d1d9] mt-0.5">
+                        Tháp pháo gắn trên nóc xe tự động khóa mục tiêu &amp; hỗ trợ xả đạn kể cả khi bạn đang cầm Kiếm hoặc Khiên!
+                      </p>
+                    </div>
+                    <div className="text-xs font-mono-num px-2.5 py-1 rounded bg-[#11191d] border border-white/15 text-[#ffe066]">
+                      Đang gắn:{' '}
+                      <strong>
+                        {state.vehicleAuxGunId && state.vehicleAuxGunId !== 'none'
+                          ? getVehicleAuxGunById(state.vehicleAuxGunId)?.name
+                          : 'Chưa gắn súng phụ'}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    {VEHICLE_AUX_GUNS.map((aux) => {
+                      const auxUnlocked = !!state.unlockedVehicleAuxGuns?.[aux.id];
+                      const auxEquipped = state.vehicleAuxGunId === aux.id;
+                      const auxStats = getVehicleAuxGunComputedStats(state, aux.id) || {
+                        cfg: aux,
+                        lv: 1,
+                        dmgMult: aux.dmgMult,
+                        cooldownSec: aux.cooldownSec,
+                      };
+                      const auxUpCost = getVehicleAuxGunUpgradeCost(aux, auxStats.lv);
+                      return (
+                        <div
+                          key={aux.id}
+                          className={`rounded border p-2.5 flex flex-col justify-between gap-2 ${
+                            auxEquipped
+                              ? 'bg-[#173640] border-[#3bc9db] ring-1 ring-[#66d9e8]'
+                              : 'bg-[#151e22] border-white/10'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-1 text-[10px]">
+                              <span className="font-bold truncate" style={{ color: aux.coreColor }}>
+                                {aux.tag}
+                              </span>
+                              <span className="font-mono-num font-bold text-[#ffe066] shrink-0">
+                                {auxUnlocked ? `LV.${auxStats.lv}` : `${aux.unlockCost} XU`}
+                              </span>
+                            </div>
+                            <div className="font-arcade text-xs font-bold text-white truncate">{aux.name}</div>
+                            <div className="text-[11px] text-[#bfd1d6] leading-snug">{aux.desc}</div>
+                            <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
+                              ST x{auxStats.dmgMult.toFixed(2)} · Hồi {aux.cooldownSec}s
+                            </div>
+                          </div>
+                          {!auxUnlocked ? (
+                            <button
+                              onClick={() => buyOrEquipAuxGun(aux.id as Exclude<VehicleAuxGunId, 'none'>, aux.unlockCost)}
+                              disabled={state.coins < aux.unlockCost}
+                              className="pixel-btn w-full py-1.5 px-2 bg-[#ffd43b] text-[#111412] text-[11px] font-bold font-mono-num"
+                            >
+                              MUA ({aux.unlockCost} XU)
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => buyOrEquipAuxGun(aux.id as Exclude<VehicleAuxGunId, 'none'>, aux.unlockCost)}
+                                className={`pixel-btn flex-1 py-1.5 px-1.5 text-[10px] font-bold whitespace-nowrap ${
+                                  auxEquipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#22b8cf] text-[#111412]'
+                                }`}
+                              >
+                                {auxEquipped ? 'ĐANG GẮN (GỠ)' : 'GẮN LÊN XE'}
+                              </button>
+                              <button
+                                onClick={() => upgradeAuxGun(aux.id as Exclude<VehicleAuxGunId, 'none'>, auxUpCost)}
+                                disabled={state.coins < auxUpCost}
+                                className="pixel-btn py-1.5 px-2 bg-[#fab005] text-[#111412] text-[10px] font-bold font-mono-num whitespace-nowrap"
+                              >
+                                +{auxUpCost}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                {VEHICLES.map((veh) => {
                 const unlocked = !!state.unlockedVehicles?.[veh.id];
                 const equipped = state.equippedVehicleId === veh.id;
                 const vStats = getVehicleComputedStats(state, veh.id);
                 const lv = vStats.lv;
                 const stars = vStats.stars;
                 const upgCost = getVehicleUpgradeCost(veh, lv);
+                const armorCost = getVehicleArmorCost(veh, vStats.armorLv);
+                const speedCost = getVehicleSpeedCost(veh, vStats.speedLv);
+                const skillCost = getVehicleSkillCost(veh, vStats.skillLv);
                 const starCost = getVehicleStarCost(veh, stars);
                 const nextStarMeta = stars < 3 ? VEHICLE_STAR_TIERS[stars] : null;
                 const curStarMeta = stars > 0 ? VEHICLE_STAR_TIERS[stars - 1] : null;
-                const mountedGun = getGunById(state.mountedGunId);
-                const mountedGunStars = state.gunStars?.[mountedGun.id] || 0;
-                const alreadyMounted = equipped && state.mountedGunId === currentGun.id;
+                const mountedGun = state.mountedGunId !== 'none' && !!state.unlockedGuns?.[state.mountedGunId]
+                  ? getGunById(state.mountedGunId as GunId)
+                  : null;
+                const mountedGunStars = mountedGun ? state.gunStars?.[mountedGun.id] || 0 : 0;
+                const alreadyMounted = equipped && !!currentGun && state.mountedGunId === currentGun.id;
+                const restrictedHeroLocked = !!veh.heroRestricted && !state.unlockedHeroes?.[veh.heroRestricted];
+                const wrongHeroEquipped = !!veh.heroRestricted && state.selectedHeroId !== veh.heroRestricted;
+                const thisVehSlots = getVehicleGunSlots(state, veh.id);
 
                 return (
                   <div
@@ -352,6 +2183,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
                       equipped
                         ? 'ring-2 ring-[#74c0fc] bg-[#2c3f4a]'
+                        : veh.heroRestricted
+                        ? 'ring-1 ring-[#ff2a4b]/70 bg-[#261920]'
                         : veh.isNew
                         ? 'ring-1 ring-[#74c0fc]/55 bg-[#29353c]'
                         : 'bg-[#2a342c]'
@@ -359,10 +2192,39 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-semibold truncate" style={{ color: veh.isNew ? '#74c0fc' : '#a3b5a4' }}>
-                          {veh.isNew ? `XE MỚI · ${veh.tag}` : veh.tag}
+                        <span
+                          className="font-semibold truncate"
+                          style={{ color: veh.heroRestricted ? '#ff4d6d' : veh.isNew ? '#74c0fc' : '#a3b5a4' }}
+                        >
+                          {veh.heroRestricted ? 'ĐỘC QUYỀN · ABYSS' : veh.isNew ? `XE MỚI · ${veh.tag}` : veh.tag}
                         </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          {vStats.isHalfPower && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#3b1518] text-[#ff8787] border border-[#ff6b6b]/60 text-[10px] font-mono-num font-bold">
+                              -50% SM
+                            </span>
+                          )}
+                          {vStats.hasRiskSkill && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#16333d] text-[#66d9e8] border border-[#00f0ff]/60 text-[10px] font-mono-num font-bold">
+                              +CHIÊU MỚI
+                            </span>
+                          )}
+                          {vStats.riskDelta !== 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold border ${
+                                vStats.riskDelta > 0
+                                  ? 'bg-[#193622] text-[#8ce99a] border-[#51cf66]/60'
+                                  : 'bg-[#381818] text-[#ffa8a8] border-[#ff6b6b]/60'
+                              }`}
+                            >
+                              Chỉ số {vStats.riskDelta > 0 ? `+${vStats.riskDelta}` : vStats.riskDelta}
+                            </span>
+                          )}
+                          {vStats.forgeLv > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#36111c] text-[#ff4d6d] border border-[#ff2a4b]/60 text-[10px] font-mono-num font-bold">
+                              RÈN +{vStats.forgeLv}
+                            </span>
+                          )}
                           <span className="font-mono-num text-xs tracking-tight text-[#ffd43b]">
                             {'★'.repeat(stars)}
                             <span className="text-[#4a574d]">{'★'.repeat(3 - stars)}</span>
@@ -376,10 +2238,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                       <div className="w-full h-24 bg-[#18201a] border-2 border-[#0e120f] rounded flex items-center justify-center">
                         <VehiclePreviewCanvas
                           vehicleId={veh.id}
+                          skinId={state.equippedVehicleSkins?.[veh.id] || 'default'}
                           stars={stars}
+                          forgeLv={vStats.forgeLv}
                           dir={previewDir}
-                          mountedGunId={equipped ? state.mountedGunId : undefined}
+                          slotGuns={thisVehSlots}
+                          slotGunStars={state.gunStars}
+                          slotGunSkins={state.equippedGunSkins}
+                          equippedAttachments={equipped ? state.equippedAttachments : undefined}
+                          mountedGunId={equipped && mountedGun ? mountedGun.id : undefined}
+                          mountedGunSkinId={mountedGun ? state.equippedGunSkins?.[mountedGun.id] || 'default' : 'default'}
                           mountedGunStars={mountedGunStars}
+                          auxGunId={equipped ? state.vehicleAuxGunId : undefined}
                         />
                       </div>
 
@@ -394,12 +2264,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                         <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-[11px] text-[#8ce99a] mt-1.5 font-semibold">
                           <span>+{vStats.speedBonus} Tốc · +{vStats.hpBonus} HP</span>
                           <span>ST x{vStats.dmgMult.toFixed(2)}</span>
-                          <span className="text-[#74c0fc]">Giáp giảm ST: {Math.round(vStats.armorPct * 100)}%</span>
+                          <span className="text-[#74c0fc]">
+                            Giáp {Math.round(vStats.armorPct * 100)}% (Lv.{vStats.armorLv})
+                          </span>
                           <span className="text-[#ffe066]">
-                            Hồi [SPACE] -{Math.round((1 - vStats.cdrMult) * 100)}%
+                            Tốc Lv.{vStats.speedLv} · Chiêu x{vStats.skillMult.toFixed(2)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#ffe066] mt-0.5">Súng gắn: {mountedGun.name}</div>
+                        <div className="text-[11px] text-[#ffe066] mt-0.5">
+                          Súng gắn: {mountedGun ? mountedGun.name : 'Chưa gắn'}
+                        </div>
                       </div>
 
                       {nextStarMeta && (
@@ -414,7 +2288,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                       <div className="bg-[#1b241d] border border-white/10 rounded p-2.5">
                         <div className="flex items-center justify-between text-[11px] font-bold text-[#74c0fc]">
                           <span>
-                            KỸ NĂNG XE [{veh.specialSkill.keyLabel}]: {veh.specialSkill.name}
+                            Kỹ Năng Xe [{veh.specialSkill.keyLabel}]: {veh.specialSkill.name}
                           </span>
                           <span className="font-mono-num text-[#ffd43b]">
                             {((veh.specialSkill.cooldownSec ?? 8) * vStats.cdrMult).toFixed(1)}s
@@ -422,28 +2296,95 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                         </div>
                         <div className="text-xs text-[#d6e3d7] mt-0.5 leading-snug">{veh.specialSkill.summary}</div>
                       </div>
+
+                      <div className="bg-[#141b16] border border-white/10 rounded p-2 space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#66d9e8]">
+                          3 Chiêu Riêng Của Xe (Chiêu LV.{vStats.skillLv})
+                        </div>
+                        {getVehicleThreeSkills(veh).map((sk) => {
+                          const active = unlocked && vStats.skillLv >= sk.requiredSkillLv;
+                          return (
+                            <div
+                              key={sk.tier}
+                              className={`text-[10px] leading-snug border-t border-white/5 pt-1 ${
+                                active ? 'text-[#e8f5e9]' : 'text-[#7e8f80]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 font-bold">
+                                <span style={{ color: active ? sk.color : '#8b998c' }}>{sk.name}</span>
+                                <span className="font-mono-num shrink-0">
+                                  {active ? 'Đã mở' : `Mở ở Chiêu Lv.${sk.requiredSkillLv}`}
+                                </span>
+                              </div>
+                              <div>{sk.summary}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {unlocked && (
+                        <div className="bg-[#141c16] border border-[#2f6b47] rounded p-2 text-xs space-y-1.5">
+                          <div className="font-bold text-[#ffd43b] text-[11px]">
+                            Ô LẮP SÚNG TRÊN XE ({veh.weaponSlotsCount} Ô TRỐNG):
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {Array.from({ length: veh.weaponSlotsCount }).map((_, slotIdx) => {
+                              const assignedGunId = thisVehSlots[slotIdx] || 'none';
+                              return (
+                                <div key={slotIdx} className="flex items-center gap-1 bg-[#1b261d] border border-white/20 rounded px-1.5 py-1">
+                                  <span className="text-[10px] text-[#8ce99a]">#{slotIdx + 1}</span>
+                                  <select
+                                    value={assignedGunId}
+                                    onChange={(e) => setVehicleSlotGun(slotIdx, e.target.value as GunId | 'none', veh.id)}
+                                    className="bg-[#111612] text-white text-[11px] rounded border border-[#2f6b47] px-1 py-0.5"
+                                  >
+                                    <option value="none">-- Trống --</option>
+                                    {GUNS.map((g) => {
+                                      const unl = !!state.unlockedGuns?.[g.id];
+                                      const rem = getGunRemainingCount(state, g.id);
+                                      const isHere = assignedGunId === g.id;
+                                      return (
+                                        <option
+                                          key={g.id}
+                                          value={g.id}
+                                          disabled={!unl || (equipped && !isHere && rem <= 0)}
+                                        >
+                                          {g.name} {!unl ? '(Khóa)' : isHere ? '(Gắn)' : equipped && rem <= 0 ? '(Hết)' : ''}
+                                        </option>
+                                      );
+                                    })}
+                                  </select>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {renderGearSkinSelector('vehicle', veh.id, unlocked)}
                     </div>
 
                     <div className="flex flex-col gap-2 pt-1">
                       {!unlocked ? (
                         <button
                           onClick={() => buyVehicle(veh.id, veh.unlockCost)}
-                          disabled={state.coins < veh.unlockCost}
+                          disabled={restrictedHeroLocked || wrongHeroEquipped || state.coins < veh.unlockCost}
                           className="pixel-btn w-full py-2 px-3 bg-[#ffd43b] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
                         >
-                          MUA XE ({veh.unlockCost} XU)
+                          {restrictedHeroLocked || wrongHeroEquipped
+                            ? `CẦN CHỌN ABYSS (${veh.unlockCost} XU)`
+                            : `MUA XE (${veh.unlockCost} XU)`}
                         </button>
                       ) : (
                         <>
                           <div className="flex items-center gap-2">
                             <button
                               onClick={() => equipVehicle(veh.id)}
-                              disabled={equipped}
+                              disabled={equipped || wrongHeroEquipped}
                               className={`pixel-btn flex-1 py-2 px-2 text-xs font-bold whitespace-nowrap ${
                                 equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#4dabf7] text-[#111412]'
                               }`}
                             >
-                              {equipped ? 'ĐANG CHỌN' : 'CHỌN XE'}
+                              {equipped ? 'ĐANG CHỌN' : wrongHeroEquipped ? 'RIÊNG ABYSS' : 'CHỌN XE'}
                             </button>
                             <button
                               onClick={() => upgradeVehicle(veh.id, upgCost)}
@@ -451,6 +2392,35 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                               className="pixel-btn flex-1 py-2 px-2 bg-[#fab005] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
                             >
                               NÂNG LV ({upgCost})
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <button
+                              onClick={() => upgradeVehicleArmor(veh.id, armorCost)}
+                              disabled={state.coins < armorCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#364fc7] text-white text-[10px] font-bold font-mono-num leading-tight"
+                              title="Nâng Độ Giáp & HP"
+                            >
+                              +GIÁP Lv.{vStats.armorLv + 1}
+                              <div className="text-[#ffd43b]">{armorCost}</div>
+                            </button>
+                            <button
+                              onClick={() => upgradeVehicleSpeed(veh.id, speedCost)}
+                              disabled={state.coins < speedCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#0c8599] text-white text-[10px] font-bold font-mono-num leading-tight"
+                              title="Nâng Tốc Độ Xe"
+                            >
+                              +TỐC Lv.{vStats.speedLv + 1}
+                              <div className="text-[#ffd43b]">{speedCost}</div>
+                            </button>
+                            <button
+                              onClick={() => upgradeVehicleSkill(veh.id, skillCost)}
+                              disabled={state.coins < skillCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#9c36b5] text-white text-[10px] font-bold font-mono-num leading-tight"
+                              title="Nâng Chiêu Xe [SPACE]"
+                            >
+                              +CHIÊU Lv.{vStats.skillLv + 1}
+                              <div className="text-[#ffd43b]">{skillCost}</div>
                             </button>
                           </div>
                           <button
@@ -468,11 +2438,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                           </button>
                           <button
                             onClick={() => mountCurrentGunOnVehicle(veh.id)}
+                            disabled={wrongHeroEquipped || !currentGun}
                             className={`pixel-btn w-full py-1.5 px-2 text-xs font-bold whitespace-nowrap ${
-                              alreadyMounted ? 'bg-[#3b6e4c] text-[#d8f5a2]' : 'bg-[#e67700] text-white'
+                              alreadyMounted
+                                ? 'bg-[#3b6e4c] text-[#d8f5a2]'
+                                : currentGun
+                                ? 'bg-[#e67700] text-white'
+                                : 'bg-[#2a312c] text-[#868e96]'
                             }`}
                           >
-                            {alreadyMounted
+                            {!currentGun
+                              ? 'CHƯA CHỌN SÚNG 1'
+                              : alreadyMounted
                               ? `✓ ĐÃ GẮN: ${currentGun.name}`
                               : `GẮN ${currentGun.name} LÊN XE`}
                           </button>
@@ -482,6 +2459,256 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                   </div>
                 );
               })}
+              </>
+          ) : mode === 'attachments' ? (
+            <>
+              {VEHICLE_ATTACHMENTS.map((att) => {
+                const unlocked = !!state.unlockedAttachments?.[att.id];
+                const equipped = !!state.equippedAttachments?.[att.id];
+                const attStats = getAttachmentComputedStats(state, att.id);
+                const lv = attStats.lv;
+                const upgCost = getAttachmentUpgradeCost(att, lv);
+
+                return (
+                  <div
+                    key={att.id}
+                    className={`pixel-panel p-4 flex flex-col justify-between gap-3 ${
+                      equipped ? 'ring-2 ring-[#51cf66] bg-[#213326]' : 'bg-[#222a24]'
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold truncate" style={{ color: att.badgeColor }}>
+                          {att.tag}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {attStats.isHalfPower && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#3b1518] text-[#ff8787] border border-[#ff6b6b]/60 text-[10px] font-mono-num font-bold">
+                              -50% SM
+                            </span>
+                          )}
+                          {attStats.hasRiskSkill && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#16333d] text-[#66d9e8] border border-[#00f0ff]/60 text-[10px] font-mono-num font-bold">
+                              +CHIÊU MỚI
+                            </span>
+                          )}
+                          {attStats.riskDelta !== 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold border ${
+                                attStats.riskDelta > 0
+                                  ? 'bg-[#193622] text-[#8ce99a] border-[#51cf66]/60'
+                                  : 'bg-[#381818] text-[#ffa8a8] border-[#ff6b6b]/60'
+                              }`}
+                            >
+                              Chỉ số {attStats.riskDelta > 0 ? `+${attStats.riskDelta}` : attStats.riskDelta}
+                            </span>
+                          )}
+                          <span className="font-mono-num font-bold tabular-nums text-[#ffd43b]">
+                            {equipped ? `Đang Gắn · LV.${lv}` : unlocked ? `LV.${lv}` : `${att.unlockCost.toLocaleString()} Xu`}
+                          </span>
+                        </div>
+                      </div>
+
+                      <h3 className="font-arcade text-base font-bold text-white">{att.name}</h3>
+                      <p className="text-xs text-[#c8d8ca] leading-relaxed">{att.desc}</p>
+
+                      <div className="flex items-center gap-3 text-xs font-mono-num tabular-nums text-[#8ce99a] pt-1">
+                        <span>Uy lực x{attStats.dmgMult.toFixed(2)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>Bán kính {attStats.radius}px</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-2">
+                      {!unlocked ? (
+                        <button
+                          onClick={() => buyOrToggleAttachment(att.id, att.unlockCost)}
+                          disabled={state.coins < att.unlockCost}
+                          className="pixel-btn min-h-[42px] w-full py-2 px-3 bg-[#ffd43b] text-[#111412] text-xs font-bold font-mono-num tabular-nums"
+                        >
+                          Mua Trang Bị ({att.unlockCost.toLocaleString()} Xu)
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => buyOrToggleAttachment(att.id, 0)}
+                            className={`pixel-btn min-h-[40px] flex-1 py-2 px-2 text-xs font-bold whitespace-nowrap ${
+                              equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#4dabf7] text-[#111412]'
+                            }`}
+                          >
+                            {equipped ? 'Đang Gắn (Gỡ)' : 'Gắn Lên Xe'}
+                          </button>
+                          <button
+                            onClick={() => upgradeAttachment(att.id, upgCost)}
+                            disabled={state.coins < upgCost}
+                            className="pixel-btn min-h-[40px] flex-1 py-2 px-2 bg-[#fab005] text-[#111412] text-xs font-bold font-mono-num tabular-nums whitespace-nowrap"
+                          >
+                            Nâng Lv.{lv + 1} ({upgCost.toLocaleString()})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          ) : (
+            SHIELDS.map((sh) => {
+                const unlocked = !!state.unlockedShields?.[sh.id];
+                const equipped = state.equippedShieldId === sh.id;
+                const isAssDark = sh.id === 'ass_dark';
+                const shStats = getShieldComputedStats(state, sh.id);
+                const lvCost = getShieldUpgradeCost(sh, shStats.lv);
+                const armCost = getShieldArmorCost(sh, shStats.armorLv);
+                const hpCost = getShieldHpCost(sh, shStats.hpLv);
+                const refCost = getShieldReflectCost(sh, shStats.reflectLv);
+
+                return (
+                  <div
+                    key={sh.id}
+                    className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
+                      equipped
+                        ? 'ring-2 ring-[#38d9a9] bg-[#1e352e]'
+                        : isAssDark
+                        ? 'ring-2 ring-[#ff2a4b] bg-[#24111b]'
+                        : 'bg-[#252f28]'
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold truncate" style={{ color: sh.badgeColor }}>
+                          {sh.tag}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          {shStats.isHalfPower && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#3b1518] text-[#ff8787] border border-[#ff6b6b]/60 text-[10px] font-mono-num font-bold">
+                              -50% SM
+                            </span>
+                          )}
+                          {shStats.hasRiskSkill && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#16333d] text-[#66d9e8] border border-[#00f0ff]/60 text-[10px] font-mono-num font-bold">
+                              +CHIÊU MỚI
+                            </span>
+                          )}
+                          {shStats.riskDelta !== 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold border ${
+                                shStats.riskDelta > 0
+                                  ? 'bg-[#193622] text-[#8ce99a] border-[#51cf66]/60'
+                                  : 'bg-[#381818] text-[#ffa8a8] border-[#ff6b6b]/60'
+                              }`}
+                            >
+                              Chỉ số {shStats.riskDelta > 0 ? `+${shStats.riskDelta}` : shStats.riskDelta}
+                            </span>
+                          )}
+                          {shStats.forgeLv > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#36111c] text-[#ff4d6d] border border-[#ff2a4b]/60 text-[10px] font-mono-num font-bold">
+                              RÈN +{shStats.forgeLv}
+                            </span>
+                          )}
+                          <span className={`font-mono-num font-bold ${equipped ? 'text-[#69db7c]' : 'text-[#c2d1c4]'}`}>
+                            {equipped ? `ĐANG ĐEO · LV.${shStats.lv}` : unlocked ? `LV.${shStats.lv}` : 'CHƯA MỞ'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="w-full h-22 bg-[#141a16] border-2 border-[#0e120f] rounded flex items-center justify-center relative">
+                        <ShieldPreviewCanvas
+                          shieldId={sh.id}
+                          skinId={state.equippedShieldSkins?.[sh.id] || 'default'}
+                          forgeLv={shStats.forgeLv}
+                        />
+                        {isAssDark && (
+                          <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-[#ff1e3c] text-white text-[9px] font-arcade font-bold">
+                            KHIÊN CUỐI
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <h3 className="font-arcade text-base font-bold text-white truncate">{sh.name}</h3>
+                        <p className="text-xs text-[#c6d4c7] mt-0.5 leading-relaxed">{sh.desc}</p>
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono-num text-[11px] mt-1.5 font-semibold">
+                          <span className="text-[#74c0fc]">
+                            +{Math.round(shStats.armorBonus * 100)}% Giáp (Lv.{shStats.armorLv})
+                          </span>
+                          <span className="text-[#ff8787]">
+                            +{shStats.hpBonus} HP (Lv.{shStats.hpLv})
+                          </span>
+                          <span className="text-[#e599f7]">
+                            Phản x{shStats.reflectMult} (Lv.{shStats.reflectLv})
+                          </span>
+                          <span className="text-[#ffe066]">Đẩy lùi {shStats.bashRadius}px</span>
+                        </div>
+                      </div>
+
+                      {renderGearSkinSelector('shield', sh.id, unlocked)}
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-1">
+                      {!unlocked ? (
+                        <button
+                          onClick={() => buyOrEquipShield(sh.id, sh.unlockCost)}
+                          disabled={state.coins < sh.unlockCost}
+                          className={`pixel-btn w-full py-2 px-3 text-xs font-bold font-mono-num whitespace-nowrap ${
+                            isAssDark ? 'bg-[#ff2a4b] text-white' : 'bg-[#ffd43b] text-[#111412]'
+                          }`}
+                        >
+                          MUA KHIÊN ({sh.unlockCost} XU)
+                        </button>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => buyOrEquipShield(sh.id, 0)}
+                              disabled={equipped}
+                              className={`pixel-btn flex-1 py-2 px-2 text-xs font-bold whitespace-nowrap ${
+                                equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#20c997] text-[#111412]'
+                              }`}
+                            >
+                              {equipped ? '✓ ĐANG TRANG BỊ' : 'TRANG BỊ KHIÊN'}
+                            </button>
+                            <button
+                              onClick={() => upgradeShieldLevel(sh.id, lvCost)}
+                              disabled={state.coins < lvCost}
+                              className="pixel-btn flex-1 py-2 px-2 bg-[#fab005] text-[#111412] text-xs font-bold font-mono-num whitespace-nowrap"
+                            >
+                              NÂNG LV ({lvCost})
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <button
+                              onClick={() => upgradeShieldArmor(sh.id, armCost)}
+                              disabled={state.coins < armCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#364fc7] text-white text-[10px] font-bold font-mono-num leading-tight"
+                            >
+                              +GIÁP Lv.{shStats.armorLv + 1}
+                              <div className="text-[#ffd43b]">{armCost}</div>
+                            </button>
+                            <button
+                              onClick={() => upgradeShieldHp(sh.id, hpCost)}
+                              disabled={state.coins < hpCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#c92a2a] text-white text-[10px] font-bold font-mono-num leading-tight"
+                            >
+                              +MÁU Lv.{shStats.hpLv + 1}
+                              <div className="text-[#ffd43b]">{hpCost}</div>
+                            </button>
+                            <button
+                              onClick={() => upgradeShieldReflect(sh.id, refCost)}
+                              disabled={state.coins < refCost}
+                              className="pixel-btn py-1.5 px-1 bg-[#9c36b5] text-white text-[10px] font-bold font-mono-num leading-tight"
+                            >
+                              +PHẢN Lv.{shStats.reflectLv + 1}
+                              <div className="text-[#ffd43b]">{refCost}</div>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+          )}
         </div>
       </div>
     </div>
