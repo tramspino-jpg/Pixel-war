@@ -377,16 +377,20 @@ export const GameView: React.FC<GameViewProps> = ({
           }
         }
 
-        stepGame(sess, dt, viewW, viewH, persistRef.current, inputRef.current, callbacksRef.current);
+        try {
+          stepGame(sess, dt, viewW, viewH, persistRef.current, inputRef.current, callbacksRef.current);
 
-        if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.imageSmoothingEnabled = false;
-          renderGameSession(ctx, sess, viewW, viewH, persistRef.current, inputRef.current);
+          if (ctx) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.imageSmoothingEnabled = false;
+            renderGameSession(ctx, sess, viewW, viewH, persistRef.current, inputRef.current);
+          }
+        } catch (combatErr) {
+          console.error('Recovered from combat frame anomaly:', combatErr);
         }
 
         hudTick += dt;
-        if (hudTick >= 0.08) {
+        if (hudTick >= 0.055) {
           hudTick = 0;
           setHud(getHudSnapshot(sess, persistRef.current, inputRef.current));
         }

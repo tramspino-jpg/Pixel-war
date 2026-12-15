@@ -866,24 +866,26 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/10 pb-3">
-          <div>
-            <h2 className="font-arcade text-lg sm:text-2xl font-bold text-[#ffd43b]">
-              {mode === 'admin'
-                ? 'ADMIN · QUẢN LÝ TÀI KHOẢN & BÁN ACC'
-                : mode === 'hero'
-                ? `Nhân Vật & Trang Bị Cận Cảnh (${curHero.name})`
-                : mode === 'gun'
-                ? `Kho Vũ Khí (${GUNS.length} Loại · Cầm 2 Súng & Lắp Xe)`
-                : mode === 'car'
-                ? `Garage Xe Chiến Đấu (${VEHICLES.length} Xe)`
-                : mode === 'attachments'
-                ? `Trang Bị Cận Chiến & Phòng Thủ Xe (${VEHICLE_ATTACHMENTS.length} Món)`
-                : `Kho Khiên Phòng Thủ (${SHIELDS.length} Loại)`}
+    <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-40 flex items-center justify-center p-2.5 sm:p-5">
+      <div className="w-full max-w-6xl max-h-[92vh] hud-glass border border-white/10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="min-w-0 max-w-2xl">
+            <h2 className="font-arcade text-lg sm:text-2xl font-black text-[#ffd43b] tracking-wider flex items-center gap-2">
+              <span>
+                {mode === 'admin'
+                  ? 'ADMIN · QUẢN LÝ TÀI KHOẢN & BÁN ACC'
+                  : mode === 'hero'
+                  ? `Nhân Vật & Trang Bị Cận Cảnh (${curHero.name})`
+                  : mode === 'gun'
+                  ? `Kho Vũ Khí (${GUNS.length} Loại · Cầm 2 Súng & Lắp Xe)`
+                  : mode === 'car'
+                  ? `Garage Xe Chiến Đấu (${VEHICLES.length} Xe)`
+                  : mode === 'attachments'
+                  ? `Trang Bị Cận Chiến & Phòng Thủ Xe (${VEHICLE_ATTACHMENTS.length} Món)`
+                  : `Kho Khiên Phòng Thủ (${SHIELDS.length} Loại)`}
+              </span>
             </h2>
-            <p className="text-xs sm:text-sm text-[#b7c7b9] mt-0.5">
+            <p className="text-[11.5px] sm:text-xs text-[#b8c9b9] mt-0.5 line-clamp-2">
               {mode === 'admin'
                 ? 'Xem toàn bộ tài khoản đã đăng nhập, tặng tiền, tặng nhân vật/súng/xe tăng và bán/bàn giao tài khoản cho người mua.'
                 : mode === 'hero'
@@ -897,58 +899,63 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 : 'Mua và nâng cấp 4 chỉ số (Cấp, Giáp %, Máu, Phản Đòn) cho 10 loại khiên đến Khiên Ass Dark.'}
             </p>
             {onChangeMode && (
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {(
                   [
-                    { id: 'hero', label: 'Nhân Vật' },
-                    { id: 'gun', label: 'Kho Súng' },
-                    { id: 'car', label: 'Garage Xe' },
-                    { id: 'attachments', label: 'Trang Bị Xe' },
-                    { id: 'shield', label: 'Kho Khiên' },
-                    { id: 'admin', label: isAdminUnlocked ? '👑 ADMIN (MỞ)' : '🔐 ADMIN' },
-                  ] as Array<{ id: Exclude<ShopMode, null>; label: string }>
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => {
-                      audioEngine.uiClick();
-                      onChangeMode(t.id);
-                    }}
-                    className={`px-3 py-1.5 min-h-[36px] text-xs font-bold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      mode === t.id
-                        ? t.id === 'admin'
-                          ? 'bg-[#ff4d6d] text-white'
-                          : 'bg-[#ffd43b] text-[#111412]'
-                        : t.id === 'admin' && isAdminUnlocked
-                        ? 'bg-[#3b1523] text-[#ffd43b] border border-[#ff4d6d]/60 hover:bg-[#4d1c2e]'
-                        : 'bg-[#1a221c] text-[#c7d6c8] hover:bg-[#253128]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+                    { id: 'hero', label: 'Nhân Vật', icon: '👤' },
+                    { id: 'gun', label: 'Kho Súng', icon: '🔫' },
+                    { id: 'car', label: 'Garage Xe', icon: '🚙' },
+                    { id: 'attachments', label: 'Trang Bị Xe', icon: '⚙️' },
+                    { id: 'shield', label: 'Kho Khiên', icon: '🛡️' },
+                    { id: 'admin', label: isAdminUnlocked ? 'ADMIN [MỞ]' : 'ADMIN', icon: isAdminUnlocked ? '👑' : '🔐' },
+                  ] as Array<{ id: Exclude<ShopMode, null>; label: string; icon: string }>
+                ).map((t) => {
+                  const isActive = mode === t.id;
+                  const isAdmin = t.id === 'admin';
+                  return (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        onChangeMode(t.id);
+                      }}
+                      className={`px-3 py-1.5 min-h-[36px] text-xs font-bold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 border ${
+                        isActive
+                          ? isAdmin
+                            ? 'bg-gradient-to-r from-[#ff4d6d] to-[#e03131] text-white border-[#ff8787] shadow-[0_0_15px_rgba(255,77,109,0.4)]'
+                            : 'bg-gradient-to-r from-[#ffd43b] to-[#f59f00] text-[#090d0f] border-[#ffe066] shadow-[0_0_15px_rgba(255,212,59,0.35)]'
+                          : isAdmin && isAdminUnlocked
+                          ? 'bg-[#3b1523]/70 text-[#ffd43b] border-[#ff4d6d]/45 hover:bg-[#4d1c2e]'
+                          : 'bg-black/35 text-[#c7d6c8] border-white/10 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      <span className="text-[11px]">{t.icon}</span>
+                      <span>{t.label}</span>
+                    </button>
+                  );
+                })}
                 {!isAdminUnlocked ? (
-                  <form onSubmit={handleHeaderAdminUnlock} className="flex items-center gap-1 ml-1">
+                  <form onSubmit={handleHeaderAdminUnlock} className="flex items-center gap-1 ml-1.5 shrink-0">
                     <div className="relative">
-                      <KeyRound className="w-3 h-3 text-[#ffd43b] absolute left-2 top-2.5" />
+                      <KeyRound className="w-3 h-3 text-[#ffd43b] absolute left-2.5 top-2.5" />
                       <input
                         type="password"
                         value={headerAdminCode}
                         onChange={(e) => setHeaderAdminCode(e.target.value)}
-                        placeholder="Nhập mã Admin..."
-                        className="w-32 sm:w-36 bg-[#101613] border border-[#ff4d6d]/55 focus:border-[#ffd43b] rounded py-1.5 pl-6 pr-2 text-[11px] text-white focus:outline-none"
+                        placeholder="Mã Admin..."
+                        className="w-28 sm:w-32 bg-black/45 border border-[#ff4d6d]/55 focus:border-[#ffd43b] rounded-lg py-1.5 pl-7 pr-2 text-[11px] text-white focus:outline-none placeholder:text-[#869689]"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="px-2.5 py-1.5 min-h-[34px] rounded bg-[#ff4d6d] hover:bg-[#fa5252] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-1.5 min-h-[34px] rounded-lg bg-gradient-to-b from-[#ff4d6d] to-[#d93856] hover:brightness-110 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-sm"
                     >
                       <Lock className="w-3 h-3" />
-                      <span>Vào Admin</span>
+                      <span>Mở</span>
                     </button>
                   </form>
                 ) : (
-                  <span className="px-2 py-1 rounded bg-[#2b8a3e]/40 border border-[#51cf66]/60 text-[10px] font-bold text-[#8ce99a] flex items-center gap-1">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#2b8a3e]/30 border border-[#51cf66]/50 text-[10px] font-bold text-[#8ce99a] flex items-center gap-1 whitespace-nowrap shrink-0">
                     <Crown className="w-3 h-3 text-[#ffd43b]" />
                     <span>Quyền Admin</span>
                   </span>
@@ -956,22 +963,22 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </div>
             )}
             {mode === 'gun' && (
-              <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-mono-num tabular-nums text-[#c6d4c7]">
+              <div className="mt-2 flex flex-wrap items-center gap-2.5 text-[11px] font-mono-num tabular-nums text-[#a9bca9]">
                 <span>
-                  Súng 1: <strong className="text-[#8ce99a]">{currentGun ? currentGun.name : 'Trống'}</strong>
+                  Súng 1: <strong className="text-[#8ce99a] font-bold">{currentGun ? currentGun.name : 'Trống'}</strong>
                 </span>
-                <span aria-hidden="true">·</span>
+                <span className="opacity-40" aria-hidden="true">·</span>
                 <span>
-                  Súng 2: <strong className="text-[#a5d8ff]">{secondaryGun ? secondaryGun.name : 'Chưa gắn'}</strong>
+                  Súng 2: <strong className="text-[#a5d8ff] font-bold">{secondaryGun ? secondaryGun.name : 'Chưa gắn'}</strong>
                 </span>
-                <span aria-hidden="true">·</span>
+                <span className="opacity-40" aria-hidden="true">·</span>
                 <span>
-                  Xe hiện tại: <strong className="text-[#ffd43b]">{equippedVehStats.veh.name} ({equippedVehStats.veh.weaponSlotsCount} ô súng)</strong>
+                  Xe: <strong className="text-[#ffd43b] font-bold">{equippedVehStats.veh.name} ({equippedVehStats.veh.weaponSlotsCount} ô)</strong>
                 </span>
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {(mode === 'car' || mode === 'hero') && (
               <button
                 onClick={() => {
@@ -982,23 +989,23 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     cyclePreviewDir();
                   }
                 }}
-                className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#2b4032] text-[#d8f5a2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 hover:border-[#ffd43b]/50 text-[#d8f5a2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
               >
-                <RotateCw className="w-3.5 h-3.5" />
-                <span>Hướng: {DIR_LABELS[mode === 'hero' ? heroPreviewDir : previewDir]}</span>
+                <RotateCw className="w-3.5 h-3.5 text-[#ffd43b]" />
+                <span>{DIR_LABELS[mode === 'hero' ? heroPreviewDir : previewDir]}</span>
               </button>
             )}
-            <div className="bg-[#0e1f26] border-2 border-[#22b8cf]/70 px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm tabular-nums">
+            <div className="bg-cyan-950/40 border border-cyan-500/40 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm tabular-nums shadow-sm">
               <Diamond className="w-3.5 h-3.5 text-[#00f0ff]" />
               <span className="font-mono-num text-[#66d9e8] font-bold">{(state.diamonds || 0).toLocaleString()}</span>
             </div>
-            <div className="bg-[#181f1a] border-2 border-[#0e120f] px-3 py-1.5 rounded-md flex items-center gap-2 text-sm tabular-nums">
-              <span className="inline-block w-3.5 h-3.5 rounded-full bg-[#ffd43b] border border-[#0e120f]" />
+            <div className="bg-amber-950/40 border border-amber-500/40 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs sm:text-sm tabular-nums shadow-sm">
+              <span className="inline-block w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-[#f59f00] to-[#ffd43b] border border-amber-300" />
               <span className="font-mono-num text-[#ffd43b] font-bold">{state.coins.toLocaleString()}</span>
             </div>
             <button
               onClick={onClose}
-              className="pixel-btn min-h-[40px] px-4 py-1.5 bg-[#c92a2a] text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+              className="min-h-[38px] px-4 py-1.5 rounded-xl bg-gradient-to-b from-[#e03131] to-[#c92a2a] hover:brightness-110 text-white text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer shadow-md"
             >
               ĐÓNG
             </button>

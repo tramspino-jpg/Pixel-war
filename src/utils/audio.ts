@@ -18,6 +18,7 @@ class SoundEngine {
   private lastSpikeAt = 0;
   private lastExpAt = 0;
   private lastRoarAt = 0;
+  private lastHurtAt = 0;
   public enabled = true;
 
   private makeDistortionCurve(amount = 24): Float32Array {
@@ -520,6 +521,9 @@ class SoundEngine {
   }
 
   playerHurt() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastHurtAt < 80) return;
+    this.lastHurtAt = now;
     this.subBassPunch(80, 24, 0.22, 0.26);
     this.tone(160, 'sawtooth', 0.22, 0.16, 45, 0, true);
     this.noise(0.18, 0.14, 480, 'lowpass');

@@ -1242,10 +1242,10 @@ function emitIronSpikes(session: GameSession, persist: PersistentState) {
 
 function triggerPlayerDeath(session: GameSession) {
   if (session.dyingTimer > 0 || session.gameOver) return;
-  session.dyingTimer = 10.0;
+  session.dyingTimer = 1.75;
   session.deathBurstDone = false;
   session.deathTombstone = undefined;
-  session.screenShake = Math.max(session.screenShake, 4);
+  session.screenShake = Math.max(session.screenShake, 18);
   session.player.dashTimer = 0;
   session.player.whirlwindTimer = 0;
   session.player.dragonFireTimer = 0;
@@ -6486,9 +6486,8 @@ function updateVehicleAuxTurret(
     ? Math.atan2(input.aim.worldY - p.y, input.aim.worldX - p.x)
     : p.aimAngle;
 
-  let diff = targetAng - session.vehicleAuxAngle;
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
+  const rawDiff = targetAng - session.vehicleAuxAngle;
+  const diff = Math.atan2(Math.sin(rawDiff), Math.cos(rawDiff));
   session.vehicleAuxAngle += diff * Math.min(1, dt * 14);
 
   session.skillTimers.vehicleAuxCd -= dt;
@@ -8064,12 +8063,11 @@ export function stepGame(
     session.dyingTimer = Math.max(0, session.dyingTimer - dt);
     if (session.screenShake > 0) session.screenShake = Math.max(0, session.screenShake - dt * 20);
 
-    // Phase 1 (10.0 -> 8.0): Bay bổng lên không trung trong cột ánh sáng (Zoom out)
-    // Phase 2 (8.0 -> 7.0): Lơ lửng trên không, rung lắc dữ dội & phóng tia quá tải
-    // Phase 3 (<= 7.0): Nổ tung kinh thiên & Bia mộ đá RIP rơi đập nát đất ngay chỗ chết!
+    // Phase 1 (1.75 -> 1.05): Bay bổng lên không trung trong cột ánh sáng (Zoom out)
+    // Phase 2 (<= 1.05): Nổ tung kinh thiên & Bia mộ đá RIP rơi đập nát đất ngay chỗ chết!
     if (!session.deathBurstDone) {
-      const inBeamAscend = session.dyingTimer > 8.0;
-      const ascendProg = Math.min(1, (10.0 - session.dyingTimer) / 2.0);
+      const inBeamAscend = session.dyingTimer > 1.05;
+      const ascendProg = Math.min(1, (1.75 - session.dyingTimer) / 0.7);
       const easeLift = 1 - Math.pow(1 - ascendProg, 2.2);
       const liftY = easeLift * 56;
 
@@ -8105,7 +8103,7 @@ export function stepGame(
         }
       }
 
-      if (session.dyingTimer <= 7.0) {
+      if (session.dyingTimer <= 1.05) {
         session.deathBurstDone = true;
         session.screenShake = 26;
         audioEngine.playerExplode();
@@ -8113,7 +8111,7 @@ export function stepGame(
           x: p.x,
           y: p.y,
           dropY: -275,
-          vy: 280,
+          vy: 850,
           landed: false,
           impactTime: 0,
           crackSeed: Math.floor(Math.random() * 999),
@@ -8236,6 +8234,14 @@ export function stepGame(
   }
 
   const p = session.player;
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+    p.x = 0;
+    p.y = 0;
+  }
+  if (!Number.isFinite(p.vx) || !Number.isFinite(p.vy)) {
+    p.vx = 0;
+    p.vy = 0;
+  }
   session.elapsed += dt;
   session.wave = 1 + Math.floor(session.elapsed / 25);
 
@@ -9428,9 +9434,8 @@ export function stepGame(
             if (e.hp <= 0) continue;
             const dist = Math.hypot(e.x - p.x, e.y - p.y);
             if (dist <= slashRadius + e.radius) {
-              let diff = Math.atan2(e.y - p.y, e.x - p.x) - slashAng;
-              while (diff > Math.PI) diff -= Math.PI * 2;
-              while (diff < -Math.PI) diff += Math.PI * 2;
+              const rawDiff = Math.atan2(e.y - p.y, e.x - p.x) - slashAng;
+              const diff = Math.atan2(Math.sin(rawDiff), Math.cos(rawDiff));
               if (Math.abs(diff) <= 1.65 || dist < 44) {
                 const ka = Math.atan2(e.y - p.y, e.x - p.x);
                 e.x += Math.cos(ka) * (e.isBoss ? 4 : 24);
@@ -9773,9 +9778,8 @@ export function stepGame(
         const desiredAng = Math.atan2(target.y - pr.y, target.x - pr.x);
         const curSpd = Math.hypot(pr.vx, pr.vy) || 340;
         const curAng = Math.atan2(pr.vy, pr.vx);
-        let diff = desiredAng - curAng;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
+        const rawDiff = desiredAng - curAng;
+        const diff = Math.atan2(Math.sin(rawDiff), Math.cos(rawDiff));
         const nextAng = curAng + Math.max(-7 * dt, Math.min(7 * dt, diff));
         pr.vx = Math.cos(nextAng) * curSpd;
         pr.vy = Math.sin(nextAng) * curSpd;
@@ -9995,17 +9999,22 @@ export function stepGame(
       continue;
     }
 
+    if (!Number.isFinite(e.x) || !Number.isFinite(e.y)) {
+      e.x = p.x + 160;
+      e.y = p.y + 160;
+    }
     e.animPhase += dt * 9;
     const dx = p.x - e.x;
     const dy = p.y - e.y;
-    const distSq = dx * dx + dy * dy;
+    const rawDist = Math.hypot(dx, dy);
+    const dist = Number.isFinite(rawDist) && rawDist > 0 ? Math.max(1, rawDist) : 1;
+    const distSq = dist * dist;
     // Nếu quái nhỏ bị bỏ quá xa, kéo lại gần rìa màn hình để tiếp tục truy đuổi không ngừng!
     if (!e.isBoss && distSq > 1650000) {
       const wrapAng = Math.random() * Math.PI * 2;
       e.x = p.x + Math.cos(wrapAng) * 580;
       e.y = p.y + Math.sin(wrapAng) * 580;
     }
-    const dist = Math.max(1, Math.sqrt((p.x - e.x) * (p.x - e.x) + (p.y - e.y) * (p.y - e.y)));
     if (Math.abs(dx) > 4) e.facingX = dx >= 0 ? 1 : -1;
 
     const slowMult = e.slowTimer > 0 ? 0.55 : e.poisonTimer > 0 ? 0.72 : 1;
@@ -10612,8 +10621,9 @@ export function stepGame(
           cb.onToast(`💨 ${dragonLabel} VUNG CÁNH TẠO BÃO LỬA QUÉT SẠCH!`);
           session.shockwaves.push({ x: e.x, y: e.y, radius: 22, maxRadius: 320, life: 0.45, maxLife: 0.45, color: '#ff4d4f', lineWidth: 8 });
           if (dist <= 380) {
-            p.x += (dx / dist) * 140;
-            p.y += (dy / dist) * 140;
+            const pushDist = Math.max(1, dist);
+            p.x += (dx / pushDist) * 140;
+            p.y += (dy / pushDist) * 140;
             session.screenShake = Math.max(session.screenShake, 14);
             if (p.invulnTimer <= 0) {
               if (applyPlayerDamage(session, persist, Math.round(e.dmg * 1.1), 0.48, 10, 0.72, true)) return;
@@ -11036,8 +11046,9 @@ export function stepGame(
           audioEngine.sonicWave();
           session.shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 290, life: 0.42, maxLife: 0.42, color: '#e599f7', lineWidth: 7 });
           if (dist <= 310) {
-            p.x += (dx / dist) * 115;
-            p.y += (dy / dist) * 115;
+            const pushDist = Math.max(1, dist);
+            p.x += (dx / pushDist) * 115;
+            p.y += (dy / pushDist) * 115;
             session.screenShake = Math.max(session.screenShake, 12);
             if (p.invulnTimer <= 0) {
               if (applyPlayerDamage(session, persist, Math.round(e.dmg * 0.95), 0.45, 9, 0.68, true)) return;
@@ -11090,8 +11101,9 @@ export function stepGame(
           audioEngine.heavyTierSkill(6);
           session.shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 280, life: 0.45, maxLife: 0.45, color: '#ff1e3c', lineWidth: 7 });
           if (dist < 420 && dist > 30) {
-            p.x -= (dx / dist) * 70;
-            p.y -= (dy / dist) * 70;
+            const pullDist = Math.max(1, dist);
+            p.x -= (dx / pullDist) * 70;
+            p.y -= (dy / pullDist) * 70;
           }
           for (let b = 0; b < 16; b++) {
             const a1 = baseAng + (b * Math.PI * 2) / 16;
@@ -11557,9 +11569,8 @@ export function stepGame(
       const spd = Math.max(120, Math.hypot(ep.vx, ep.vy));
       const curAng = Math.atan2(ep.vy, ep.vx);
       const targetAng = Math.atan2(p.y - ep.y, p.x - ep.x);
-      let diff = targetAng - curAng;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
+      const rawDiff = targetAng - curAng;
+      const diff = Math.atan2(Math.sin(rawDiff), Math.cos(rawDiff));
       const maxTurn = ep.homing * epDt;
       const nextAng = curAng + Math.max(-maxTurn, Math.min(maxTurn, diff));
       ep.vx = Math.cos(nextAng) * spd;
@@ -11785,10 +11796,13 @@ export function stepGame(
   // Cap dynamic entity arrays to avoid unbounded memory & iteration overhead
   if (session.particles.length > 150) session.particles.splice(0, session.particles.length - 150);
   if (session.projectiles.length > 180) session.projectiles.splice(0, session.projectiles.length - 180);
-  if (session.enemyProjectiles.length > 300) session.enemyProjectiles.splice(0, session.enemyProjectiles.length - 300);
+  if (session.enemyProjectiles.length > 180) session.enemyProjectiles.splice(0, session.enemyProjectiles.length - 180);
   if (session.floatingTexts.length > 35) session.floatingTexts.splice(0, session.floatingTexts.length - 35);
   if (session.hazardZones.length > 28) session.hazardZones.splice(0, session.hazardZones.length - 28);
   if (session.shockwaves.length > 18) session.shockwaves.splice(0, session.shockwaves.length - 18);
+  if (session.laserBeams.length > 24) session.laserBeams.splice(0, session.laserBeams.length - 24);
+  if (session.lightningArcs.length > 24) session.lightningArcs.splice(0, session.lightningArcs.length - 24);
+  if (session.smitePillars.length > 20) session.smitePillars.splice(0, session.smitePillars.length - 20);
 }
 
 export function getHudSnapshot(
