@@ -1,28 +1,71 @@
 import React, { useEffect, useState } from 'react';
-import { Cloud, Gamepad2, KeyRound, Lock, LogIn, ShieldCheck, Skull, Sparkles, User as UserIcon } from 'lucide-react';
+import {
+  Cloud,
+  Eye,
+  EyeOff,
+  Gamepad2,
+  KeyRound,
+  Lock,
+  LogIn,
+  ShieldCheck,
+  Sparkles,
+  Swords,
+  User as UserIcon,
+} from 'lucide-react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { loadPersistentState } from '../data/gameData';
-import { auth, ensureUserProfileAndLoadSave, loadCustomAccountFromCloud, saveCustomAccountToCloud, signInWithGoogle } from '../firebase';
-import { PersistentState } from '../types/game';
+import {
+  auth,
+  ensureUserProfileAndLoadSave,
+  loadCustomAccountFromCloud,
+  normalizeAccountId,
+  saveCustomAccountToCloud,
+  signInWithGoogle,
+} from '../firebase';
+import { HeroId, PersistentState } from '../types/game';
+import {
+  ActiveSessionAccountRef,
+  getLocalCustomAccountsMap,
+  saveLocalCustomAccountsMap,
+  upsertAccountInRegistry,
+} from '../utils/adminAccounts';
+import { HeroPreviewCanvas } from './SpritePreview';
 
 interface AuthGateProps {
-  children: (ctx: { user: User | null; cloudState: PersistentState; isGuest: boolean }) => React.ReactNode;
+  children: (ctx: {
+    user: User | null;
+    cloudState: PersistentState;
+    isGuest: boolean;
+    accountSession: ActiveSessionAccountRef;
+  }) => React.ReactNode;
 }
+
+type AuthTabMode = 'google' | 'password' | 'guest';
+
+const SHOWCASE_HEROES: Array<{ id: HeroId; label: string; title: string; accent: string }> = [
+  { id: 'abyss_sovereign', label: 'Chúa Tể Hắc Ám', title: 'Sát Thương & Triệu Hồi Đầu Lâu', accent: '#ff4d6d' },
+  { id: 'celestial_god', label: 'Thần Vương Thiên Giới', title: 'Phán Quyết Thiên Lôi Tối Thượng', accent: '#38bdf8' },
+  { id: 'paladin', label: 'Thánh Hiệp Sĩ', title: 'Ánh Dương Hoàng Kim Bất Bại', accent: '#ffd43b' },
+];
 
 export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [cloudState, setCloudState] = useState<PersistentState | null>(null);
   const [guestMode, setGuestMode] = useState(false);
+  const [accountSession, setAccountSession] = useState<ActiveSessionAccountRef | null>(null);
   const [loadingCloud, setLoadingCloud] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [fatalError, setFatalError] = useState<Error | null>(null);
 
+  const [authTab, setAuthTab] = useState<AuthTabMode>('google');
+  const [showcaseIdx, setShowcaseIdx] = useState(0);
+
   // Custom password account states
-  const [showPassModal, setShowPassModal] = useState(false);
   const [passUser, setPassUser] = useState('');
   const [passWord, setPassWord] = useState('');
+  const [showPassWord, setShowPassWord] = useState(false);
   const [isRegisterPass, setIsRegisterPass] = useState(false);
   const [passLoading, setPassLoading] = useState(false);
   const [localAccounts, setLocalAccounts] = useState<string[]>([]);
@@ -33,13 +76,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem('lands_blight_custom_accounts');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (typeof parsed === 'object' && parsed !== null) {
-          setLocalAccounts(Object.keys(parsed));
-        }
-      }
+      const map = getLocalCustomAccountsMap();
+      setLocalAccounts(Object.keys(map));
     } catch {
       // ignore
     }
@@ -62,6 +100,26 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       try {
         const loaded = await ensureUserProfileAndLoadSave(nextUser);
         if (active) {
+          const email = nextUser.email || `${nextUser.uid}@user.local`;
+          const displayName = nextUser.displayName || email.split('@')[0] || 'Chiến Thần';
+          const sessionRef: ActiveSessionAccountRef = {
+            registryId: `google:${nextUser.uid}`,
+            accountType: 'google',
+            displayName,
+            emailOrUsername: email,
+            uid: nextUser.uid,
+          };
+          upsertAccountInRegistry({
+            registryId: sessionRef.registryId,
+            accountType: 'google',
+            displayName,
+            emailOrUsername: email,
+            uid: nextUser.uid,
+            photoURL: nextUser.photoURL || '',
+            state: loaded,
+            bumpLoginCount: true,
+          });
+          setAccountSession(sessionRef);
           setCloudState(loaded);
         }
       } catch (err) {
@@ -89,9 +147,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
     } catch (err: unknown) {
       const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: string }).code) : '';
       if (code === 'auth/popup-closed-by-user') {
-        setErrorMsg('Bạn đã đóng cửa sổ đăng nhập. Bạn có thể đăng nhập lại hoặc chọn Play không đăng nhập bên dưới.');
+        setErrorMsg('Bạn đã đóng cửa sổ đăng nhập. Bạn có thể thử lại hoặc chuyển sang tab Tài Khoản Mật Khẩu / Chơi Trên Máy.');
       } else if (code === 'auth/popup-blocked') {
-        setErrorMsg('Trình duyệt đã chặn popup đăng nhập. Hãy cho phép popup hoặc chọn Play không đăng nhập.');
+        setErrorMsg('Trình duyệt đã chặn popup đăng nhập. Hãy cho phép popup hoặc chọn tab Chơi Trên Máy.');
       } else {
         setErrorMsg(err instanceof Error ? err.message : 'Không thể đăng nhập tài khoản Google.');
       }
@@ -102,58 +160,111 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   const handlePlayGuest = () => {
     const localState = loadPersistentState();
+    const sessionRef: ActiveSessionAccountRef = {
+      registryId: 'guest:local',
+      accountType: 'guest',
+      displayName: 'Tài Khoản Máy (Guest)',
+      emailOrUsername: 'local_device',
+    };
+    upsertAccountInRegistry({
+      registryId: sessionRef.registryId,
+      accountType: 'guest',
+      displayName: sessionRef.displayName,
+      emailOrUsername: sessionRef.emailOrUsername,
+      state: localState,
+      bumpLoginCount: true,
+    });
+    setAccountSession(sessionRef);
     setCloudState(localState);
     setGuestMode(true);
   };
 
   const handleCustomAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passUser.trim() || !passWord.trim()) {
-      setErrorMsg('Vui lòng nhập tên tài khoản và mật khẩu!');
+    const trimmedUser = passUser.trim();
+    const trimmedPass = passWord.trim();
+    if (!trimmedUser || !trimmedPass) {
+      setErrorMsg('Vui lòng nhập đầy đủ tên tài khoản và mật khẩu.');
       return;
     }
     setPassLoading(true);
     setErrorMsg(null);
 
-    const usernameKey = passUser.trim().toLowerCase();
+    const usernameKey = trimmedUser.toLowerCase();
+    const accountId = normalizeAccountId(trimmedUser);
     try {
-      let accountsMap: Record<string, { pass: string; state: PersistentState }> = {};
-      try {
-        const raw = localStorage.getItem('lands_blight_custom_accounts');
-        if (raw) accountsMap = JSON.parse(raw);
-      } catch {
-        // ignore
-      }
+      const accountsMap = getLocalCustomAccountsMap();
 
       if (isRegisterPass) {
         const currentState = loadPersistentState();
         accountsMap[usernameKey] = {
-          pass: passWord.trim(),
+          pass: trimmedPass,
           state: currentState,
         };
-        localStorage.setItem('lands_blight_custom_accounts', JSON.stringify(accountsMap));
-        await saveCustomAccountToCloud(passUser.trim(), passWord.trim(), currentState);
+        saveLocalCustomAccountsMap(accountsMap);
+        setLocalAccounts(Object.keys(accountsMap));
+        await saveCustomAccountToCloud(trimmedUser, trimmedPass, currentState);
+
+        const sessionRef: ActiveSessionAccountRef = {
+          registryId: `pw:${accountId}`,
+          accountType: 'password',
+          displayName: trimmedUser,
+          emailOrUsername: trimmedUser,
+          customUsernameKey: usernameKey,
+          password: trimmedPass,
+        };
+        upsertAccountInRegistry({
+          registryId: sessionRef.registryId,
+          accountType: 'password',
+          displayName: trimmedUser,
+          emailOrUsername: trimmedUser,
+          customAccountId: accountId,
+          password: trimmedPass,
+          state: currentState,
+          bumpLoginCount: true,
+        });
+        setAccountSession(sessionRef);
         setCloudState(currentState);
         setGuestMode(true);
       } else {
         let foundState: PersistentState | null = null;
         if (accountsMap[usernameKey]) {
-          if (accountsMap[usernameKey].pass !== passWord.trim()) {
+          if (accountsMap[usernameKey].pass !== trimmedPass) {
             throw new Error('Sai mật khẩu tài khoản lưu trên máy!');
           }
           foundState = accountsMap[usernameKey].state;
         } else {
-          foundState = await loadCustomAccountFromCloud(passUser.trim(), passWord.trim());
+          foundState = await loadCustomAccountFromCloud(trimmedUser, trimmedPass);
           if (!foundState) {
-            throw new Error('Không tìm thấy tài khoản này trên máy hoặc trên mây!');
+            throw new Error('Không tìm thấy tài khoản này trên máy hoặc trên Cloud!');
           }
           accountsMap[usernameKey] = {
-            pass: passWord.trim(),
+            pass: trimmedPass,
             state: foundState,
           };
-          localStorage.setItem('lands_blight_custom_accounts', JSON.stringify(accountsMap));
+          saveLocalCustomAccountsMap(accountsMap);
+          setLocalAccounts(Object.keys(accountsMap));
         }
 
+        const sessionRef: ActiveSessionAccountRef = {
+          registryId: `pw:${accountId}`,
+          accountType: 'password',
+          displayName: trimmedUser,
+          emailOrUsername: trimmedUser,
+          customUsernameKey: usernameKey,
+          password: trimmedPass,
+        };
+        upsertAccountInRegistry({
+          registryId: sessionRef.registryId,
+          accountType: 'password',
+          displayName: trimmedUser,
+          emailOrUsername: trimmedUser,
+          customAccountId: accountId,
+          password: trimmedPass,
+          state: foundState,
+          bumpLoginCount: true,
+        });
+        setAccountSession(sessionRef);
         setCloudState(foundState);
         setGuestMode(true);
       }
@@ -167,210 +278,359 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   if (!authReady || (user && loadingCloud)) {
     return (
       <div className="w-full h-full min-h-screen lobby-aurora-bg flex items-center justify-center p-4">
-        <div className="pixel-panel px-8 py-6 bg-[#17201b]/95 text-center space-y-3">
-          <div className="w-10 h-10 mx-auto rounded-full border-4 border-[#ffd43b] border-t-transparent animate-spin" />
-          <div className="font-arcade text-base font-bold text-[#ffd43b]">
-            {user ? 'ĐANG ĐỒNG BỘ DỮ LIỆU TÀI KHOẢN...' : 'ĐANG KẾT NỐI MÁY CHỦ...'}
+        <div className="pixel-panel px-8 py-7 text-center space-y-3.5 max-w-sm w-full">
+          <div className="w-11 h-11 mx-auto rounded-full border-[3px] border-[#ffd43b] border-t-transparent animate-spin" />
+          <div className="font-arcade text-base font-bold text-[#ffd43b] tracking-wide">
+            {user ? 'ĐANG ĐỒNG BỘ DỮ LIỆU...' : 'ĐANG KẾT NỐI MÁY CHỦ...'}
           </div>
-          <div className="text-xs text-[#9cb09e]">
-            Đang tải Xu, Nhân Vật, Kho Súng &amp; Kỷ lục vĩnh viễn của bạn
-          </div>
+          <p className="text-xs text-[#9cb09e] leading-relaxed">
+            Đang tải hồ sơ Chiến Thần, Kho Súng, Chiến Xa &amp; thành tích chiến đấu của bạn
+          </p>
         </div>
       </div>
     );
   }
 
-  if (guestMode && cloudState && !user) {
-    return <>{children({ user: null, cloudState, isGuest: true })}</>;
+  if (guestMode && cloudState && !user && accountSession) {
+    return <>{children({ user: null, cloudState, isGuest: true, accountSession })}</>;
   }
 
   if (!user || !cloudState) {
+    const activeHero = SHOWCASE_HEROES[showcaseIdx];
     return (
-      <div className="w-full h-full min-h-screen lobby-aurora-bg relative flex items-center justify-center p-4 overflow-y-auto">
-        <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-80" />
-        <div className="pointer-events-none fixed -top-24 left-1/4 w-96 h-96 rounded-full bg-[#ffd43b]/15 blur-3xl" />
-        <div className="pointer-events-none fixed -bottom-24 right-1/4 w-96 h-96 rounded-full bg-[#ff2a4b]/15 blur-3xl" />
+      <div className="w-full h-full min-h-screen lobby-aurora-bg relative flex items-center justify-center p-3 sm:p-6 overflow-y-auto custom-scroll">
+        <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-75" />
+        <div className="pointer-events-none fixed -top-28 left-1/5 w-[28rem] h-[28rem] rounded-full bg-[#ffd43b]/10 blur-3xl" />
+        <div className="pointer-events-none fixed -bottom-28 right-1/5 w-[28rem] h-[28rem] rounded-full bg-[#ff2a4b]/12 blur-3xl" />
 
-        <div className="relative z-10 w-full max-w-lg pixel-panel bg-[#171f1a]/95 border-[#ffd43b]/70 p-6 sm:p-8 space-y-5 shadow-2xl">
-          <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-[#271521] border border-[#ff4d6d]/60 text-[11px] font-bold text-[#ff8787]">
-              <Skull className="w-3.5 h-3.5" />
-              <span>HỆ THỐNG TÀI KHOẢN &amp; MẬT KHẨU</span>
-            </div>
-            <h1 className="font-arcade text-2xl sm:text-3xl font-bold text-[#ffd43b] tracking-wide drop-shadow-[0_2px_10px_rgba(255,212,59,0.45)]">
-              LANDS OF BLIGHT
-            </h1>
-            <p className="text-xs sm:text-sm text-[#c8d8ca] leading-relaxed">
-              Đăng nhập Google, chơi tài khoản lưu trên máy, hoặc dùng <strong className="text-[#ffd43b]">mật khẩu</strong> để chơi tài khoản của người khác hoặc tài khoản bạn đã đặt!
-            </p>
-          </div>
+        <div className="relative z-10 w-full max-w-4xl pixel-panel overflow-hidden grid grid-cols-1 md:grid-cols-12 shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+          {/* Left Atmospheric Hero Showcase */}
+          <div className="md:col-span-5 bg-gradient-to-b from-[#131d21]/95 via-[#0e1518]/95 to-[#150d18]/95 border-b md:border-b-0 md:border-r border-white/10 p-6 flex flex-col justify-between gap-5 relative overflow-hidden">
+            <div
+              className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-64 h-64 rounded-full blur-3xl opacity-30 transition-colors duration-300"
+              style={{ backgroundColor: activeHero.accent }}
+            />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-            <div className="bg-[#111814] border border-white/10 rounded p-2.5 flex items-start gap-2">
-              <Cloud className="w-4 h-4 text-[#74c0fc] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-white">Google Cloud</div>
-                <div className="text-[#9cb09e] text-[10px]">Đồng bộ vĩnh viễn</div>
+            <div className="relative space-y-2">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-[#ffd43b]/90">
+                <Swords className="w-3.5 h-3.5" />
+                <span>Action Pixel Survivor</span>
               </div>
+              <h1 className="font-arcade text-3xl sm:text-4xl font-bold text-white tracking-wide leading-none">
+                LANDS OF <span className="text-[#ffd43b]">BLIGHT</span>
+              </h1>
+              <p className="text-xs text-[#a9bdb2] leading-relaxed">
+                Điều khiển Chiến Thần Nam VIP, lắp giáp xe tăng đa nòng &amp; càn quét Boss Quỷ Vương qua 4 vùng đất khắc nghiệt.
+              </p>
             </div>
-            <div className="bg-[#111814] border border-white/10 rounded p-2.5 flex items-start gap-2">
-              <KeyRound className="w-4 h-4 text-[#ffd43b] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-white">Tài Khoản Mật Khẩu</div>
-                <div className="text-[#9cb09e] text-[10px]">Chơi acc người khác</div>
+
+            {/* Interactive Pedestal Sprite Showcase */}
+            <div className="relative pixel-panel-soft p-4 flex flex-col items-center gap-3">
+              <div className="relative w-32 h-28 flex items-center justify-center">
+                <div
+                  className="absolute bottom-2 w-24 h-5 rounded-full blur-md opacity-45"
+                  style={{ backgroundColor: activeHero.accent }}
+                />
+                <HeroPreviewCanvas
+                  heroId={activeHero.id}
+                  stars={5}
+                  darkWings={activeHero.id === 'abyss_sovereign'}
+                  darkAura={activeHero.id === 'abyss_sovereign'}
+                  width={120}
+                  height={104}
+                  scale={3.0}
+                />
               </div>
-            </div>
-            <div className="bg-[#111814] border border-white/10 rounded p-2.5 flex items-start gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#69db7c] shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-white">Lưu Trên Máy</div>
-                <div className="text-[#9cb09e] text-[10px]">Chơi ngay lập tức</div>
-              </div>
-            </div>
-          </div>
 
-          {errorMsg && (
-            <div className="bg-[#3b1219] border border-[#ff6b6b] rounded p-3 text-xs text-[#ffc9c9]">
-              {errorMsg}
-            </div>
-          )}
-
-          {!showPassModal ? (
-            <div className="space-y-2.5">
-              <button
-                onClick={handleSignIn}
-                disabled={signingIn}
-                className="pixel-btn w-full py-3.5 px-5 bg-gradient-to-r from-[#ffd43b] via-[#fab005] to-[#ff922b] text-[#111412] font-arcade font-bold text-base flex items-center justify-center gap-2.5 shadow-xl disabled:opacity-60"
-              >
-                {signingIn ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-[#111412] border-t-transparent rounded-full animate-spin" />
-                    <span>ĐANG ĐĂNG NHẬP...</span>
-                  </>
-                ) : (
-                  <>
-                    <LogIn className="w-5 h-5" />
-                    <span>ĐĂNG NHẬP BẰNG GOOGLE</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                onClick={() => setShowPassModal(true)}
-                className="pixel-btn w-full py-3 px-5 bg-[#3b2717] hover:bg-[#4a321d] border-[#ffd43b]/70 text-[#ffe066] font-arcade font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg"
-              >
-                <KeyRound className="w-5 h-5 text-[#ffd43b]" />
-                <span>CHƠI TÀI KHOẢN KHÁC (BẰNG MẬT KHẨU)</span>
-              </button>
-
-              <button
-                onClick={handlePlayGuest}
-                className="pixel-btn w-full py-2.5 px-5 bg-[#24382c] hover:bg-[#2d4738] border-[#69db7c]/70 text-[#d8f5a2] font-arcade font-bold text-xs flex items-center justify-center gap-2 shadow"
-              >
-                <Gamepad2 className="w-4 h-4 text-[#69db7c]" />
-                <span>CHƠI TÀI KHOẢN LƯU TRÊN MÁY (GUEST)</span>
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleCustomAccountSubmit} className="space-y-3.5 bg-[#121915] border border-[#ffd43b]/40 p-4 rounded">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-arcade font-bold text-[#ffd43b] flex items-center gap-2">
-                  <KeyRound className="w-4 h-4" />
-                  <span>ĐĂNG NHẬP / TẠO ACC BẰNG MẬT KHẨU</span>
+              <div className="text-center">
+                <div className="font-arcade text-sm font-bold" style={{ color: activeHero.accent }}>
+                  {activeHero.label}
                 </div>
+                <div className="text-[11px] text-[#9cb09e] mt-0.5">{activeHero.title}</div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {SHOWCASE_HEROES.map((h, i) => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setShowcaseIdx(i)}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      showcaseIdx === i ? 'w-6 bg-[#ffd43b]' : 'w-2 bg-white/20 hover:bg-white/40'
+                    }`}
+                    aria-label={`Xem ${h.label}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Feature Highlights */}
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="pixel-panel-soft px-2.5 py-2">
+                <div className="font-bold text-[#ffd43b]">7 Chiến Thần</div>
+                <div className="text-[#9cb09e]">Tiến hóa 1★–5★ &amp; Skin VIP</div>
+              </div>
+              <div className="pixel-panel-soft px-2.5 py-2">
+                <div className="font-bold text-[#66d9e8]">5 Chiến Xa</div>
+                <div className="text-[#9cb09e]">Xe Tăng nhiều nòng + 5 chiêu</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Command Authentication Portal */}
+          <div className="md:col-span-7 p-5 sm:p-7 flex flex-col justify-between gap-5 bg-[#0f1618]/85">
+            <div className="space-y-4">
+              <div>
+                <h2 className="font-arcade text-lg sm:text-xl font-bold text-white">CỔNG ĐĂNG NHẬP CHIẾN TRƯỜNG</h2>
+                <p className="text-xs text-[#9eb2a7] mt-0.5">
+                  Chọn phương thức lưu tiến trình Xu, Kho Súng, Chiến Xa và Skin của bạn
+                </p>
+              </div>
+
+              {/* Clean Segmented Mode Tabs */}
+              <div
+                role="tablist"
+                aria-label="Phương thức đăng nhập"
+                className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#090d0e] border border-white/10"
+              >
                 <button
                   type="button"
-                  onClick={() => setShowPassModal(false)}
-                  className="text-xs text-[#9cb09e] hover:text-white"
+                  role="tab"
+                  aria-selected={authTab === 'google'}
+                  onClick={() => {
+                    setAuthTab('google');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    authTab === 'google'
+                      ? 'bg-[#ffd43b] text-[#111412] shadow'
+                      : 'text-[#a5b8ae] hover:text-white hover:bg-white/5'
+                  }`}
                 >
-                  ✕ Quay lại
+                  <Cloud className="w-3.5 h-3.5 shrink-0" />
+                  <span>Google Cloud</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'password'}
+                  onClick={() => {
+                    setAuthTab('password');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    authTab === 'password'
+                      ? 'bg-[#ffd43b] text-[#111412] shadow'
+                      : 'text-[#a5b8ae] hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                  <span>Mật Khẩu</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === 'guest'}
+                  onClick={() => {
+                    setAuthTab('guest');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    authTab === 'guest'
+                      ? 'bg-[#ffd43b] text-[#111412] shadow'
+                      : 'text-[#a5b8ae] hover:text-white hover:bg-white/5'
+                  }`}
+                >
+                  <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Trên Máy</span>
                 </button>
               </div>
 
-              {localAccounts.length > 0 && !isRegisterPass && (
-                <div>
-                  <div className="text-[11px] text-[#9cb09e] mb-1">Tài khoản đã lưu trên máy gần đây:</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {localAccounts.map((acc) => (
-                      <button
-                        key={acc}
-                        type="button"
-                        onClick={() => setPassUser(acc)}
-                        className="px-2 py-1 rounded bg-[#1f2b23] border border-white/10 text-xs text-[#ffd43b] hover:bg-[#28382e]"
-                      >
-                        {acc}
-                      </button>
-                    ))}
-                  </div>
+              {errorMsg && (
+                <div className="bg-[#361118] border border-[#ff6b6b]/70 rounded-lg px-3.5 py-2.5 text-xs text-[#ffd8d8] font-medium">
+                  {errorMsg}
                 </div>
               )}
 
-              <div className="space-y-1">
-                <label className="text-[11px] text-[#c8d8ca]">Tên tài khoản (Username)</label>
-                <div className="relative">
-                  <UserIcon className="absolute left-3 top-2.5 w-4 h-4 text-[#9cb09e]" />
-                  <input
-                    type="text"
-                    value={passUser}
-                    onChange={(e) => setPassUser(e.target.value)}
-                    placeholder="VD: hungpro99"
-                    className="w-full bg-[#18241d] border border-white/20 rounded py-2 pl-9 pr-3 text-xs text-white focus:outline-none focus:border-[#ffd43b]"
-                  />
+              {authTab === 'google' && (
+                <div className="pixel-panel-soft p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#112a38] border border-[#38bdf8]/40 flex items-center justify-center shrink-0">
+                      <Cloud className="w-5 h-5 text-[#74c0fc]" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="font-arcade text-sm font-bold text-white">Đồng Bộ Đám Mây Google</div>
+                      <p className="text-xs text-[#a5b8ae] leading-relaxed">
+                        Bảo toàn vĩnh viễn nhân vật, cấp sao, súng hiếm và kỷ lục trên mọi thiết bị chỉ với 1 lần chạm.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleSignIn}
+                    disabled={signingIn}
+                    className="pixel-btn play-cta w-full min-h-[46px] py-3 px-5 font-arcade font-bold text-base flex items-center justify-center gap-2.5"
+                  >
+                    {signingIn ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-[#111412] border-t-transparent rounded-full animate-spin" />
+                        <span>ĐANG ĐĂNG NHẬP...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="w-5 h-5" />
+                        <span>ĐĂNG NHẬP BẰNG GOOGLE</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-              </div>
+              )}
 
-              <div className="space-y-1">
-                <label className="text-[11px] text-[#c8d8ca]">Mật khẩu do bạn hoặc chủ acc đặt</label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 w-4 h-4 text-[#9cb09e]" />
-                  <input
-                    type="password"
-                    value={passWord}
-                    onChange={(e) => setPassWord(e.target.value)}
-                    placeholder="Nhập mật khẩu..."
-                    className="w-full bg-[#18241d] border border-white/20 rounded py-2 pl-9 pr-3 text-xs text-white focus:outline-none focus:border-[#ffd43b]"
-                  />
+              {authTab === 'password' && (
+                <form onSubmit={handleCustomAccountSubmit} className="pixel-panel-soft p-4 sm:p-5 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-arcade text-xs font-bold text-[#ffd43b] flex items-center gap-1.5">
+                      <KeyRound className="w-4 h-4" />
+                      <span>{isRegisterPass ? 'TẠO TÀI KHOẢN MỚI' : 'ĐĂNG NHẬP BẰNG MẬT KHẨU'}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRegisterPass((v) => !v);
+                        setErrorMsg(null);
+                      }}
+                      className="text-[11px] font-bold text-[#74c0fc] hover:text-white underline cursor-pointer"
+                    >
+                      {isRegisterPass ? 'Đã có tài khoản? Đăng nhập' : '+ Tạo tài khoản mới'}
+                    </button>
+                  </div>
+
+                  {localAccounts.length > 0 && !isRegisterPass && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] text-[#9cb09e]">Tài khoản đã lưu trên máy:</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {localAccounts.map((acc) => (
+                          <button
+                            key={acc}
+                            type="button"
+                            onClick={() => setPassUser(acc)}
+                            className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition-colors cursor-pointer ${
+                              passUser === acc
+                                ? 'bg-[#ffd43b] text-[#111412] border-[#ffd43b]'
+                                : 'bg-[#172124] border-white/15 text-[#ffd43b] hover:border-[#ffd43b]/60'
+                            }`}
+                          >
+                            {acc}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label htmlFor="auth-username" className="text-[11px] font-semibold text-[#c8d8ca]">
+                      Tên tài khoản (Username)
+                    </label>
+                    <div className="relative">
+                      <UserIcon className="absolute left-3 top-2.5 w-4 h-4 text-[#8ea398]" />
+                      <input
+                        id="auth-username"
+                        type="text"
+                        value={passUser}
+                        onChange={(e) => setPassUser(e.target.value)}
+                        placeholder="VD: hungpro99"
+                        className="w-full bg-[#0a0f11] border border-white/15 rounded-lg py-2.5 pl-9 pr-3 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#ffd43b]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="auth-password" className="text-[11px] font-semibold text-[#c8d8ca]">
+                      Mật khẩu
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-2.5 w-4 h-4 text-[#8ea398]" />
+                      <input
+                        id="auth-password"
+                        type={showPassWord ? 'text' : 'password'}
+                        value={passWord}
+                        onChange={(e) => setPassWord(e.target.value)}
+                        placeholder="Nhập mật khẩu..."
+                        className="w-full bg-[#0a0f11] border border-white/15 rounded-lg py-2.5 pl-9 pr-9 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#ffd43b]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassWord((s) => !s)}
+                        className="absolute right-2.5 top-2 text-[#8ea398] hover:text-white p-0.5 cursor-pointer"
+                        aria-label={showPassWord ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {showPassWord ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={passLoading}
+                    className="pixel-btn w-full min-h-[44px] py-2.5 px-4 bg-[#ffd43b] text-[#111412] font-arcade font-bold text-sm flex items-center justify-center gap-2"
+                  >
+                    {passLoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-[#111412] border-t-transparent rounded-full animate-spin" />
+                        <span>ĐANG XỬ LÝ...</span>
+                      </>
+                    ) : (
+                      <span>{isRegisterPass ? 'TẠO & ĐĂNG NHẬP TÀI KHOẢN' : 'ĐĂNG NHẬP VÀO GAME'}</span>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {authTab === 'guest' && (
+                <div className="pixel-panel-soft p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#102d1d] border border-[#51cf66]/45 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-[#69db7c]" />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="font-arcade text-sm font-bold text-white">Chế Độ Chơi Nhanh Trên Máy</div>
+                      <p className="text-xs text-[#a5b8ae] leading-relaxed">
+                        Vào trận ngay lập tức mà không cần tài khoản. Dữ liệu được lưu tự động trong trình duyệt hiện tại.
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handlePlayGuest}
+                    className="pixel-btn w-full min-h-[46px] py-3 px-5 bg-[#2b8a3e] hover:bg-[#379c4c] text-white font-arcade font-bold text-sm flex items-center justify-center gap-2"
+                  >
+                    <Gamepad2 className="w-5 h-5" />
+                    <span>VÀO GAME NGAY (CHƠI TRÊN MÁY)</span>
+                  </button>
                 </div>
-              </div>
+              )}
+            </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="checkbox"
-                  id="regCheckbox"
-                  checked={isRegisterPass}
-                  onChange={(e) => setIsRegisterPass(e.target.checked)}
-                  className="rounded bg-[#18241d] border-white/20 text-[#ffd43b]"
-                />
-                <label htmlFor="regCheckbox" className="text-[11px] text-[#ffd43b] cursor-pointer">
-                  Tạo tài khoản mới với mật khẩu này (hoặc đăng ký acc mới)
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                disabled={passLoading}
-                className="pixel-btn w-full py-3 bg-[#ffd43b] text-[#111412] font-arcade font-bold text-sm flex items-center justify-center gap-2 shadow-md disabled:opacity-60"
-              >
-                {passLoading ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-[#111412] border-t-transparent rounded-full animate-spin" />
-                    <span>ĐANG XỬ LÝ...</span>
-                  </>
-                ) : (
-                  <span>{isRegisterPass ? 'TẠO & ĐĂNG NHẬP TÀI KHOẢN' : 'ĐĂNG NHẬP VÀO GAME'}</span>
-                )}
-              </button>
-            </form>
-          )}
-
-          <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#8fa492]">
-            <Sparkles className="w-3.5 h-3.5 text-[#ffd43b]" />
-            <span>Mỗi tài khoản lưu giữ toàn bộ tiến trình, súng và cấp độ riêng biệt</span>
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10 text-[11px] text-[#8fa499]">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#ffd43b] shrink-0" />
+                <span>Mỗi tài khoản lưu trữ kho đồ &amp; 3 ô Slot riêng biệt</span>
+              </span>
+              <span className="hidden sm:inline font-mono-num text-[#74c0fc]">v2.0 VIP</span>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  return <>{children({ user, cloudState, isGuest: false })}</>;
+  const activeSession: ActiveSessionAccountRef = accountSession || {
+    registryId: `google:${user.uid}`,
+    accountType: 'google',
+    displayName: user.displayName || user.email?.split('@')[0] || 'Chiến Thần',
+    emailOrUsername: user.email || `${user.uid}@user.local`,
+    uid: user.uid,
+  };
+
+  return <>{children({ user, cloudState, isGuest: false, accountSession: activeSession })}</>;
 };

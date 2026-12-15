@@ -519,11 +519,14 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
   const progressPct = Math.min(100, Math.round((clicks / MAX_CLICKS) * 100));
 
   return (
-    <div className="fixed inset-0 bg-black/85 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl pixel-panel p-5 sm:p-6 bg-[#17211a] border-2 border-[#51cf66]/60 flex flex-col gap-4">
+    <div className="fixed inset-0 bg-black/82 backdrop-blur-md z-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-xl pixel-panel p-5 sm:p-6 border border-[#51cf66]/45 flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
           <div>
-            <h2 className="font-arcade text-xl sm:text-2xl font-bold text-[#96f2d7]">
+            <div className="text-[11px] font-mono-num uppercase tracking-widest text-[#69db7c]">
+              KHO BÁU RỪNG SÂU
+            </div>
+            <h2 className="font-arcade text-xl sm:text-2xl font-bold text-[#96f2d7] mt-0.5">
               Rương Cổ Bám Rong Rêu
             </h2>
             <p className="text-xs sm:text-sm text-[#c4d9c9] mt-1">
@@ -537,7 +540,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
           {phase === 'revealed' && (
             <button
               onClick={onClose}
-              className="pixel-btn min-h-[40px] min-w-[40px] p-2 bg-[#c92a2a] text-white flex items-center justify-center shrink-0"
+              className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center shrink-0"
               aria-label="Đóng"
             >
               <X className="w-4 h-4" />
@@ -555,15 +558,15 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
               handleChestClick();
             }
           }}
-          className={`relative rounded border-2 border-[#0c120e] bg-[#0e1511] overflow-hidden select-none ${
+          className={`relative rounded-xl border border-white/10 bg-[#0b120e] overflow-hidden select-none shadow-inner ${
             phase === 'clicking' ? 'cursor-pointer active:scale-[0.99] transition-transform' : ''
           }`}
         >
           <canvas ref={canvasRef} width={420} height={250} className="pixel-canvas w-full h-56 sm:h-64 block" />
 
           {phase === 'revealed' && reward && (
-            <div className="absolute inset-0 bg-[#101813]/92 p-5 flex flex-col items-center justify-center text-center gap-3">
-              <div className="text-xs font-mono-num font-bold tracking-wide" style={{ color: reward.rarityColor }}>
+            <div className="absolute inset-0 bg-[#0c130f]/94 backdrop-blur-xs p-5 flex flex-col items-center justify-center text-center gap-3">
+              <div className="text-xs font-mono-num font-bold tracking-wide px-2.5 py-1 rounded-md bg-white/5 border border-white/10" style={{ color: reward.rarityColor }}>
                 {reward.rarity} · Tổng +{clickCoins + reward.coins} Xu
               </div>
               <h3 className="font-arcade text-xl sm:text-2xl font-bold text-white">{reward.title}</h3>
@@ -573,7 +576,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
         </div>
 
         {/* Progress & Stats Row */}
-        <div className="space-y-2">
+        <div className="pixel-panel-soft p-3 space-y-2">
           <div className="flex items-center justify-between text-xs font-mono-num tabular-nums">
             <span className="text-[#96f2d7] font-bold">
               Độ nứt rương: {progressPct}% ({clicks}/{MAX_CLICKS})
@@ -583,7 +586,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
               Đã nhặt +{clickCoins} Xu
             </span>
           </div>
-          <div className="w-full h-3 bg-[#0e1410] border border-white/15 rounded overflow-hidden">
+          <div className="w-full h-3 bg-[#0a0f0c] border border-white/10 rounded-full overflow-hidden">
             <div
               className="h-full bg-gradient-to-r from-[#2f9e44] via-[#69db7c] to-[#ffd43b] transition-all duration-100"
               style={{ width: `${progressPct}%` }}
@@ -595,7 +598,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
           {phase === 'clicking' && (
             <button
               onClick={handleChestClick}
-              className="pixel-btn min-h-[44px] flex-1 py-2.5 px-5 bg-[#51cf66] text-[#0e1511] font-arcade font-bold text-base flex items-center justify-center gap-2"
+              className="pixel-btn min-h-[44px] flex-1 py-2.5 px-5 bg-gradient-to-r from-[#40c057] to-[#69db7c] text-[#09120c] font-arcade font-bold text-base flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               <span>Đập Vỡ Rương (+Xu Mỗi Lần Ấn)</span>
@@ -629,7 +632,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
                   audioEngine.uiClick();
                   onClose();
                 }}
-                className="pixel-btn min-h-[44px] flex-1 py-2.5 px-5 bg-[#ffd43b] text-[#111412] font-arcade font-bold text-base whitespace-nowrap"
+                className="pixel-btn min-h-[44px] flex-1 py-2.5 px-5 bg-gradient-to-r from-[#ffd43b] to-[#fab005] text-[#111412] font-arcade font-bold text-base whitespace-nowrap"
               >
                 Nhận Quà &amp; Thoát Ra
               </button>

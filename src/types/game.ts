@@ -61,7 +61,12 @@ export type VehicleId =
   | 'frost_walker'
   | 'mecha_thunder'
   | 'dragon_chariot'
-  | 'obsidian_dreadnought';
+  | 'obsidian_dreadnought'
+  | 'tank_iron_bastion'
+  | 'tank_inferno_siege'
+  | 'tank_cryo_glacier'
+  | 'tank_plasma_aegis'
+  | 'tank_apocalypse_king';
 
 export type GunId =
   | 'pistol_silver'
@@ -168,7 +173,9 @@ export type BossVariant =
   | 'lich_king'
   | 'venom_hydra'
   | 'boss_fire_dragon'
-  | 'boss_grand_knight';
+  | 'sky_fire_dragon'
+  | 'boss_grand_knight'
+  | 'demon_king';
 
 export interface SpecialSkillInfo {
   name: string;
@@ -177,6 +184,17 @@ export interface SpecialSkillInfo {
   triggerEveryShots?: number;
   summary: string;
   badgeColor: string;
+}
+
+export interface TankActiveSkillConfig {
+  slot: 0 | 1 | 2 | 3 | 4;
+  id: string;
+  name: string;
+  keyLabel: string;
+  cooldownSec: number;
+  color: string;
+  iconKind: 'laser' | 'ice' | 'fire' | 'shell' | 'armor' | 'nuke' | 'barrage' | 'overdrive';
+  summary: string;
 }
 
 export interface VehicleConfig {
@@ -194,6 +212,10 @@ export interface VehicleConfig {
   trimColor: string;
   desc: string;
   isNew?: boolean;
+  isTank?: boolean;
+  baseArmorPct?: number;
+  tankAmmoBonus?: number;
+  tankSkills?: TankActiveSkillConfig[];
   heroRestricted?: HeroId;
   specialSkill: SpecialSkillInfo;
 }
@@ -571,7 +593,16 @@ export type BossPatternType =
   | 'boss_abyss_eyebeam'
   | 'boss_blood_pentagram'
   | 'boss_skull_frenzy'
-  | 'boss_5_portals';
+  | 'boss_5_portals'
+  | 'boss_demon_king_shadow_dash_barrage'
+  | 'boss_demon_king_hell_pillars'
+  | 'boss_demon_king_abyss_scythes'
+  | 'boss_demon_king_cataclysm_cross'
+  | 'boss_fire_dragon_breath'
+  | 'boss_fire_dragon_meteor_swarm'
+  | 'boss_fire_dragon_wing_gust'
+  | 'boss_dragon_inferno_sweep'
+  | 'boss_aerial_dive_slam';
 
 export interface EnemyEntity {
   id: number;
@@ -609,6 +640,15 @@ export interface EnemyEntity {
   bossReviveTimer?: number;
   bossChaosFireTimer?: number;
   bossChaosDashCd?: number;
+  bossArmorPct?: number;
+  bossFrenzyDashCount?: number;
+  isFlyingBoss?: boolean;
+  bossFlightAlt?: number;
+  bossFlightTimer?: number;
+  bossDivePending?: boolean;
+  bossBreathTimer?: number;
+  bossBreathAngle?: number;
+  bossBreathDir?: number;
   mobShieldTimer?: number;
   mobDashTimer?: number;
   mobDashVx?: number;
@@ -713,6 +753,7 @@ export interface EnemyProjectileEntity {
     | 'chain_spark';
   angle?: number;
   spin?: number;
+  homing?: number;
   life: number;
 }
 
@@ -1008,7 +1049,16 @@ export interface PlayerRuntime {
   aerialFlightTimer?: number;
   aerialStrikeTimer?: number;
   immortalSpikeShieldTimer?: number;
+  immortalGodAuraTimer?: number;
   immortalSpikeAngle?: number;
+  stamina: number;
+  maxStamina: number;
+  staminaDrainRate: number;
+  tankHatchOpen?: boolean;
+  tankSkillCooldowns?: [number, number, number, number, number];
+  tankCannonTimer?: number;
+  tankCannonStep?: number;
+  tankFortressTimer?: number;
 }
 
 export interface GameSession {
@@ -1047,6 +1097,7 @@ export interface GameSession {
   spawnTimer: number;
   bossTimer: number;
   bossSpawnCount: number;
+  lastDemonKingWave?: number;
   attackTimer: number;
   lightningTimer: number;
   orbitAngle: number;
@@ -1187,6 +1238,8 @@ export interface HudSnapshot {
   gunSkillMaxCd: number;
   gunCharge: number;
   gunChargeMax: number;
+  stamina: number;
+  maxStamina: number;
   shieldActive: boolean;
   fireBoostActive: boolean;
   overdriveActive: boolean;
@@ -1209,6 +1262,8 @@ export interface HudSnapshot {
     phase2: boolean;
     bossLife?: 1 | 2;
     hasSecondLife?: boolean;
+    bossVariant?: BossVariant;
+    bossArmorPct?: number;
   } | null;
   radarBlips: RadarBlip[];
   biomeId: BiomeId;
@@ -1230,6 +1285,18 @@ export interface HudSnapshot {
   immortalGodAuraTimer?: number;
   allySkullsCount?: number;
   skullCommandMode?: SkullCommandMode;
+  isTank?: boolean;
+  tankHatchOpen?: boolean;
+  tankSkills?: Array<{
+    id: string;
+    name: string;
+    keyLabel: string;
+    color: string;
+    iconKind: string;
+    cd: number;
+    maxCd: number;
+    summary: string;
+  }>;
 }
 
 export type SkullCommandMode = 'cursor' | 'guard' | 'hunt';

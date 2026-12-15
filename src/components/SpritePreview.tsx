@@ -336,19 +336,21 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
       }
 
       if (slotGuns && slotGuns.length > 0) {
-        const sGun = Math.max(1.4, scale * 0.48);
-        const offsets = [
-          { dx: facingX * scale * 6.4, dy: -scale * 4.8 },
-          { dx: facingX * scale * 6.4, dy: -scale * 0.8 },
-          { dx: -facingX * scale * 5.2, dy: -scale * 4.8 },
-          { dx: -facingX * scale * 5.2, dy: -scale * 0.8 },
-          { dx: 0, dy: -scale * 6.6 },
-        ];
-        slotGuns.forEach((gId, idx) => {
+        const sGun = Math.max(1.25, scale * (slotGuns.length > 8 ? 0.36 : 0.44));
+        const activeIndices = slotGuns.map((g, i) => (g !== 'none' ? i : -1)).filter((i) => i >= 0);
+        const totalActive = activeIndices.length;
+        activeIndices.forEach((origIdx, orderIdx) => {
+          const gId = slotGuns[origIdx];
           if (gId === 'none') return;
-          const off = offsets[idx % offsets.length];
-          const gx = dir === 'up' || dir === 'down' ? cx + (idx - (slotGuns.length - 1) / 2) * (scale * 5.5) : cx + off.dx;
-          const gy = dir === 'up' || dir === 'down' ? cy - scale * 4.2 : cy + off.dy;
+          const angleSpread = totalActive <= 1 ? 0 : (orderIdx / Math.max(1, totalActive - 1)) * Math.PI * 2 - Math.PI / 2;
+          const rx = Math.max(24, scale * (totalActive > 6 ? 12.5 : 8.5));
+          const ry = Math.max(14, scale * (totalActive > 6 ? 6.8 : 4.8));
+          const gx = dir === 'up' || dir === 'down'
+            ? cx + (orderIdx - (totalActive - 1) / 2) * Math.min(20, (c.width - 28) / Math.max(1, totalActive))
+            : cx + Math.cos(angleSpread) * rx;
+          const gy = dir === 'up' || dir === 'down'
+            ? cy - scale * 4.5 + (orderIdx % 2) * scale * 2.2
+            : cy - scale * 1.5 + Math.sin(angleSpread) * ry;
           ctx.save();
           ctx.translate(gx, gy);
           if (facingX < 0 && dir !== 'up' && dir !== 'down') ctx.scale(-1, 1);

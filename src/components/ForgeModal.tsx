@@ -373,40 +373,40 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
   };
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden bg-[#17131d] border-[#9c36b5]/70">
+    <div className="fixed inset-0 bg-black/82 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
+      <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden border border-[#b15cff]/45">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/10 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
             <h2 className="font-arcade text-lg sm:text-2xl font-bold text-[#e599f7] flex items-center gap-2">
               <Hammer className="w-5 h-5 text-[#ff4d6d]" />
               <span>LÒ RÈN THÉP BÓNG TỐI &amp; KHO GIÁP BOSS</span>
             </h2>
             <p className="text-xs text-[#cbb8d4] mt-0.5">
-              Đổi 9 Đầu Lâu lấy Mảnh Thép Bóng Tối; kết hợp Mảnh Rèn Giáp từ Boss để ép sức mạnh &amp; hào quang lên trang bị!
+              Đổi 9 Đầu Lâu lấy Mảnh Thép Bóng Tối; kết hợp Mảnh Rèn Giáp từ Boss để ép sức mạnh &amp; hào quang lên trang bị.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-[#231d10] border border-[#ffd43b]/60 px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+          <div className="flex flex-wrap items-center gap-2 font-mono-num tabular-nums">
+            <div className="hud-glass border border-[#ffd43b]/40 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
               <Coins className="w-3.5 h-3.5 text-[#ffd43b]" />
               <span className="text-[#ffd43b] font-bold">{state.coins.toLocaleString()} Xu</span>
             </div>
-            <div className="bg-[#23151d] border border-[#ff4d6d]/50 px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+            <div className="hud-glass border border-[#ff4d6d]/40 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
               <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
               <span className="text-[#ffa8a8] font-bold">{state.skulls} Đầu lâu</span>
             </div>
-            <div className="bg-[#1b122b] border border-[#b15cff]/60 px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+            <div className="hud-glass border border-[#b15cff]/45 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
               <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
               <span className="text-[#e599f7] font-bold">{darkSteel} Thép Bóng Tối</span>
             </div>
-            <div className="bg-[#291e12] border border-[#ffa94d]/60 px-2.5 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+            <div className="hud-glass border border-[#ffa94d]/45 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
               <Shield className="w-3.5 h-3.5 text-[#ffd43b]" />
               <span className="text-[#ffe066] font-bold">{armorFragments} Mảnh Giáp</span>
             </div>
             <button
               onClick={onClose}
-              className="pixel-btn p-2 bg-[#c92a2a] text-white"
+              className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center"
               aria-label="Đóng"
             >
               <X className="w-4 h-4" />
@@ -415,14 +415,14 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
         </div>
 
         {/* Sub Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 shrink-0">
           <button
             onClick={() => {
               audioEngine.uiClick();
               setTab('forge');
             }}
-            className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 ${
-              tab === 'forge' ? 'bg-[#9c36b5] text-white' : 'bg-[#262030] text-[#cbb8d4]'
+            className={`pixel-btn min-h-[38px] px-4 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              tab === 'forge' ? 'bg-[#9c36b5] text-white' : 'bg-[#1a1822] text-[#cbb8d4]'
             }`}
           >
             <Hammer className="w-4 h-4" />
@@ -433,8 +433,8 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               audioEngine.uiClick();
               setTab('risk');
             }}
-            className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 ${
-              tab === 'risk' ? 'bg-gradient-to-r from-[#ff6b00] to-[#e03131] text-white' : 'bg-[#262030] text-[#cbb8d4]'
+            className={`pixel-btn min-h-[38px] px-4 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              tab === 'risk' ? 'bg-gradient-to-r from-[#ff6b00] to-[#e03131] text-white' : 'bg-[#1a1822] text-[#cbb8d4]'
             }`}
           >
             <Dices className="w-4 h-4" />
@@ -445,8 +445,8 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               audioEngine.uiClick();
               setTab('armors');
             }}
-            className={`pixel-btn px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 ${
-              tab === 'armors' ? 'bg-[#e67700] text-white' : 'bg-[#262030] text-[#cbb8d4]'
+            className={`pixel-btn min-h-[38px] px-4 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+              tab === 'armors' ? 'bg-[#e67700] text-white' : 'bg-[#1a1822] text-[#cbb8d4]'
             }`}
           >
             <Shield className="w-4 h-4" />
@@ -456,7 +456,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
 
         {tab === 'risk' ? (
           <div className="overflow-y-auto custom-scroll pr-1 space-y-4">
-            <div className="bg-gradient-to-r from-[#2c1518] via-[#261a2e] to-[#1e2618] border-2 border-[#ffa94d]/60 rounded p-3.5 space-y-2">
+            <div className="pixel-panel-soft bg-gradient-to-r from-[#281418] via-[#211729] to-[#192116] border border-[#ffa94d]/45 p-3.5 space-y-2">
               <div className="font-arcade text-sm font-bold text-[#ffd43b] flex items-center gap-2">
                 <Dices className="w-4 h-4 text-[#ff922b]" />
                 <span>MÁY RÈN MAY RỦI ĐỘC BẢN · CHỈ {RISK_FORGE_COST} XU / LẦN</span>
@@ -465,16 +465,16 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                 Cho Súng, Khiên, Xe hoặc Cưa / Dây Thép Gai / Gai vào máy rèn với tỷ lệ may rủi tuyệt đối:
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold">
-                <div className="bg-emerald-950/70 border border-emerald-400/50 rounded px-2.5 py-1.5 text-emerald-300">
+                <div className="bg-emerald-950/60 border border-emerald-400/35 rounded-lg px-2.5 py-1.5 text-emerald-300">
                   25%: +1 Chiêu Mới + Buff +1 Chỉ Số
                 </div>
-                <div className="bg-cyan-950/70 border border-cyan-400/50 rounded px-2.5 py-1.5 text-cyan-300">
+                <div className="bg-cyan-950/60 border border-cyan-400/35 rounded-lg px-2.5 py-1.5 text-cyan-300">
                   25%: Không Đổi + Buff +1 Chỉ Số
                 </div>
-                <div className="bg-amber-950/70 border border-amber-400/50 rounded px-2.5 py-1.5 text-amber-300">
+                <div className="bg-amber-950/60 border border-amber-400/35 rounded-lg px-2.5 py-1.5 text-amber-300">
                   25%: Bị Trừ -1 Chỉ Số
                 </div>
-                <div className="bg-rose-950/70 border border-rose-500/60 rounded px-2.5 py-1.5 text-rose-300">
+                <div className="bg-rose-950/60 border border-rose-500/45 rounded-lg px-2.5 py-1.5 text-rose-300">
                   25%: Nổ Tan Mất Luôn Vật Phẩm!
                 </div>
               </div>
@@ -532,7 +532,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   return (
                     <div
                       key={`${item.kind}:${item.id}`}
-                      className="pixel-panel p-3 bg-[#201929] border-white/15 flex flex-col justify-between gap-2.5"
+                      className="pixel-panel-soft p-3 border border-white/10 hover:border-white/25 flex flex-col justify-between gap-2.5 transition-colors"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-[11px] font-bold">
@@ -625,7 +625,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
         ) : tab === 'forge' ? (
           <div className="overflow-y-auto custom-scroll pr-1 space-y-4">
             {/* 9 Skulls -> 1 Dark Steel Converter */}
-            <div className="bg-[#23162b] border-2 border-[#b15cff]/50 rounded p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="pixel-panel-soft bg-[#1d1424] border border-[#b15cff]/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-arcade text-sm font-bold text-[#ffd43b]">
                   LÒ LUYỆN ĐẦU LÂU → MẢNH THÉP BÓNG TỐI
@@ -685,7 +685,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   darkSteel >= cost.darkSteel &&
                   armorFragments >= cost.armorFragments;
                 return (
-                  <div className="pixel-panel p-3.5 bg-[#221a2b] border-[#ff4d6d]/50 flex flex-col justify-between gap-3">
+                  <div className="pixel-panel-soft p-3.5 border border-[#ff4d6d]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-[#ff8787]">GIÁP NHÂN VẬT</span>
@@ -731,7 +731,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   darkSteel >= cost.darkSteel &&
                   armorFragments >= cost.armorFragments;
                 return (
-                  <div className="pixel-panel p-3.5 bg-[#1b2230] border-[#74c0fc]/50 flex flex-col justify-between gap-3">
+                  <div className="pixel-panel-soft p-3.5 border border-[#74c0fc]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-[#74c0fc]">XE CHIẾN ĐẤU</span>
@@ -772,7 +772,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   darkSteel >= cost.darkSteel &&
                   armorFragments >= cost.armorFragments;
                 return (
-                  <div className="pixel-panel p-3.5 bg-[#292018] border-[#ffa94d]/50 flex flex-col justify-between gap-3">
+                  <div className="pixel-panel-soft p-3.5 border border-[#ffa94d]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-[#ffa94d]">SÚNG CHÍNH (SLOT 1)</span>
@@ -813,7 +813,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   darkSteel >= cost.darkSteel &&
                   armorFragments >= cost.armorFragments;
                 return (
-                  <div className="pixel-panel p-3.5 bg-[#222433] border-[#74c0fc]/50 flex flex-col justify-between gap-3">
+                  <div className="pixel-panel-soft p-3.5 border border-[#74c0fc]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-[#a5d8ff]">SÚNG PHỤ (SLOT 2)</span>
@@ -854,7 +854,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                   darkSteel >= cost.darkSteel &&
                   armorFragments >= cost.armorFragments;
                 return (
-                  <div className="pixel-panel p-3.5 bg-[#1b2926] border-[#38d9a9]/50 flex flex-col justify-between gap-3">
+                  <div className="pixel-panel-soft p-3.5 border border-[#38d9a9]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-[#38d9a9]">KHIÊN ĐANG ĐEO</span>
@@ -890,7 +890,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
         ) : (
           <div className="overflow-y-auto custom-scroll pr-1 space-y-4">
             {/* Live Hero + Boss Armor Preview Banner */}
-            <div className="bg-[#211929] border-2 border-[#ffd43b]/40 rounded p-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div className="pixel-panel-soft bg-[#1b1522] border border-[#ffd43b]/35 p-3.5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="w-24 h-22 bg-[#14101a] border border-white/15 rounded flex items-center justify-center shrink-0">
                   <HeroPreviewCanvas
@@ -932,12 +932,12 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                 return (
                   <div
                     key={armor.id}
-                    className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
+                    className={`pixel-panel-soft p-3.5 flex flex-col justify-between gap-3 transition-all ${
                       equipped
-                        ? 'ring-2 ring-[#ffd43b] bg-[#302418]'
+                        ? 'border-[#ffd43b] bg-[#2a2016] shadow-[0_0_20px_rgba(255,212,59,0.16)]'
                         : unlocked
-                        ? 'bg-[#251f2b]'
-                        : 'bg-[#1a161f] opacity-85'
+                        ? 'border-white/15 hover:border-white/30'
+                        : 'border-white/5 opacity-80'
                     }`}
                   >
                     <div className="space-y-2">

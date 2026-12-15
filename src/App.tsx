@@ -3,23 +3,56 @@ import { User } from 'firebase/auth';
 import { AuthGate } from './components/AuthGate';
 import { GameView } from './components/GameView';
 import { Lobby } from './components/Lobby';
-import { savePersistentState } from './data/gameData';
-import { savePlayerCloudState, signInWithGoogle, signOutAccount } from './firebase';
+import { savePersistentState, WIZARD_LOCK_FIX_KEY } from './data/gameData';
+import {
+  saveCustomAccountToCloud,
+  savePlayerCloudState,
+  signInWithGoogle,
+  signOutAccount,
+} from './firebase';
 import { BossArmorId, PersistentState } from './types/game';
+import {
+  ActiveSessionAccountRef,
+  ADMIN_UNLOCKED_SESSION_KEY,
+  getLocalCustomAccountsMap,
+  saveLocalCustomAccountsMap,
+  upsertAccountInRegistry,
+} from './utils/adminAccounts';
 import { audioEngine } from './utils/audio';
 
 interface AuthenticatedAppProps {
   user: User | null;
   initialCloudState: PersistentState;
+  accountSession: ActiveSessionAccountRef;
 }
 
-const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudState }) => {
+const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudState, accountSession }) => {
   const [persistState, setPersistState] = useState<PersistentState>(() => {
     audioEngine.enabled = initialCloudState.soundEnabled;
     return initialCloudState;
   });
   const [screen, setScreen] = useState<'lobby' | 'game'>('lobby');
   const [syncingCloud, setSyncingCloud] = useState(false);
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(ADMIN_UNLOCKED_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleSetAdminUnlocked = useCallback((unlocked: boolean) => {
+    setIsAdminUnlocked(unlocked);
+    try {
+      if (unlocked) {
+        sessionStorage.setItem(ADMIN_UNLOCKED_SESSION_KEY, '1');
+      } else {
+        sessionStorage.removeItem(ADMIN_UNLOCKED_SESSION_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const latestStateRef = useRef<PersistentState>(persistState);
   latestStateRef.current = persistState;
@@ -32,15 +65,60 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
     throw cloudError;
   }
 
-  const userKey = user?.uid || 'guest';
+  const userKey = user?.uid || accountSession.registryId;
+
+  // One-time lock migration for Wizard on existing accounts where Wizard was auto-unlocked at 0★
+  const normalizeWizardLock = useCallback((st: PersistentState, acctKey: string): PersistentState => {
+    try {
+      const flagKey = `${WIZARD_LOCK_FIX_KEY}:${acctKey}`;
+      if (localStorage.getItem(flagKey)) return st;
+      localStorage.setItem(flagKey, '1');
+      if (st.unlockedHeroes?.wizard && (st.heroStars?.wizard || 0) === 0) {
+        const next: PersistentState = {
+          ...st,
+          unlockedHeroes: { ...st.unlockedHeroes, wizard: false },
+          selectedHeroId: st.selectedHeroId === 'wizard' ? 'warrior' : st.selectedHeroId,
+        };
+        savePersistentState(next);
+        return next;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return st;
+  }, []);
 
   // Re-sync if user switches accounts or logs in from guest mode
   useEffect(() => {
-    setPersistState(initialCloudState);
-    lastSavedJsonRef.current = JSON.stringify(initialCloudState);
-    audioEngine.enabled = initialCloudState.soundEnabled;
+    const normalized = normalizeWizardLock(initialCloudState, userKey);
+    setPersistState(normalized);
+    lastSavedJsonRef.current = JSON.stringify(normalized);
+    audioEngine.enabled = normalized.soundEnabled;
     setScreen('lobby');
-  }, [userKey, initialCloudState]);
+    if (normalized !== initialCloudState) {
+      upsertAccountInRegistry({
+        registryId: accountSession.registryId,
+        accountType: accountSession.accountType,
+        displayName: accountSession.displayName,
+        emailOrUsername: accountSession.emailOrUsername,
+        uid: accountSession.uid,
+        password: accountSession.password,
+        state: normalized,
+        bumpLoginCount: false,
+      });
+      if (accountSession.accountType === 'password' && accountSession.customUsernameKey) {
+        const map = getLocalCustomAccountsMap();
+        const pass = accountSession.password || map[accountSession.customUsernameKey]?.pass || '';
+        if (pass) {
+          map[accountSession.customUsernameKey] = { pass, state: normalized };
+          saveLocalCustomAccountsMap(map);
+        }
+        void saveCustomAccountToCloud(accountSession.customUsernameKey, pass, normalized).catch(() => {});
+      } else if (user) {
+        void savePlayerCloudState(user.uid, normalized).catch(() => {});
+      }
+    }
+  }, [userKey, initialCloudState, normalizeWizardLock, accountSession, user]);
 
   const flushCloudSave = useCallback(
     async (stateToSave: PersistentState) => {
@@ -82,6 +160,28 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
       setPersistState((prev) => {
         const next = updater(prev);
         savePersistentState(next);
+
+        upsertAccountInRegistry({
+          registryId: accountSession.registryId,
+          accountType: accountSession.accountType,
+          displayName: accountSession.displayName,
+          emailOrUsername: accountSession.emailOrUsername,
+          uid: accountSession.uid,
+          password: accountSession.password,
+          state: next,
+          bumpLoginCount: false,
+        });
+
+        if (accountSession.accountType === 'password' && accountSession.customUsernameKey) {
+          const map = getLocalCustomAccountsMap();
+          const pass = accountSession.password || map[accountSession.customUsernameKey]?.pass || '';
+          if (pass) {
+            map[accountSession.customUsernameKey] = { pass, state: next };
+            saveLocalCustomAccountsMap(map);
+            void saveCustomAccountToCloud(accountSession.emailOrUsername, pass, next);
+          }
+        }
+
         if (user) {
           if (immediateCloud) {
             if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
@@ -93,7 +193,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
         return next;
       });
     },
-    [user, flushCloudSave, scheduleCloudSave]
+    [user, accountSession, flushCloudSave, scheduleCloudSave]
   );
 
   useEffect(() => {
@@ -231,6 +331,9 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
                 }
               : undefined
           }
+          activeAccountSession={accountSession}
+          isAdminUnlocked={isAdminUnlocked}
+          onSetAdminUnlocked={handleSetAdminUnlocked}
           syncingCloud={syncingCloud}
           onSignOut={user ? handleSignOut : undefined}
           onLinkCloudSignIn={!user ? handleLinkCloudSignIn : undefined}
@@ -252,8 +355,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
 export default function App() {
   return (
     <AuthGate>
-      {({ user, cloudState }) => (
-        <AuthenticatedApp user={user} initialCloudState={cloudState} />
+      {({ user, cloudState, accountSession }) => (
+        <AuthenticatedApp user={user} initialCloudState={cloudState} accountSession={accountSession} />
       )}
     </AuthGate>
   );

@@ -2,11 +2,12 @@
 
 ## 1. Data Invariants
 1. **Default Deny**: Every unmatched path is denied (`allow read, write: if false`).
-2. **Verified Owner Isolation (PII Protection)**: `/users/{userId}` holds PII (`email`, `displayName`, `photoURL`) and can only be read (`get`), created, or updated by the authenticated owner whose `request.auth.uid == userId` and `request.auth.token.email_verified == true`. Listing `/users` is strictly forbidden.
-3. **Master Gate on Subcollections**: `/users/{userId}/saves/{saveId}` cannot be created, read, or updated unless the parent `/users/{userId}` exists and belongs to `request.auth.uid`.
+2. **Verified Owner & Admin Isolation (PII Protection)**: `/users/{userId}` holds PII (`email`, `displayName`, `photoURL`) and can only be read (`get`), created, or updated by the authenticated owner whose `request.auth.uid == userId` and `request.auth.token.email_verified == true`, OR listed/read by a verified Admin (`reacate52@gmail.com` or `/admins/{uid}`). Listing `/users` by non-admins is strictly forbidden.
+3. **Master Gate on Subcollections**: `/users/{userId}/saves/{saveId}` cannot be created, read, or updated unless the parent `/users/{userId}` exists and belongs to `request.auth.uid` (or `isAdmin()` for admin gifting/management).
 4. **Immutable Ownership & Timestamps**: `uid`, `ownerId`, and `createdAt` cannot be modified after creation. `createdAt` on create and `updatedAt` on create/update must equal `request.time`.
 5. **Strict Schema & Boundary Enforcement**: Every string has `.size()` bounds, IDs match `^[a-zA-Z0-9_\-]+$`, numeric currencies (`coins`, `skulls`, `darkCoins`, `bestTimeSec`, `bestKills`, `lastGiftClaimAt`) are non-negative `number`s (`int` or `float`), nested maps are validated (`is map`), and `darkCosmetics.unlockedSmokeColors` is bounded (`size() <= 10`, first element validated when non-empty).
 6. **No Ghost Fields**: `create` enforces `keys().hasAll(...) && keys().hasOnly(...)`; `update` enforces `affectedKeys().hasOnly(...)` inside explicit action branches.
+7. **Admin-Only Sales & Account Handover**: `/custom_accounts/{accountId}` and `/account_sales/{saleId}` require verified authentication (`email_verified == true`), native Maps (`state is map`), and strict `isAdmin()` checks for listing or selling/transferring accounts.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Unauthenticated Read/Write**: Attempt `get`/`set` on `/users/userA/saves/main` with `auth == null` -> `PERMISSION_DENIED`.

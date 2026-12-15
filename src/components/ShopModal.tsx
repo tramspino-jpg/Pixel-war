@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Diamond, RotateCw } from 'lucide-react';
+import { Crown, Diamond, KeyRound, Lock, RotateCw } from 'lucide-react';
 import {
   BOSS_ARMORS,
   getAttachmentComputedStats,
@@ -64,7 +64,9 @@ import {
   VehicleId,
   WeaponStance,
 } from '../types/game';
+import { ActiveSessionAccountRef, verifyAdminPasscode } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
+import { AdminPanel } from './AdminPanel';
 import {
   GunPreviewCanvas,
   HeroCloseUpPreviewCanvas,
@@ -72,7 +74,7 @@ import {
   VehiclePreviewCanvas,
 } from './SpritePreview';
 
-export type ShopMode = 'hero' | 'gun' | 'car' | 'shield' | 'attachments' | null;
+export type ShopMode = 'hero' | 'gun' | 'car' | 'shield' | 'attachments' | 'admin' | null;
 
 interface ShopModalProps {
   mode: ShopMode;
@@ -80,6 +82,9 @@ interface ShopModalProps {
   onUpdateState: (updater: (prev: PersistentState) => PersistentState) => void;
   onChangeMode?: (nextMode: Exclude<ShopMode, null>) => void;
   onClose: () => void;
+  isAdminUnlocked?: boolean;
+  onSetAdminUnlocked?: (unlocked: boolean) => void;
+  activeAccountSession?: ActiveSessionAccountRef | null;
 }
 
 const DIR_ORDER: FacingDir[] = ['right', 'down', 'left', 'up'];
@@ -90,7 +95,16 @@ const DIR_LABELS: Record<FacingDir, string> = {
   up: 'Quay Lưng',
 };
 
-export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState, onChangeMode, onClose }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({
+  mode,
+  state,
+  onUpdateState,
+  onChangeMode,
+  onClose,
+  isAdminUnlocked = false,
+  onSetAdminUnlocked,
+  activeAccountSession = null,
+}) => {
   const [previewDir, setPreviewDir] = useState<FacingDir>('right');
   const [heroPreviewDir, setHeroPreviewDir] = useState<FacingDir>('down');
   const [heroPreviewStance, setHeroPreviewStance] = useState<WeaponStance>('gun');
@@ -98,9 +112,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
     kind: 'gun',
     idx: 0,
   });
+  const [garageFilter, setGarageFilter] = useState<'all' | 'tanks' | 'cars'>('all');
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [headerAdminCode, setHeaderAdminCode] = useState('');
 
   if (!mode) return null;
+
+  const handleHeaderAdminUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (verifyAdminPasscode(headerAdminCode)) {
+      audioEngine.levelUp();
+      setNoticeMsg(null);
+      setHeaderAdminCode('');
+      onSetAdminUnlocked?.(true);
+      onChangeMode?.('admin');
+    } else {
+      audioEngine.playerHurt();
+      setNoticeMsg('Mã Admin không đúng! Phải nhập chính xác mã bí mật mới chuyển sang quyền Admin.');
+    }
+  };
 
   const showNotice = (msg: string) => {
     setNoticeMsg(msg);
@@ -192,6 +222,62 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
         },
       };
     });
+  };
+
+  const quickFillVehicleSlots = (targetVehId?: VehicleId) => {
+    const vehId = targetVehId || state.equippedVehicleId;
+    const vehCfg = getVehicleByIdHelper(vehId);
+    let workingState: PersistentState = {
+      ...state,
+      vehicleGunSlots: { ...(state.vehicleGunSlots || {}) },
+    };
+    const curList = [...getVehicleGunSlots(workingState, vehId)];
+    while (curList.length < vehCfg.weaponSlotsCount) {
+      curList.push('none');
+    }
+
+    const availableGuns = GUNS.filter((g) => {
+      if (!workingState.unlockedGuns?.[g.id]) return false;
+      if (g.heroRestricted && g.heroRestricted !== workingState.selectedHeroId) return false;
+      return true;
+    }).sort((a, b) => b.unlockCost - a.unlockCost);
+
+    let filled = 0;
+    for (let slotIdx = 0; slotIdx < vehCfg.weaponSlotsCount; slotIdx++) {
+      if (curList[slotIdx] !== 'none') continue;
+      for (const g of availableGuns) {
+        if (vehId === workingState.equippedVehicleId) {
+          const owned = getGunOwnedCount(workingState, g.id);
+          let used = 0;
+          if (workingState.equippedGunId === g.id) used += 1;
+          if (workingState.secondaryGunId === g.id) used += 1;
+          if (equippedMeleeId === g.id) used += 1;
+          curList.forEach((sg) => {
+            if (sg === g.id) used += 1;
+          });
+          if (used >= owned) continue;
+        }
+        curList[slotIdx] = g.id;
+        filled += 1;
+        break;
+      }
+    }
+
+    if (filled === 0) {
+      showNotice('Không còn bản sao súng trống nào trong kho để lắp thêm! Bạn có thể bấm "+ MUA THÊM KHẨU NỮA" trong Kho Súng.');
+      audioEngine.playerHurt();
+      return;
+    }
+
+    setNoticeMsg(null);
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      vehicleGunSlots: {
+        ...(prev.vehicleGunSlots || {}),
+        [vehId]: curList,
+      },
+    }));
   };
 
   const cyclePreviewDir = () => {
@@ -785,7 +871,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-white/10 pb-3">
           <div>
             <h2 className="font-arcade text-lg sm:text-2xl font-bold text-[#ffd43b]">
-              {mode === 'hero'
+              {mode === 'admin'
+                ? 'ADMIN · QUẢN LÝ TÀI KHOẢN & BÁN ACC'
+                : mode === 'hero'
                 ? `Nhân Vật & Trang Bị Cận Cảnh (${curHero.name})`
                 : mode === 'gun'
                 ? `Kho Vũ Khí (${GUNS.length} Loại · Cầm 2 Súng & Lắp Xe)`
@@ -796,7 +884,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                 : `Kho Khiên Phòng Thủ (${SHIELDS.length} Loại)`}
             </h2>
             <p className="text-xs sm:text-sm text-[#b7c7b9] mt-0.5">
-              {mode === 'hero'
+              {mode === 'admin'
+                ? 'Xem toàn bộ tài khoản đã đăng nhập, tặng tiền, tặng nhân vật/súng/xe tăng và bán/bàn giao tài khoản cho người mua.'
+                : mode === 'hero'
                 ? 'Xem nhân vật phóng đại cận cảnh trước mắt để gắn trực tiếp súng lên hai tay, chọn vũ khí cận chiến, khiên và giáp.'
                 : mode === 'gun'
                 ? 'Trang bị 2 súng cầm tay, mở khóa 3 chiêu riêng cho từng súng và lắp trực tiếp vào các ô súng trên xe (tự bắn 100% uy lực).'
@@ -815,6 +905,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     { id: 'car', label: 'Garage Xe' },
                     { id: 'attachments', label: 'Trang Bị Xe' },
                     { id: 'shield', label: 'Kho Khiên' },
+                    { id: 'admin', label: isAdminUnlocked ? '👑 ADMIN (MỞ)' : '🔐 ADMIN' },
                   ] as Array<{ id: Exclude<ShopMode, null>; label: string }>
                 ).map((t) => (
                   <button
@@ -825,13 +916,43 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     }}
                     className={`px-3 py-1.5 min-h-[36px] text-xs font-bold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       mode === t.id
-                        ? 'bg-[#ffd43b] text-[#111412]'
+                        ? t.id === 'admin'
+                          ? 'bg-[#ff4d6d] text-white'
+                          : 'bg-[#ffd43b] text-[#111412]'
+                        : t.id === 'admin' && isAdminUnlocked
+                        ? 'bg-[#3b1523] text-[#ffd43b] border border-[#ff4d6d]/60 hover:bg-[#4d1c2e]'
                         : 'bg-[#1a221c] text-[#c7d6c8] hover:bg-[#253128]'
                     }`}
                   >
                     {t.label}
                   </button>
                 ))}
+                {!isAdminUnlocked ? (
+                  <form onSubmit={handleHeaderAdminUnlock} className="flex items-center gap-1 ml-1">
+                    <div className="relative">
+                      <KeyRound className="w-3 h-3 text-[#ffd43b] absolute left-2 top-2.5" />
+                      <input
+                        type="password"
+                        value={headerAdminCode}
+                        onChange={(e) => setHeaderAdminCode(e.target.value)}
+                        placeholder="Nhập mã Admin..."
+                        className="w-32 sm:w-36 bg-[#101613] border border-[#ff4d6d]/55 focus:border-[#ffd43b] rounded py-1.5 pl-6 pr-2 text-[11px] text-white focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1.5 min-h-[34px] rounded bg-[#ff4d6d] hover:bg-[#fa5252] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Vào Admin</span>
+                    </button>
+                  </form>
+                ) : (
+                  <span className="px-2 py-1 rounded bg-[#2b8a3e]/40 border border-[#51cf66]/60 text-[10px] font-bold text-[#8ce99a] flex items-center gap-1">
+                    <Crown className="w-3 h-3 text-[#ffd43b]" />
+                    <span>Quyền Admin</span>
+                  </span>
+                )}
               </div>
             )}
             {mode === 'gun' && (
@@ -894,7 +1015,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 overflow-y-auto custom-scroll pr-1">
-          {mode === 'hero' ? (
+          {mode === 'admin' ? (
+            <AdminPanel
+              isAdminUnlocked={isAdminUnlocked}
+              onSetAdminUnlocked={(v) => onSetAdminUnlocked?.(v)}
+              activeAccountSession={activeAccountSession}
+              onUpdateActiveState={onUpdateState}
+            />
+          ) : mode === 'hero' ? (
             <>
               {/* Close-up Giant Character Showcase + Direct Hand/Melee/Shield/Armor Slots */}
               <div className="col-span-full grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -913,7 +1041,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             color: curHeroSkin ? '#111412' : '#d8e6da',
                           }}
                         >
-                          {curHeroSkin ? 'NỮ THẦN VIP' : 'NAM GỐC'}
+                          {curHeroSkin ? 'CHIẾN THẦN NAM VIP' : 'NAM GỐC'}
                         </span>
                       </h3>
                     </div>
@@ -1063,7 +1191,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-[11px] font-bold truncate" style={{ color: sk.badgeColor }}>
-                                ♀ {sk.name}
+                                ♂ {sk.name}
                               </span>
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/50 text-[#ffe066] shrink-0">
                                 {sk.rarityLabel}
@@ -1082,7 +1210,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                                     : 'bg-[#7048e8] hover:bg-[#7950f2] text-white'
                                 }`}
                               >
-                                {skEq ? '✓ ĐANG MẶC SKIN NỮ VIP' : 'TRANG BỊ SKIN NỮ VIP'}
+                                {skEq ? '✓ ĐANG MẶC SKIN NAM VIP' : 'TRANG BỊ SKIN NAM VIP'}
                               </button>
                             ) : (
                               <div className="grid grid-cols-2 gap-1.5">
@@ -1804,11 +1932,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                   <div>
                     <div className="text-[11px] font-bold text-[#ffd43b] tracking-wide">
-                      XE ĐANG LÁI TRÊN ĐẦU GARAGE · GẮN SÚNG &amp; ĐỒ HỖ TRỢ TRỰC TIẾP
+                      {equippedVehStats.veh.isTank
+                        ? 'XE TĂNG HẠNG NẶNG · 4 LOẠI ĐẠN (LASER · BĂNG · LỬA · PHÁO) · [C] CHUI VÔ / NGÓ LÊN'
+                        : 'XE ĐANG LÁI TRÊN ĐẦU GARAGE · GẮN SÚNG & ĐỒ HỖ TRỢ TRỰC TIẾP'}
                     </div>
-                    <h3 className="font-arcade text-lg sm:text-xl font-bold text-white">
-                      {equippedVehStats.veh.name} · LV.{equippedVehStats.lv}{' '}
-                      <span className="text-[#ffd43b]">{'★'.repeat(equippedVehStats.stars)}</span>
+                    <h3 className="font-arcade text-lg sm:text-xl font-bold text-white flex flex-wrap items-center gap-2">
+                      <span>
+                        {equippedVehStats.veh.name} · LV.{equippedVehStats.lv}{' '}
+                        <span className="text-[#ffd43b]">{'★'.repeat(equippedVehStats.stars)}</span>
+                      </span>
+                      {equippedVehStats.veh.isTank && (
+                        <span className="px-2 py-0.5 text-[10px] rounded bg-[#ff922b] text-[#111412] font-black">
+                          XE TĂNG VIP · {equippedVehStats.veh.weaponSlotsCount} Ô SÚNG
+                        </span>
+                      )}
                     </h3>
                   </div>
                   <div className="text-xs font-mono-num text-[#8ce99a] font-bold">
@@ -1817,7 +1954,33 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                {equippedVehStats.veh.isTank && equippedVehStats.veh.tankSkills && (
+                  <div className="bg-[#121c21] border border-[#ff922b]/45 rounded-lg p-2.5 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#ffe066]">
+                      <span>5 CHIÊU ĐẶC BIỆT RIÊNG CỦA {equippedVehStats.veh.name.toUpperCase()} (HIỆN Ở DƯỚI TRONG TRẬN · PHÍM [4]–[8])</span>
+                      <span className="text-[#74c0fc]">
+                        Pháo Tháp Đạn x{equippedVehStats.veh.tankAmmoBonus?.toFixed(1) || '3.0'} ST (Laser · Băng · Lửa · Đạn Pháo)
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-1.5">
+                      {equippedVehStats.veh.tankSkills.map((ts, idx) => (
+                        <div
+                          key={ts.id}
+                          className="rounded border px-2 py-1.5 bg-[#182429]"
+                          style={{ borderColor: `${ts.color}88` }}
+                        >
+                          <div className="flex items-center justify-between text-[10px] font-bold" style={{ color: ts.color }}>
+                            <span>[{idx + 4}] {ts.name}</span>
+                            <span className="font-mono-num text-[#ffd43b]">{ts.cooldownSec}s</span>
+                          </div>
+                          <div className="text-[10px] text-[#cfe0e6] mt-0.5 leading-snug">{ts.summary}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                   {/* Giant Live Vehicle Display */}
                   <div
                     onDragOver={(e) => e.preventDefault()}
@@ -1828,6 +1991,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                         const attId = data.replace('attachment:', '') as VehicleAttachmentId;
                         audioEngine.uiClick();
                         buyOrToggleAttachment(attId, 0);
+                      } else if (data.startsWith('gun:')) {
+                        const droppedGunId = data.replace('gun:', '') as GunId;
+                        const emptyIdx = currentVehGunSlots.findIndex((g) => g === 'none');
+                        if (emptyIdx >= 0) {
+                          setVehicleSlotGun(emptyIdx, droppedGunId);
+                        } else {
+                          showNotice('Xe đã đầy ô súng! Hãy kéo thả trực tiếp đè lên 1 ô súng cụ thể bên phải.');
+                        }
                       }
                     }}
                     className="lg:col-span-5 bg-[#10181c] border-2 border-[#0e120f] rounded-lg p-3 flex flex-col items-center justify-center relative cursor-pointer"
@@ -1847,7 +2018,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                       width={310}
                       height={168}
                     />
-                    <div className="text-[11px] text-[#9ec5d1] mt-1 font-mono-num">
+                    <div className="text-[11px] text-[#9ec5d1] mt-1 font-mono-num text-center">
                       Hiển thị trực tiếp súng từng ô, skin xe, tháp pháo &amp; cưa/gai quanh xe
                     </div>
                     <div className="w-full mt-2">
@@ -1859,10 +2030,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                   <div className="lg:col-span-7 space-y-3">
                     {/* Gun Slots + Aux Turret Slot */}
                     <div>
-                      <div className="text-[11px] font-bold text-[#ffe066] mb-1.5">
-                        Ô TRỐNG GẮN SÚNG TỪ KHO SÚNG &amp; THÁP PHÁO (NHẤN VÀO Ô ĐỂ CHỌN ĐỒ LẮP)
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <div className="text-[11px] font-bold text-[#ffe066]">
+                          Ô TRỐNG GẮN SÚNG ({equippedVehStats.veh.weaponSlotsCount} Ô · KÉO SÚNG TỪ KHO BÊN DƯỚI THẢ VÀO ĐÂY)
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => quickFillVehicleSlots()}
+                          className="px-2.5 py-1 rounded bg-[#2f9e44] hover:bg-[#37b24d] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          ⚡ LẮP NHANH ĐẦY Ô TRỐNG
+                        </button>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div
+                        className={`grid gap-1.5 ${
+                          equippedVehStats.veh.weaponSlotsCount >= 8
+                            ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 max-h-56 overflow-y-auto custom-scroll pr-1'
+                            : 'grid-cols-2 sm:grid-cols-3'
+                        }`}
+                      >
                         {Array.from({ length: equippedVehStats.veh.weaponSlotsCount }).map((_, slotIdx) => {
                           const gId = currentVehGunSlots[slotIdx] || 'none';
                           const isEmpty = gId === 'none';
@@ -1872,12 +2058,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             <div
                               key={slotIdx}
                               draggable={!isEmpty}
-                              onDragStart={(ev) => ev.dataTransfer.setData('text/plain', gId)}
+                              onDragStart={(ev) => ev.dataTransfer.setData('text/plain', `gun:${gId}`)}
                               onDragOver={(e) => e.preventDefault()}
                               onDrop={(e) => {
                                 e.preventDefault();
-                                const droppedGunId = e.dataTransfer.getData('text/plain') as GunId;
-                                if (droppedGunId) {
+                                const raw = e.dataTransfer.getData('text/plain');
+                                if (!raw || raw.startsWith('attachment:') || raw.startsWith('hero:')) return;
+                                const droppedGunId = (raw.startsWith('gun:') ? raw.replace('gun:', '') : raw) as GunId;
+                                if (GUNS.some((g) => g.id === droppedGunId)) {
                                   audioEngine.uiClick();
                                   setVehicleSlotGun(slotIdx, droppedGunId);
                                 }
@@ -1886,7 +2074,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                                 audioEngine.uiClick();
                                 setActiveGarageSlot(selectedSlot ? null : { kind: 'gun', idx: slotIdx });
                               }}
-                              className={`rounded border-2 p-2 flex items-center gap-2 text-left cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-all ${
+                              className={`rounded border-2 p-1.5 flex items-center gap-1.5 text-left cursor-grab active:cursor-grabbing hover:scale-[1.02] transition-all ${
                                 selectedSlot
                                   ? 'bg-[#283b2e] border-[#ffd43b] ring-1 ring-[#ffd43b]'
                                   : isEmpty
@@ -1900,19 +2088,19 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                                     gunId={gCfg.id}
                                     skinId={state.equippedGunSkins?.[gCfg.id] || 'default'}
                                     stars={state.gunStars?.[gCfg.id] || 0}
-                                    scale={1.65}
-                                    width={46}
-                                    height={32}
+                                    scale={1.4}
+                                    width={38}
+                                    height={28}
                                   />
-                                  <div className="min-w-0">
-                                    <div className="text-[9px] font-bold text-[#ffd43b]">Ô SÚNG #{slotIdx + 1} ⇄</div>
-                                    <div className="text-xs font-bold text-white truncate">{gCfg.name}</div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[9px] font-bold text-[#ffd43b]">Ô #{slotIdx + 1} ⇄</div>
+                                    <div className="text-[11px] font-bold text-white truncate">{gCfg.name}</div>
                                   </div>
                                 </>
                               ) : (
                                 <div className="py-1 text-center w-full">
                                   <div className="text-[9px] font-bold text-[#8ce99a]">Ô SÚNG #{slotIdx + 1}</div>
-                                  <div className="text-[11px] font-bold text-[#adb5bd]">+ Trống (Lắp súng)</div>
+                                  <div className="text-[10px] font-bold text-[#adb5bd]">+ Thả súng vào</div>
                                 </div>
                               )}
                             </div>
@@ -1925,19 +2113,91 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             audioEngine.uiClick();
                             setActiveGarageSlot(activeGarageSlot?.kind === 'aux' ? null : { kind: 'aux' });
                           }}
-                          className={`rounded border-2 p-2 flex flex-col justify-center text-left cursor-pointer transition-colors ${
+                          className={`rounded border-2 p-1.5 flex flex-col justify-center text-left cursor-pointer transition-colors ${
                             activeGarageSlot?.kind === 'aux'
                               ? 'bg-[#173640] border-[#00f0ff] ring-1 ring-[#66d9e8]'
                               : 'bg-[#121b20] border-[#22b8cf]/55 hover:border-[#66d9e8]'
                           }`}
                         >
-                          <div className="text-[10px] font-bold text-[#66d9e8]">Ô THÁP PHÁO NÓC XE</div>
-                          <div className="text-xs font-bold text-white truncate mt-0.5">
+                          <div className="text-[9px] font-bold text-[#66d9e8]">THÁP PHÁO NÓC</div>
+                          <div className="text-[11px] font-bold text-white truncate mt-0.5">
                             {state.vehicleAuxGunId && state.vehicleAuxGunId !== 'none'
                               ? getVehicleAuxGunById(state.vehicleAuxGunId)?.name
-                              : 'Ô Trống (Chưa gắn)'}
+                              : 'Trống (Chọn)'}
                           </div>
                         </button>
+                      </div>
+                    </div>
+
+                    {/* Direct Draggable Gun Inventory Shelf */}
+                    <div className="bg-[#111916] border-2 border-[#ffd43b]/40 rounded-lg p-2.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-[#ffd43b]">
+                          📦 KHO SÚNG ĐÃ MUA — KÉO TRỰC TIẾP THẢ VÀO Ô SÚNG XE (HOẶC BẤM ĐỂ LẮP)
+                        </span>
+                        <span className="text-[10px] text-[#9cb09e] font-mono-num">
+                          Đang chọn: {activeGarageSlot?.kind === 'gun' ? `Ô #${activeGarageSlot.idx + 1}` : 'Tự tìm ô trống'}
+                        </span>
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto custom-scroll pb-1">
+                        {GUNS.filter((g) => !!state.unlockedGuns?.[g.id]).map((g) => {
+                          const owned = getGunOwnedCount(state, g.id);
+                          const rem = getGunRemainingCount(state, g.id);
+                          const wrongHero = !!g.heroRestricted && g.heroRestricted !== state.selectedHeroId;
+                          const canUse = !wrongHero && rem > 0;
+                          return (
+                            <div
+                              key={g.id}
+                              draggable={canUse}
+                              onDragStart={(ev) => {
+                                if (!canUse) return;
+                                ev.dataTransfer.setData('text/plain', `gun:${g.id}`);
+                              }}
+                              onClick={() => {
+                                if (!canUse) {
+                                  showNotice(
+                                    wrongHero
+                                      ? `Súng ${g.name} chỉ dành cho Abyss!`
+                                      : `Bạn đã lắp hết ${owned}/${owned} khẩu ${g.name}! Mua thêm bản sao trong Kho Súng để gắn nhiều ô hơn.`
+                                  );
+                                  return;
+                                }
+                                const targetSlot =
+                                  activeGarageSlot?.kind === 'gun'
+                                    ? activeGarageSlot.idx
+                                    : currentVehGunSlots.findIndex((x) => x === 'none');
+                                if (targetSlot >= 0) {
+                                  setVehicleSlotGun(targetSlot, g.id);
+                                } else {
+                                  showNotice('Tất cả ô súng đã đầy! Hãy bấm vào 1 ô để chọn thay thế hoặc kéo thả trực tiếp đè lên ô đó.');
+                                }
+                              }}
+                              className={`shrink-0 w-28 rounded border p-1.5 flex flex-col items-center gap-1 select-none transition-transform ${
+                                canUse
+                                  ? 'bg-[#1a2620] border-[#51cf66]/60 hover:border-[#ffd43b] hover:-translate-y-0.5 cursor-grab active:cursor-grabbing'
+                                  : 'bg-[#16181a] border-white/10 opacity-55 cursor-not-allowed'
+                              }`}
+                              title={canUse ? `Kéo ${g.name} thả vào ô súng trên xe tăng!` : `${g.name} (Đã lắp hết ${owned}/${owned})`}
+                            >
+                              <GunPreviewCanvas
+                                gunId={g.id}
+                                skinId={state.equippedGunSkins?.[g.id] || 'default'}
+                                stars={state.gunStars?.[g.id] || 0}
+                                scale={1.45}
+                                width={48}
+                                height={28}
+                              />
+                              <div className="text-[10px] font-bold text-white truncate w-full text-center">{g.name}</div>
+                              <div
+                                className={`text-[9px] font-mono-num font-bold px-1.5 rounded ${
+                                  canUse ? 'bg-[#193b25] text-[#8ce99a]' : 'bg-[#2c191c] text-[#ffa8a8]'
+                                }`}
+                              >
+                                Còn {rem}/{owned}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -2069,6 +2329,40 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                 </div>
               </div>
 
+              {/* Garage Filter Bar: All / 5 Heavy Tanks / Regular Vehicles */}
+              <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: 'all', label: `Tất cả (${VEHICLES.length})` },
+                      { id: 'tanks', label: `🛡️ 5 Xe Tăng Chiến Đấu (${VEHICLES.filter((v) => v.isTank).length})` },
+                      { id: 'cars', label: `🏎️ Xe Thường (${VEHICLES.filter((v) => !v.isTank).length})` },
+                    ] as Array<{ id: 'all' | 'tanks' | 'cars'; label: string }>
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setGarageFilter(f.id);
+                      }}
+                      className={`px-3 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors ${
+                        garageFilter === f.id
+                          ? f.id === 'tanks'
+                            ? 'bg-[#ff922b] text-[#111412]'
+                            : 'bg-[#ffd43b] text-[#111412]'
+                          : 'bg-[#212d28] text-[#c7d6c8] hover:bg-[#2c3b35]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[11px] text-[#ffe066] font-semibold">
+                  Mẹo: Kéo súng từ kho trên đầu thả trực tiếp vào ô súng của xe tăng!
+                </div>
+              </div>
+
                 <div className="col-span-full pixel-panel p-3.5 bg-[#19262c] border-2 border-[#3bc9db]/55 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -2155,7 +2449,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     })}
                   </div>
                 </div>
-                {VEHICLES.map((veh) => {
+                {VEHICLES.filter((v) =>
+                  garageFilter === 'tanks' ? !!v.isTank : garageFilter === 'cars' ? !v.isTank : true
+                ).map((veh) => {
                 const unlocked = !!state.unlockedVehicles?.[veh.id];
                 const equipped = state.equippedVehicleId === veh.id;
                 const vStats = getVehicleComputedStats(state, veh.id);
@@ -2183,6 +2479,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                     className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
                       equipped
                         ? 'ring-2 ring-[#74c0fc] bg-[#2c3f4a]'
+                        : veh.isTank
+                        ? 'ring-2 ring-[#ff922b]/80 bg-[#252820]'
                         : veh.heroRestricted
                         ? 'ring-1 ring-[#ff2a4b]/70 bg-[#261920]'
                         : veh.isNew
@@ -2194,9 +2492,23 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span
                           className="font-semibold truncate"
-                          style={{ color: veh.heroRestricted ? '#ff4d6d' : veh.isNew ? '#74c0fc' : '#a3b5a4' }}
+                          style={{
+                            color: veh.isTank
+                              ? '#ffa94d'
+                              : veh.heroRestricted
+                              ? '#ff4d6d'
+                              : veh.isNew
+                              ? '#74c0fc'
+                              : '#a3b5a4',
+                          }}
                         >
-                          {veh.heroRestricted ? 'ĐỘC QUYỀN · ABYSS' : veh.isNew ? `XE MỚI · ${veh.tag}` : veh.tag}
+                          {veh.isTank
+                            ? `🛡️ XE TĂNG VIP · ${veh.weaponSlotsCount} Ô SÚNG`
+                            : veh.heroRestricted
+                            ? 'ĐỘC QUYỀN · ABYSS'
+                            : veh.isNew
+                            ? `XE MỚI · ${veh.tag}`
+                            : veh.tag}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                           {vStats.isHalfPower && (
@@ -2235,7 +2547,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                         </div>
                       </div>
 
-                      <div className="w-full h-24 bg-[#18201a] border-2 border-[#0e120f] rounded flex items-center justify-center">
+                      <div className="w-full h-24 bg-[#18201a] border-2 border-[#0e120f] rounded flex items-center justify-center relative">
                         <VehiclePreviewCanvas
                           vehicleId={veh.id}
                           skinId={state.equippedVehicleSkins?.[veh.id] || 'default'}
@@ -2251,6 +2563,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                           mountedGunStars={mountedGunStars}
                           auxGunId={equipped ? state.vehicleAuxGunId : undefined}
                         />
+                        {veh.isTank && (
+                          <span className="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-[#2b1a0c]/90 border border-[#ff922b] text-[9px] font-bold text-[#ffd43b]">
+                            Laser · Băng · Lửa · Pháo
+                          </span>
+                        )}
                       </div>
 
                       <div>
@@ -2271,6 +2588,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                             Tốc Lv.{vStats.speedLv} · Chiêu x{vStats.skillMult.toFixed(2)}
                           </span>
                         </div>
+                        {veh.isTank && (
+                          <div className="mt-1 text-[10px] font-bold text-[#74c0fc]">
+                            Tháp Pháo Đa Đạn: x{veh.tankAmmoBonus?.toFixed(1) || '3.0'} ST · Chui vô (+26% Giáp) / Ngó lên (+25% Sức Mạnh)
+                          </div>
+                        )}
                         <div className="text-[11px] text-[#ffe066] mt-0.5">
                           Súng gắn: {mountedGun ? mountedGun.name : 'Chưa gắn'}
                         </div>
@@ -2296,6 +2618,23 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
                         </div>
                         <div className="text-xs text-[#d6e3d7] mt-0.5 leading-snug">{veh.specialSkill.summary}</div>
                       </div>
+
+                      {veh.isTank && veh.tankSkills && (
+                        <div className="bg-[#181f17] border border-[#ff922b]/45 rounded p-2 space-y-1">
+                          <div className="text-[11px] font-bold text-[#ffa94d]">
+                            5 Chiêu Đặc Biệt Xe Tăng ([4]–[8])
+                          </div>
+                          {veh.tankSkills.map((ts, tsIdx) => (
+                            <div key={ts.id} className="text-[10px] leading-snug border-t border-white/5 pt-1">
+                              <div className="flex items-center justify-between gap-1 font-bold">
+                                <span style={{ color: ts.color }}>[{tsIdx + 4}] {ts.name}</span>
+                                <span className="font-mono-num text-[#ffd43b] shrink-0">{ts.cooldownSec}s</span>
+                              </div>
+                              <div className="text-[#d6e3d7]">{ts.summary}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                       <div className="bg-[#141b16] border border-white/10 rounded p-2 space-y-1.5">
                         <div className="text-[11px] font-bold text-[#66d9e8]">
@@ -2324,19 +2663,41 @@ export const ShopModal: React.FC<ShopModalProps> = ({ mode, state, onUpdateState
 
                       {unlocked && (
                         <div className="bg-[#141c16] border border-[#2f6b47] rounded p-2 text-xs space-y-1.5">
-                          <div className="font-bold text-[#ffd43b] text-[11px]">
-                            Ô LẮP SÚNG TRÊN XE ({veh.weaponSlotsCount} Ô TRỐNG):
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-[#ffd43b] text-[11px]">
+                              Ô LẮP SÚNG ({veh.weaponSlotsCount} Ô · THẢ SÚNG VÀO ĐÂY):
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => quickFillVehicleSlots(veh.id)}
+                              className="px-1.5 py-0.5 rounded bg-[#2f9e44] text-white text-[9px] font-bold cursor-pointer"
+                            >
+                              ⚡ Lắp nhanh
+                            </button>
                           </div>
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scroll pr-1">
                             {Array.from({ length: veh.weaponSlotsCount }).map((_, slotIdx) => {
                               const assignedGunId = thisVehSlots[slotIdx] || 'none';
                               return (
-                                <div key={slotIdx} className="flex items-center gap-1 bg-[#1b261d] border border-white/20 rounded px-1.5 py-1">
+                                <div
+                                  key={slotIdx}
+                                  onDragOver={(e) => e.preventDefault()}
+                                  onDrop={(e) => {
+                                    e.preventDefault();
+                                    const raw = e.dataTransfer.getData('text/plain');
+                                    if (!raw || raw.startsWith('attachment:') || raw.startsWith('hero:')) return;
+                                    const droppedGunId = (raw.startsWith('gun:') ? raw.replace('gun:', '') : raw) as GunId;
+                                    if (GUNS.some((g) => g.id === droppedGunId)) {
+                                      setVehicleSlotGun(slotIdx, droppedGunId, veh.id);
+                                    }
+                                  }}
+                                  className="flex items-center gap-1 bg-[#1b261d] border border-white/20 hover:border-[#ffd43b] rounded px-1.5 py-1"
+                                >
                                   <span className="text-[10px] text-[#8ce99a]">#{slotIdx + 1}</span>
                                   <select
                                     value={assignedGunId}
                                     onChange={(e) => setVehicleSlotGun(slotIdx, e.target.value as GunId | 'none', veh.id)}
-                                    className="bg-[#111612] text-white text-[11px] rounded border border-[#2f6b47] px-1 py-0.5"
+                                    className="bg-[#111612] text-white text-[11px] rounded border border-[#2f6b47] px-1 py-0.5 max-w-[110px]"
                                   >
                                     <option value="none">-- Trống --</option>
                                     {GUNS.map((g) => {

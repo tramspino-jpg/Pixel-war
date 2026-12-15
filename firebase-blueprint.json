@@ -317,6 +317,22 @@
           "type": "object",
           "description": "Map of HeroId -> equipped SkinId."
         },
+        "unlockedGearSkins": {
+          "type": "object",
+          "description": "Map of GearSkinId -> boolean."
+        },
+        "equippedVehicleSkins": {
+          "type": "object",
+          "description": "Map of VehicleId -> equipped GearSkinId."
+        },
+        "equippedShieldSkins": {
+          "type": "object",
+          "description": "Map of ShieldId -> equipped GearSkinId."
+        },
+        "equippedGunSkins": {
+          "type": "object",
+          "description": "Map of GunId -> equipped GearSkinId."
+        },
         "riskStatDeltas": {
           "type": "object",
           "description": "Map of RiskItemKey -> cumulative stat delta."
@@ -406,16 +422,155 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CustomAccount": {
+      "title": "CustomAccount",
+      "description": "Shareable or sold password-protected player account synchronized to Firestore.",
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "state": {
+          "type": "object",
+          "description": "Native map storing PersistentState for the password account."
+        },
+        "soldTo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "salePrice": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "saleNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["accountId", "username", "password", "ownerUid", "state", "createdAt", "updatedAt"]
+    },
+    "AccountSale": {
+      "title": "AccountSale",
+      "description": "Admin ledger recording account transfers, sales, and VIP gifts.",
+      "type": "object",
+      "properties": {
+        "saleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetAccountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "targetAccountType": {
+          "type": "string",
+          "enum": ["google", "password", "guest"]
+        },
+        "targetDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "salePrice": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "handedUsername": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "soldByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "saleId",
+        "targetAccountId",
+        "targetAccountType",
+        "targetDisplayName",
+        "buyerName",
+        "salePrice",
+        "handedUsername",
+        "note",
+        "soldByUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Owner-only user profile document isolating PII."
+      "description": "Owner & Admin-readable user profile document isolating PII."
     },
     "/users/{userId}/saves/{saveId}": {
       "schema": { "$ref": "#/entities/PlayerSave" },
-      "description": "Owner-only cloud save state for coins, heroes, weapons, vehicles, and records."
+      "description": "Owner & Admin-manageable cloud save state for coins, heroes, weapons, vehicles, and records."
+    },
+    "/custom_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/CustomAccount" },
+      "description": "Password-protected and sold/transferred player accounts."
+    },
+    "/account_sales/{saleId}": {
+      "schema": { "$ref": "#/entities/AccountSale" },
+      "description": "Admin-only sales and account handover records."
     }
   }
 }

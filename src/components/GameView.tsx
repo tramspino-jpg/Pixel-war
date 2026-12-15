@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Crosshair, Flame, Hammer, Maximize2, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Shield, Skull, Swords, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Camera, Crosshair, Diamond, Flame, Hammer, KeyRound, Maximize2, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Shield, Skull, Swords, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   getBiomeById,
   getEquippedGunStats,
@@ -19,11 +19,13 @@ import {
   stepGame,
   toggleCameraViewMode,
   toggleCeaseFire,
+  toggleTankHatch,
   triggerDash,
   triggerGunActiveSkill,
   triggerHeroSecondUltimate,
   triggerHeroUltimate,
   triggerSkullArmySummon,
+  triggerTankActiveSkill,
   triggerVehicleSpecial,
 } from '../engine/gameEngine';
 import { BossArmorId, GameSession, HeroId, HudSnapshot, PersistentState, SkillOffer } from '../types/game';
@@ -219,6 +221,8 @@ export const GameView: React.FC<GameViewProps> = ({
   const [previewOfferIdx, setPreviewOfferIdx] = useState(0);
   const [mossyChestOpen, setMossyChestOpen] = useState(false);
   const [endModal, setEndModal] = useState<'paused' | 'gameover' | null>(null);
+  const [bossTrailPct, setBossTrailPct] = useState(100);
+  const lastBossSigRef = useRef<string>('');
 
   const heroCfg = getHeroById(persistState.selectedHeroId);
   const vehStats = getEquippedVehicleStats(persistState);
@@ -292,6 +296,28 @@ export const GameView: React.FC<GameViewProps> = ({
       audioEngine.stopBgm();
     };
   }, [persistState.soundEnabled, endModal]);
+
+  // Smooth delayed damage trail for Boss Health Bar
+  useEffect(() => {
+    if (!hud?.activeBoss) {
+      lastBossSigRef.current = '';
+      setBossTrailPct(100);
+      return;
+    }
+    const sig = `${hud.activeBoss.name}:${hud.activeBoss.bossLife || 1}:${hud.activeBoss.maxHp}`;
+    const pct = Math.max(0, Math.min(100, (hud.activeBoss.hp / Math.max(1, hud.activeBoss.maxHp)) * 100));
+    if (lastBossSigRef.current !== sig) {
+      lastBossSigRef.current = sig;
+      setBossTrailPct(pct);
+      return;
+    }
+    if (pct > bossTrailPct) {
+      setBossTrailPct(pct);
+      return;
+    }
+    const timer = window.setTimeout(() => setBossTrailPct(pct), 130);
+    return () => window.clearTimeout(timer);
+  }, [hud?.activeBoss?.name, hud?.activeBoss?.bossLife, hud?.activeBoss?.hp, hud?.activeBoss?.maxHp]);
 
   // Main animation loop & resize handler
   useEffect(() => {
@@ -434,6 +460,14 @@ export const GameView: React.FC<GameViewProps> = ({
       } else if (key === 'x') {
         const pausedFire = toggleCeaseFire(sess);
         showToast(pausedFire ? 'Đã ngừng bắn [X]' : 'Đã mở hỏa lực lại [X]');
+      } else if (key === 'c') {
+        if (getEquippedVehicleStats(persistRef.current).veh.isTank) {
+          toggleTankHatch(sess, persistRef.current, callbacksRef.current);
+        }
+      } else if (key === '4' || key === '5' || key === '6' || key === '7' || key === '8') {
+        if (getEquippedVehicleStats(persistRef.current).veh.isTank) {
+          triggerTankActiveSkill(sess, persistRef.current, inputRef.current, Number(key) - 4, callbacksRef.current);
+        }
       } else if (e.key === 'Escape' && !sess.gameOver && !sess.choosingSkill && sess.dyingTimer <= 0) {
         sess.paused = !sess.paused;
         setEndModal(sess.paused ? 'paused' : null);
@@ -745,9 +779,19 @@ export const GameView: React.FC<GameViewProps> = ({
 
                   {heroId === 'thief' && (
                     <>
-                      {/* Twin Midnight Kunai Daggers at Corners */}
-                      <span className="absolute -top-2 -left-2 text-[10px] pointer-events-none -rotate-45">🗡️</span>
-                      <span className="absolute -top-2 -right-2 text-[10px] pointer-events-none rotate-45">🗡️</span>
+                      {/* Twin Midnight Kunai Daggers at Corners (SVG) */}
+                      <span className="absolute -top-2 -left-2 w-4 h-4 pointer-events-none -rotate-45">
+                        <svg viewBox="0 0 16 16" className="w-full h-full">
+                          <polygon points="8,0 11,9 8,11 5,9" fill="#f783ac" stroke="#18081e" strokeWidth="1.2" />
+                          <circle cx="8" cy="13.5" r="1.8" fill="none" stroke="#da77f2" strokeWidth="1.4" />
+                        </svg>
+                      </span>
+                      <span className="absolute -top-2 -right-2 w-4 h-4 pointer-events-none rotate-45">
+                        <svg viewBox="0 0 16 16" className="w-full h-full">
+                          <polygon points="8,0 11,9 8,11 5,9" fill="#f783ac" stroke="#18081e" strokeWidth="1.2" />
+                          <circle cx="8" cy="13.5" r="1.8" fill="none" stroke="#da77f2" strokeWidth="1.4" />
+                        </svg>
+                      </span>
                       <span className="absolute -bottom-1 -left-1 w-2 h-2 bg-[#da77f2] rotate-45 pointer-events-none" />
                       <span className="absolute -bottom-1 -right-1 w-2 h-2 bg-[#da77f2] rotate-45 pointer-events-none" />
                     </>
@@ -755,9 +799,19 @@ export const GameView: React.FC<GameViewProps> = ({
 
                   {heroId === 'ranger' && (
                     <>
-                      {/* Emerald Vine Leaves at Corners */}
-                      <span className="absolute -top-1.5 -left-1.5 text-[9px] pointer-events-none">🍃</span>
-                      <span className="absolute -top-1.5 -right-1.5 text-[9px] pointer-events-none">🍃</span>
+                      {/* Emerald Vine Leaves at Corners (SVG) */}
+                      <span className="absolute -top-2 -left-2 w-4 h-4 pointer-events-none">
+                        <svg viewBox="0 0 16 16" className="w-full h-full">
+                          <path d="M2 13 C2 5, 8 2, 14 2 C14 8, 10 13, 2 13 Z" fill="#40c057" stroke="#081c0e" strokeWidth="1.2" />
+                          <path d="M3 12 L11 4" stroke="#b2f2bb" strokeWidth="1.1" />
+                        </svg>
+                      </span>
+                      <span className="absolute -top-2 -right-2 w-4 h-4 pointer-events-none -scale-x-100">
+                        <svg viewBox="0 0 16 16" className="w-full h-full">
+                          <path d="M2 13 C2 5, 8 2, 14 2 C14 8, 10 13, 2 13 Z" fill="#40c057" stroke="#081c0e" strokeWidth="1.2" />
+                          <path d="M3 12 L11 4" stroke="#b2f2bb" strokeWidth="1.1" />
+                        </svg>
+                      </span>
                       <span className="absolute -bottom-1 -left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-[#69db7c] rounded-bl pointer-events-none" />
                       <span className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#69db7c] rounded-br pointer-events-none" />
                     </>
@@ -885,140 +939,188 @@ export const GameView: React.FC<GameViewProps> = ({
                           EXP {Math.floor(expPct)}%
                         </span>
                       </div>
+
+                      {/* Custom Stamina / Sinh Lực Bar */}
+                      {(() => {
+                        const staminaPct = Math.max(0, Math.min(100, ((hud.stamina ?? 120) / Math.max(1, hud.maxStamina ?? 120)) * 100));
+                        return (
+                          <div className="relative h-2.5 bg-[#080a0e] border border-[#22d3ee]/60 rounded overflow-hidden shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)] mt-1">
+                            <div
+                              className={`relative h-full bg-gradient-to-r ${staminaPct <= 15 ? 'from-[#7f1d1d] via-[#dc2626] to-[#ff6b6b] animate-pulse' : 'from-[#0369a1] via-[#0284c7] to-[#22d3ee]'} transition-all duration-150 overflow-hidden`}
+                              style={{ width: `${staminaPct}%` }}
+                            >
+                              <div className="vip-bar-sheen" />
+                            </div>
+                            <div className="absolute inset-0 px-1.5 flex items-center justify-between font-mono-num text-[8px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                              <span>⚡ SINH LỰC</span>
+                              <span>{Math.ceil(hud.stamina ?? 120)} / {hud.maxStamina ?? 120}</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </div>
               );
             })()}
 
-            {/* Active Gun Overdrive, Biome Status, Aim Mode & Learned Skills */}
-            <div className="flex flex-wrap items-center gap-1.5 max-w-[300px] sm:max-w-[440px]">
-              <span
-                className="px-2 py-0.5 text-[10px] font-bold rounded border border-black/60 text-[#111412]"
-                style={{ backgroundColor: getBiomeById(hud.biomeId).badgeColor }}
-              >
-                NỀN: {hud.biomeName}
-              </span>
-              <span
-                className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
-                  hud.biomePenaltyActive
-                    ? 'bg-[#4a181c]/95 text-[#ffc9c9] border-[#ff6b6b]'
-                    : 'bg-[#133326]/95 text-[#96f2d7] border-[#38d9a9]'
-                }`}
-              >
-                {hud.biomeStatusLabel}
-              </span>
-              <span
-                className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
-                  hud.weaponMode === 'sword'
-                    ? 'bg-[#3c1b29] text-[#ff8787] border-[#ff4d6d]'
-                    : hud.weaponMode === 'shield'
-                    ? 'bg-[#12352c] text-[#63e6be] border-[#20c997]'
-                    : 'bg-[#2c2212] text-[#ffd43b] border-[#fab005]'
-                }`}
-              >
-                {hud.weaponMode === 'sword'
-                  ? '⚔️ KIẾM CẬN CHIẾN'
-                  : hud.weaponMode === 'shield'
-                  ? `🛡️ ${hud.shieldName || 'THẾ KHIÊN'}`
-                  : hud.secondaryGunName
-                  ? `🔫 SÚNG ĐÔI (+${hud.secondaryGunName})`
-                  : '🔫 SÚNG CHÍNH'}
-              </span>
-              <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#1a221c]/90 border border-white/15 rounded text-[#ffa94d]">
-                {gunStats.isEmpty
-                  ? hud.secondaryGunName
-                    ? `Tay 2: ${hud.secondaryGunName}`
-                    : 'Chưa gắn súng Tay 1'
-                  : `${gunStats.gun.specialSkill.name}: ${hud.gunCharge}/${hud.gunChargeMax}`}
-              </span>
-              <span
-                className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
-                  hud.manualAim
-                    ? 'bg-[#fab005] text-[#111412] border-[#0e120f]'
-                    : 'bg-[#1a221c]/90 text-[#9cb09e] border-white/15'
-                }`}
-              >
-                {hud.manualAim ? 'Ngắm Theo Chuột' : 'Tự Động Ngắm'}
-              </span>
-              {hud.fireBoostActive && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#e8590c] text-white rounded">
-                  +45% TỐC BẮN
-                </span>
-              )}
-              {hud.speedBoostActive && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#0c8599] text-[#e3fafc] border border-[#67e8f9] rounded">
-                  +45% TỐC CHẠY
-                </span>
-              )}
-              {hud.dmgBoostActive && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#c92a2a] text-[#ffe066] border border-[#ff8787] rounded">
-                  +50% SÁT THƯƠNG
-                </span>
-              )}
-              {hud.comboKills >= 3 && (
-                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#4a1a10] text-[#ffe066] border border-[#ff922b] rounded">
-                  🔥 COMBO x{hud.comboKills}
-                </span>
-              )}
-              {hud.overdriveActive && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#ff922b] text-[#111412] border border-[#0e120f] rounded">
-                  QUÁ TẢI SÚNG
-                </span>
-              )}
-              {hud.hasMysticCircle && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#3c1557] text-[#ffe066] border border-[#ffd43b] rounded">
-                  10★ VÒNG KỲ BÍ
-                </span>
-              )}
-              {hud.desertWindActive && (
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#5c3d10] text-[#ffe066] border border-[#ffd43b] rounded animate-pulse">
-                  💨 BÃO CÁT THỔI LÙI!
-                </span>
-              )}
-              {hud.vehicleAuxGunName && (
+            {/* Compact Tactical Status Strip */}
+            <div className="flex flex-col gap-1 max-w-[295px] sm:max-w-[430px]">
+              <div className="hud-glass rounded-lg px-2 py-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                 <span
-                  className="px-2 py-0.5 text-[10px] font-bold bg-[#142d38] text-[#99e9f2] border rounded"
-                  style={{ borderColor: hud.vehicleAuxGunColor || '#22b8cf' }}
+                  className="px-1.5 py-0.5 rounded text-[#111412]"
+                  style={{ backgroundColor: getBiomeById(hud.biomeId).badgeColor }}
                 >
-                  🚙 SÚNG XE: {hud.vehicleAuxGunName}
+                  {hud.biomeName}
                 </span>
-              )}
-              {hud.activeSkills.map((sk) => {
-                const stMeta = SKILL_STAR_TIERS[sk.starTier] || SKILL_STAR_TIERS[1];
-                return (
+                <span
+                  className={`px-1.5 py-0.5 rounded ${
+                    hud.biomePenaltyActive
+                      ? 'bg-[#4a181c]/90 text-[#ffc9c9]'
+                      : 'bg-[#123023]/90 text-[#96f2d7]'
+                  }`}
+                >
+                  {hud.biomeStatusLabel}
+                </span>
+                <span className="text-white/20">·</span>
+                <span
+                  className={
+                    hud.weaponMode === 'sword'
+                      ? 'text-[#ff8787]'
+                      : hud.weaponMode === 'shield'
+                      ? 'text-[#63e6be]'
+                      : 'text-[#ffd43b]'
+                  }
+                >
+                  {hud.weaponMode === 'sword'
+                    ? 'Kiếm Cận Chiến'
+                    : hud.weaponMode === 'shield'
+                    ? hud.shieldName || 'Thế Khiên'
+                    : hud.secondaryGunName
+                    ? `Súng Đôi (+${hud.secondaryGunName})`
+                    : 'Súng Chính'}
+                </span>
+                <span className="text-white/20">·</span>
+                <span className={hud.manualAim ? 'text-[#ffd43b]' : 'text-[#9cb09e]'}>
+                  {hud.manualAim ? 'Ngắm Chuột' : 'Tự Ngắm'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {hud.isTank && (
                   <span
-                    key={sk.id}
-                    title={`${sk.name} (${sk.starTier}★)`}
-                    className="px-1.5 py-0.5 text-[10px] font-bold text-[#111412] rounded border-2"
-                    style={{
-                      backgroundColor: sk.color,
-                      borderColor: stMeta.borderColor,
-                    }}
+                    className={`px-2 py-0.5 text-[10px] font-bold rounded-md border ${
+                      hud.tankHatchOpen
+                        ? 'bg-[#3b270c]/90 text-[#ffe066] border-[#ffd43b]/60'
+                        : 'bg-[#0e2a38]/90 text-[#74c0fc] border-[#22b8cf]/60'
+                    }`}
                   >
-                    {sk.starTier}★ {sk.exclusive ? sk.name : sk.tag} Lv.{sk.lv}
+                    {hud.tankHatchOpen ? 'Ngó lên (+25% Sức mạnh)' : 'Trong Xe Tăng (+26% Giáp)'}
                   </span>
-                );
-              })}
+                )}
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#0c1214]/85 border border-white/15 rounded-md text-[#ffa94d]">
+                  {gunStats.isEmpty
+                    ? hud.secondaryGunName
+                      ? `Tay 2: ${hud.secondaryGunName}`
+                      : 'Chưa gắn súng Tay 1'
+                    : `${gunStats.gun.specialSkill.name}: ${hud.gunCharge}/${hud.gunChargeMax}`}
+                </span>
+                {hud.vehicleAuxGunName && (
+                  <span
+                    className="px-2 py-0.5 text-[10px] font-bold bg-[#10242d]/90 text-[#99e9f2] border rounded-md"
+                    style={{ borderColor: hud.vehicleAuxGunColor || '#22b8cf' }}
+                  >
+                    Pháo xe: {hud.vehicleAuxGunName}
+                  </span>
+                )}
+                {hud.fireBoostActive && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#e8590c] text-white rounded-md">
+                    +45% TỐC BẮN
+                  </span>
+                )}
+                {hud.speedBoostActive && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#0c8599] text-[#e3fafc] rounded-md">
+                    +45% TỐC CHẠY
+                  </span>
+                )}
+                {hud.dmgBoostActive && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#c92a2a] text-[#ffe066] rounded-md">
+                    +50% SÁT THƯƠNG
+                  </span>
+                )}
+                {hud.comboKills >= 3 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#4a1a10]/90 text-[#ffe066] border border-[#ff922b]/70 rounded-md">
+                    COMBO x{hud.comboKills}
+                  </span>
+                )}
+                {hud.overdriveActive && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#ff922b] text-[#111412] rounded-md">
+                    QUÁ TẢI SÚNG
+                  </span>
+                )}
+                {hud.hasMysticCircle && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#3c1557]/90 text-[#ffe066] border border-[#ffd43b]/70 rounded-md">
+                    10★ VÒNG KỲ BÍ
+                  </span>
+                )}
+                {hud.desertWindActive && (
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-[#5c3d10]/95 text-[#ffe066] border border-[#ffd43b] rounded-md">
+                    BÃO CÁT THỔI LÙI
+                  </span>
+                )}
+              </div>
+
+              {hud.activeSkills.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1">
+                  {hud.activeSkills.map((sk) => {
+                    const stMeta = SKILL_STAR_TIERS[sk.starTier] || SKILL_STAR_TIERS[1];
+                    return (
+                      <span
+                        key={sk.id}
+                        title={`${sk.name} (${sk.starTier}★)`}
+                        className="px-1.5 py-0.5 text-[9.5px] font-bold text-[#111412] rounded border"
+                        style={{
+                          backgroundColor: sk.color,
+                          borderColor: stMeta.borderColor,
+                        }}
+                      >
+                        {sk.starTier}★ {sk.exclusive ? sk.name : sk.tag} Lv.{sk.lv}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Center Horror Boss Bar with Giant Terrifying Demon Skull Clamping & Gnashing the Entire Bar */}
+          {/* Center Sovereign Boss Health Bar with Horned Demon King Skull, Soul Crystals & Pitch-Black Life 2 State */}
           {hud.activeBoss && (() => {
-            const isLife2 = hud.activeBoss.bossLife === 2;
-            const hpPct = Math.max(0, Math.min(100, (hud.activeBoss.hp / Math.max(1, hud.activeBoss.maxHp)) * 100));
+            const boss = hud.activeBoss;
+            const isLife2 = boss.bossLife === 2;
+            const isDemonKing = boss.bossVariant === 'demon_king';
+            const hpPct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100));
+            const trailPct = Math.max(hpPct, Math.min(100, bossTrailPct));
+            const armorPctLabel = boss.bossArmorPct && boss.bossArmorPct > 0 ? Math.round(boss.bossArmorPct * 100) : 0;
             return (
               <div
-                className={`flex flex-col items-center relative px-7 sm:px-10 py-3.5 border-2 rounded-xl transition-all horror-heartbeat-anim ${
+                className={`flex flex-col items-center relative px-7 sm:px-11 pt-4 pb-4 border-2 rounded-xl transition-all duration-200 ${
                   isLife2
-                    ? 'bg-gradient-to-b from-[#180512]/98 via-[#0a0108]/98 to-[#020003]/98 border-[#ff1e3c] shadow-[0_0_55px_rgba(255,30,60,0.95)]'
-                    : 'bg-gradient-to-b from-[#420a10]/98 via-[#1f0306]/98 to-[#0a0102]/98 border-[#ff1e3c] shadow-[0_0_45px_rgba(255,42,75,0.8)]'
+                    ? 'bg-gradient-to-b from-[#12030d]/98 via-[#070107]/98 to-[#010002]/98 border-[#ff1e3c] shadow-[0_0_60px_rgba(255,30,60,0.92),inset_0_1px_0_rgba(255,30,60,0.35)] horror-heartbeat-anim'
+                    : isDemonKing
+                    ? 'bg-gradient-to-b from-[#2f050b]/98 via-[#140205]/98 to-[#070002]/98 border-[#ff4d4f] shadow-[0_0_52px_rgba(255,42,75,0.88),inset_0_1px_0_rgba(255,212,59,0.28)]'
+                    : 'bg-gradient-to-b from-[#2b090e]/96 via-[#160407]/96 to-[#090103]/96 border-[#e03131] shadow-[0_12px_40px_rgba(0,0,0,0.92),0_0_32px_rgba(224,49,49,0.55)]'
                 }`}
               >
-                {/* Dancing Animated Hellfire Flames + Dark Necrotic Smoke leaping along Top Border */}
-                <div className={`absolute -top-7 inset-x-3 flex justify-around pointer-events-none overflow-visible ${isLife2 ? 'void-flame-anim' : 'hell-flame-anim'}`}>
-                  {Array.from({ length: 11 }).map((_, fIdx) => (
-                    <svg key={fIdx} viewBox="0 0 24 34" className="w-5 h-8 sm:w-6 sm:h-9" style={{ animationDelay: `${(fIdx * 0.13) % 0.85}s` }}>
+                {/* Sovereign Metallic Corner Brackets */}
+                <span className={`absolute top-1 left-1 w-3.5 h-3.5 border-t-2 border-l-2 pointer-events-none ${isLife2 ? 'border-[#ff1e3c]' : 'border-[#ffd43b]'}`} />
+                <span className={`absolute top-1 right-1 w-3.5 h-3.5 border-t-2 border-r-2 pointer-events-none ${isLife2 ? 'border-[#ff1e3c]' : 'border-[#ffd43b]'}`} />
+                <span className={`absolute bottom-1 left-1 w-3.5 h-3.5 border-b-2 border-l-2 pointer-events-none ${isLife2 ? 'border-[#ff1e3c]' : 'border-[#ffd43b]'}`} />
+                <span className={`absolute bottom-1 right-1 w-3.5 h-3.5 border-b-2 border-r-2 pointer-events-none ${isLife2 ? 'border-[#ff1e3c]' : 'border-[#ffd43b]'}`} />
+
+                {/* Top Heraldic Hellfire Crest along Top Frame */}
+                <div className={`absolute -top-6 inset-x-8 flex justify-around pointer-events-none overflow-visible ${isLife2 ? 'void-flame-anim' : 'hell-flame-anim'}`}>
+                  {Array.from({ length: isDemonKing || isLife2 ? 11 : 7 }).map((_, fIdx) => (
+                    <svg key={fIdx} viewBox="0 0 24 34" className="w-4 h-7 sm:w-5 sm:h-8" style={{ animationDelay: `${(fIdx * 0.14) % 0.85}s` }}>
                       <path
                         d="M12 0 C15 7, 24 13, 21 25 C18 33, 6 33, 3 25 C0 17, 9 11, 12 0 Z"
                         fill={isLife2 ? (fIdx % 2 === 0 ? '#ff1e3c' : '#7950f2') : (fIdx % 2 === 0 ? '#ff2a4b' : '#ff922b')}
@@ -1031,251 +1133,235 @@ export const GameView: React.FC<GameViewProps> = ({
                   ))}
                 </div>
 
-                {/* Jagged Obsidian & Blood-Tipped Hell Thorns along Top & Bottom Rails */}
-                <div className="absolute -top-3.5 inset-x-6 flex justify-between pointer-events-none">
-                  {Array.from({ length: 17 }).map((_, idx) => (
+                {/* Boss Header: Rank Emblem, Boss Name, 2-Life Soul Crystals, Armor & Tabular HP Readout */}
+                <div className="w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mb-2.5 pl-9 pr-2">
+                  <div className="flex items-center gap-2">
                     <span
-                      key={idx}
-                      className={`w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-b-[14px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
+                      className={`px-2 py-0.5 text-[9px] sm:text-[10px] font-arcade font-black tracking-widest rounded border ${
                         isLife2
-                          ? idx % 2 === 0
-                            ? 'border-b-[#ff1e3c]'
-                            : 'border-b-[#1f0924]'
-                          : idx % 2 === 0
-                          ? 'border-b-[#ff1e3c]'
-                          : 'border-b-[#8a0e22]'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="absolute -bottom-3.5 inset-x-6 flex justify-between pointer-events-none">
-                  {Array.from({ length: 17 }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[14px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] ${
-                        isLife2
-                          ? idx % 2 === 0
-                            ? 'border-t-[#ff1e3c]'
-                            : 'border-t-[#1f0924]'
-                          : idx % 2 === 0
-                          ? 'border-t-[#ff1e3c]'
-                          : 'border-t-[#8a0e22]'
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                {/* Boss Header Title, Terrifying Tag & Life Indicator */}
-                <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs font-arcade font-bold tracking-wider mb-2 pl-8">
-                  <span className="text-red-500 font-black animate-pulse">☠️</span>
-                  <span className={isLife2 ? 'text-[#ff4d6d] drop-shadow-[0_0_10px_rgba(255,30,60,1)]' : 'text-[#ffd43b] drop-shadow-[0_0_8px_rgba(255,212,59,0.9)]'}>
-                    {hud.activeBoss.name}
-                  </span>
-                  {hud.activeBoss.hasSecondLife && (
-                    <span
-                      className={`px-2 py-0.5 text-[9px] rounded font-black border tracking-wider shadow ${
-                        isLife2
-                          ? 'bg-[#18040a] text-[#ff4d6d] border-[#ff1e3c] animate-pulse shadow-[0_0_16px_rgba(255,30,60,1)]'
-                          : 'bg-[#3b0b12] text-[#ffe066] border-[#ffd43b]'
+                          ? 'bg-[#090207] text-[#ff4d6d] border-[#ff1e3c] shadow-[0_0_12px_rgba(255,30,60,0.7)]'
+                          : isDemonKing
+                          ? 'bg-[#3d0610] text-[#ffd43b] border-[#ffd43b]/80'
+                          : 'bg-[#2b090e] text-[#ffa8a8] border-[#e03131]/70'
                       }`}
                     >
-                      {isLife2 ? '☠️ MẠNG 2 · HẮC ÁM CUỒNG BẠO x2 TRÂU' : '💀 2 MẠNG (1/2)'}
+                      {isLife2 ? 'QUỶ VƯƠNG · MẠNG 2' : isDemonKing ? 'QUỶ VƯƠNG' : 'ĐẠI BOSS'}
                     </span>
-                  )}
-                  {!hud.activeBoss.hasSecondLife && hud.activeBoss.phase2 && (
-                    <span className="text-[#ff1e3c] font-black animate-pulse">· CUỒNG NỘ ĐẪM MÁU!</span>
-                  )}
-                  <span className="font-mono-num text-[11px] font-black text-[#ffa8a8]">
-                    ({Math.ceil(hud.activeBoss.hp).toLocaleString()} / {Math.ceil(hud.activeBoss.maxHp).toLocaleString()})
-                  </span>
+                    <span
+                      className={`text-xs sm:text-sm font-arcade font-black tracking-wider ${
+                        isLife2
+                          ? 'text-[#ff4d6d] drop-shadow-[0_0_12px_rgba(255,30,60,0.95)]'
+                          : isDemonKing
+                          ? 'text-[#ffe066] drop-shadow-[0_0_10px_rgba(255,212,59,0.75)]'
+                          : 'text-[#fff5f5] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]'
+                      }`}
+                    >
+                      {boss.name}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    {/* 2-Life Phylactery Crystals */}
+                    {boss.hasSecondLife && (
+                      <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-black/70 border border-white/15">
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-slate-300">MẠNG</span>
+                        <span
+                          title="Mạng 1"
+                          className={`inline-block w-2.5 h-2.5 rotate-45 border ${
+                            isLife2
+                              ? 'bg-slate-800 border-slate-600 opacity-50'
+                              : 'bg-[#ffd43b] border-[#fff3bf] shadow-[0_0_8px_#ffd43b]'
+                          }`}
+                        />
+                        <span
+                          title="Mạng 2 Hắc Ám"
+                          className={`inline-block w-2.5 h-2.5 rotate-45 border ${
+                            isLife2
+                              ? 'bg-[#090207] border-[#ff1e3c] shadow-[0_0_10px_#ff1e3c]'
+                              : 'bg-[#ff1e3c] border-[#ffa8a8] shadow-[0_0_8px_#ff1e3c]'
+                          }`}
+                        />
+                      </div>
+                    )}
+
+                    {armorPctLabel > 0 && (
+                      <span className="text-[10px] font-bold text-[#d0bfff] bg-[#1b0c26] border border-[#9c36b5]/60 px-1.5 py-0.5 rounded">
+                        GIÁP +{armorPctLabel}%
+                      </span>
+                    )}
+
+                    <div className="font-mono-num text-[11px] sm:text-xs font-black text-[#ffe3e3] tracking-tight">
+                      <span>{Math.ceil(boss.hp).toLocaleString()}</span>
+                      <span className="text-slate-400 mx-1">/</span>
+                      <span className="text-slate-300">{Math.ceil(boss.maxHp).toLocaleString()}</span>
+                      <span className={`ml-1.5 ${isLife2 ? 'text-[#ff4d6d]' : 'text-[#ffd43b]'}`}>
+                        ({hpPct.toFixed(1)}%)
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* HP Bar with Supreme Terrifying Hell Demon Skull Embracing the Entire Bar in its Jaws */}
-                <div className="relative flex items-center pl-8 pr-4 py-1">
-                  {/* Supreme Hell Demon Skull with Gnashing Jaws, Blood Tears, Pentagram & Blood-Dripping Horns */}
+                {/* Armored HP Track with Horned Demon King Skull & Fang Jaws */}
+                <div className="relative flex items-center pl-9 pr-3 py-1">
+                  {/* Grand Horned Demon King Skull Clamping Left Edge */}
                   <div className="absolute -left-9 -top-5 w-20 h-18 z-30 pointer-events-none select-none skull-gnash-anim demon-skull-pulse drop-shadow-[0_6px_16px_rgba(0,0,0,1)]">
                     <svg viewBox="0 0 80 72" className="w-full h-full overflow-visible">
-                      {/* Colossal Blood-Dripping Obsidian Ram Horns */}
+                      {/* Swept Demon King Obsidian Horns */}
                       <path
-                        d="M20 18 Q-8 -8 4 -28 Q18 -18 26 10 Z"
-                        fill={isLife2 ? '#0b0409' : '#2b060d'}
-                        stroke="#ff1e3c"
+                        d="M20 18 Q-10 -10 3 -30 Q19 -20 27 10 Z"
+                        fill={isLife2 ? '#080308' : '#2b060d'}
+                        stroke={isLife2 ? '#ff1e3c' : '#ffd43b'}
                         strokeWidth="2.4"
                       />
                       <path
-                        d="M60 18 Q88 -8 76 -28 Q62 -18 54 10 Z"
-                        fill={isLife2 ? '#0b0409' : '#2b060d'}
-                        stroke="#ff1e3c"
+                        d="M60 18 Q90 -10 77 -30 Q61 -20 53 10 Z"
+                        fill={isLife2 ? '#080308' : '#2b060d'}
+                        stroke={isLife2 ? '#ff1e3c' : '#ffd43b'}
                         strokeWidth="2.4"
                       />
-                      {/* Blood Dripping from Horn Tips */}
-                      <circle cx="4" cy="-28" r="2.2" fill="#ff1e3c" />
-                      <circle cx="76" cy="-28" r="2.2" fill="#ff1e3c" />
-                      {/* Inner Horn Magma Lightning Veins */}
-                      <path d="M14 -12 Q20 -6 22 6" stroke={isLife2 ? '#a855f7' : '#ffd43b'} strokeWidth="1.8" fill="none" />
-                      <path d="M66 -12 Q60 -6 58 6" stroke={isLife2 ? '#a855f7' : '#ffd43b'} strokeWidth="1.8" fill="none" />
+                      <path d="M13 -13 Q20 -6 22 6" stroke={isLife2 ? '#a855f7' : '#ff922b'} strokeWidth="1.8" fill="none" />
+                      <path d="M67 -13 Q60 -6 58 6" stroke={isLife2 ? '#a855f7' : '#ff922b'} strokeWidth="1.8" fill="none" />
 
-                      {/* Angular Spiky Hell Demonic Skull Cranium & Heavy Brow Horns */}
+                      {/* Angular Armored Demonic Skull Cranium */}
                       <polygon
                         points="40,3 54,10 64,24 58,40 48,45 40,40 32,45 22,40 16,24 26,10"
-                        fill={isLife2 ? '#1a0410' : '#8a0614'}
-                        stroke={isLife2 ? '#ff1e3c' : '#e03131'}
-                        strokeWidth="2.5"
+                        fill={isLife2 ? '#12040d' : '#7f0a14'}
+                        stroke={isLife2 ? '#ff1e3c' : '#ffd43b'}
+                        strokeWidth="2.4"
                       />
-                      {/* Forehead Carved Blood Pentagram / Inverted Demon Sigil */}
-                      <polygon points="40,11 44,22 33,15 47,15 36,22" fill="none" stroke={isLife2 ? '#ff1e3c' : '#ffd43b'} strokeWidth="1.2" />
+                      {/* Carved Crown Sigil */}
+                      <polygon points="40,10 44,21 33,14 47,14 36,21" fill="none" stroke={isLife2 ? '#ff1e3c' : '#ffd43b'} strokeWidth="1.3" />
 
-                      {/* Jagged Lateral Demon Face Spikes & Cheekbone Horns */}
-                      <polygon points="16,24 2,30 18,35" fill={isLife2 ? '#090105' : '#c92a2a'} stroke="#ff1e3c" strokeWidth="1.8" />
-                      <polygon points="64,24 78,30 62,35" fill={isLife2 ? '#090105' : '#c92a2a'} stroke="#ff1e3c" strokeWidth="1.8" />
+                      {/* Cheekbone Razor Horns */}
+                      <polygon points="16,24 2,30 18,35" fill={isLife2 ? '#090105' : '#9b111e'} stroke="#ff1e3c" strokeWidth="1.7" />
+                      <polygon points="64,24 78,30 62,35" fill={isLife2 ? '#090105' : '#9b111e'} stroke="#ff1e3c" strokeWidth="1.7" />
 
-                      {/* Glowing Magma Fissures Running Across Cranium */}
-                      <path d="M40 5 L36 15 L43 23 L39 31" stroke={isLife2 ? '#ff1e3c' : '#ff922b'} strokeWidth="1.8" fill="none" />
-                      <path d="M30 14 L23 19" stroke={isLife2 ? '#ff1e3c' : '#ffd43b'} strokeWidth="1.4" fill="none" />
-                      <path d="M50 14 L57 19" stroke={isLife2 ? '#ff1e3c' : '#ffd43b'} strokeWidth="1.4" fill="none" />
-
-                      {/* Piercing Sunken Abyssal Eye Sockets */}
+                      {/* Sunken Eye Sockets & Blazing Pupils */}
                       <polygon points="25,20 34,22 31,30 22,28" fill="#040106" stroke="#ff1e3c" strokeWidth="1.4" />
                       <polygon points="55,20 46,22 49,30 58,28" fill="#040106" stroke="#ff1e3c" strokeWidth="1.4" />
-                      {/* Blazing Red-Gold Demonic Pupils */}
-                      <circle cx="28" cy="25" r="3.2" fill={isLife2 ? '#ff1e3c' : '#ff3b3b'} />
-                      <circle cx="52" cy="25" r="3.2" fill={isLife2 ? '#ff1e3c' : '#ff3b3b'} />
-                      <circle cx="28" cy="25" r="1.8" fill="#ffd43b" />
-                      <circle cx="52" cy="25" r="1.8" fill="#ffd43b" />
-                      <circle cx="28.5" cy="24.5" r="0.9" fill="#ffffff" />
-                      <circle cx="52.5" cy="24.5" r="0.9" fill="#ffffff" />
+                      <circle cx="28" cy="25" r="3.2" fill="#ff1e3c" />
+                      <circle cx="52" cy="25" r="3.2" fill="#ff1e3c" />
+                      <circle cx="28" cy="25" r="1.6" fill="#ffd43b" />
+                      <circle cx="52" cy="25" r="1.6" fill="#ffd43b" />
 
-                      {/* Fresh Blood Tears Dripping Down From Eyes Across Cheekbones */}
-                      <path d="M26 30 Q24 38 25 43" stroke="#b91c1c" strokeWidth="2" strokeLinecap="round" fill="none" />
-                      <circle cx="25" cy="44" r="1.5" fill="#ff1e3c" />
-                      <path d="M54 30 Q56 38 55 43" stroke="#b91c1c" strokeWidth="2" strokeLinecap="round" fill="none" />
-                      <circle cx="55" cy="44" r="1.5" fill="#ff1e3c" />
-
-                      {/* Inverted Demonic Nasal Cavity */}
+                      {/* Inverted Nasal Cavity */}
                       <polygon points="40,28 36,34 44,34" fill="#040106" />
 
-                      {/* Heavy Spiked Lower Jaw Bone Gnashing Upward */}
+                      {/* Heavy Jaw & Fangs */}
                       <polygon
                         points="24,44 28,62 52,62 56,44 49,48 40,46 31,48"
-                        fill={isLife2 ? '#0d0208' : '#5c060e'}
-                        stroke={isLife2 ? '#ff1e3c' : '#c92a2a'}
+                        fill={isLife2 ? '#0b0208' : '#4a050c'}
+                        stroke={isLife2 ? '#ff1e3c' : '#dc2626'}
                         strokeWidth="2.2"
                       />
-                      {/* Lower Predatory Razor Fangs */}
-                      <polygon points="28,47 31,37 34,47" fill="#ffffff" stroke="#ff1e3c" strokeWidth="1" />
-                      <polygon points="37,46 40,35 43,46" fill="#ffffff" stroke="#ff1e3c" strokeWidth="1" />
-                      <polygon points="46,47 49,37 52,47" fill="#ffffff" stroke="#ff1e3c" strokeWidth="1" />
-                      {/* Blood Dripping from Chin */}
-                      <circle cx="40" cy="65" r="2" fill="#ff1e3c" />
+                      <polygon points="28,47 31,37 34,47" fill="#ffffff" stroke="#ff1e3c" strokeWidth="0.9" />
+                      <polygon points="37,46 40,35 43,46" fill="#ffffff" stroke="#ff1e3c" strokeWidth="0.9" />
+                      <polygon points="46,47 49,37 52,47" fill="#ffffff" stroke="#ff1e3c" strokeWidth="0.9" />
                     </svg>
                   </div>
 
-                  {/* CONTINUOUS UPPER JAW WITH 22 BLOOD-STAINED FANGS EMBRACING TOP RAIL */}
-                  <div className="absolute -top-2.5 left-7 right-1 z-25 pointer-events-none select-none flex items-start justify-between">
-                    <svg viewBox="0 0 420 16" preserveAspectRatio="none" className="w-full h-4 overflow-visible">
-                      {/* Heavy Crimson Bone Arch */}
-                      <path d="M0 2 L420 2 L414 8 L0 8 Z" fill={isLife2 ? '#18040a' : '#7f0a14'} stroke={isLife2 ? '#ff1e3c' : '#dc2626'} strokeWidth="1.5" />
-                      {/* Razor Fangs Biting DOWN Across Entire Top Border with Blood Tips */}
-                      {Array.from({ length: 22 }).map((_, fIdx) => (
-                        <g key={fIdx}>
-                          <polygon
-                            points={`${14 + fIdx * 18.5},6 ${18 + fIdx * 18.5},15 ${22 + fIdx * 18.5},6`}
-                            fill="#f8f9fa"
-                            stroke="#0a0104"
-                            strokeWidth="0.8"
-                          />
-                          {/* Blood stain at tip of tooth */}
-                          <polygon
-                            points={`${16.5 + fIdx * 18.5},11 ${18 + fIdx * 18.5},15 ${19.5 + fIdx * 18.5},11`}
-                            fill="#ff1e3c"
-                          />
-                        </g>
+                  {/* Upper & Lower Spiked Jaw Rails */}
+                  <div className="absolute -top-2 left-8 right-1 z-25 pointer-events-none select-none flex items-start justify-between">
+                    <svg viewBox="0 0 420 14" preserveAspectRatio="none" className="w-full h-3.5 overflow-visible">
+                      <path d="M0 2 L420 2 L414 7 L0 7 Z" fill={isLife2 ? '#15030b' : '#590811'} stroke={isLife2 ? '#ff1e3c' : '#dc2626'} strokeWidth="1.4" />
+                      {Array.from({ length: 20 }).map((_, fIdx) => (
+                        <polygon
+                          key={fIdx}
+                          points={`${14 + fIdx * 20},5 ${18 + fIdx * 20},13 ${22 + fIdx * 20},5`}
+                          fill="#f8f9fa"
+                          stroke="#0a0104"
+                          strokeWidth="0.8"
+                        />
+                      ))}
+                    </svg>
+                  </div>
+                  <div className="absolute -bottom-2 left-8 right-1 z-25 pointer-events-none select-none flex items-end justify-between">
+                    <svg viewBox="0 0 420 14" preserveAspectRatio="none" className="w-full h-3.5 overflow-visible">
+                      <path d="M0 12 L420 12 L414 7 L0 7 Z" fill={isLife2 ? '#15030b' : '#590811'} stroke={isLife2 ? '#ff1e3c' : '#dc2626'} strokeWidth="1.4" />
+                      {Array.from({ length: 20 }).map((_, fIdx) => (
+                        <polygon
+                          key={fIdx}
+                          points={`${14 + fIdx * 20},9 ${18 + fIdx * 20},1 ${22 + fIdx * 20},9`}
+                          fill="#f8f9fa"
+                          stroke="#0a0104"
+                          strokeWidth="0.8"
+                        />
                       ))}
                     </svg>
                   </div>
 
-                  {/* CONTINUOUS LOWER JAW WITH 22 BLOOD-STAINED FANGS & DRIPPING BLOOD DROPS */}
-                  <div className="absolute -bottom-2.5 left-7 right-1 z-25 pointer-events-none select-none flex items-end justify-between">
-                    <svg viewBox="0 0 420 16" preserveAspectRatio="none" className="w-full h-4 overflow-visible">
-                      {/* Heavy Crimson Bone Arch */}
-                      <path d="M0 14 L420 14 L414 8 L0 8 Z" fill={isLife2 ? '#18040a' : '#7f0a14'} stroke={isLife2 ? '#ff1e3c' : '#dc2626'} strokeWidth="1.5" />
-                      {/* Razor Fangs Biting UP Across Entire Bottom Border with Blood Tips */}
-                      {Array.from({ length: 22 }).map((_, fIdx) => (
-                        <g key={fIdx}>
-                          <polygon
-                            points={`${14 + fIdx * 18.5},10 ${18 + fIdx * 18.5},1 ${22 + fIdx * 18.5},10`}
-                            fill="#f8f9fa"
-                            stroke="#0a0104"
-                            strokeWidth="0.8"
-                          />
-                          {/* Blood stain at tip of tooth */}
-                          <polygon
-                            points={`${16.5 + fIdx * 18.5},5 ${18 + fIdx * 18.5},1 ${19.5 + fIdx * 18.5},5`}
-                            fill="#ff1e3c"
-                          />
-                        </g>
-                      ))}
-                    </svg>
-                  </div>
-
-                  {/* Animated Blood Drops Dripping Below the Bottom Rail */}
-                  <div className="absolute -bottom-5 left-12 right-6 pointer-events-none flex justify-between z-20">
-                    {Array.from({ length: 9 }).map((_, dIdx) => (
-                      <span
-                        key={dIdx}
-                        className="w-1.5 h-2 rounded-full bg-[#ff1e3c] blood-drip-anim shadow-[0_0_6px_#ff1e3c]"
-                        style={{ animationDelay: `${(dIdx * 0.22) % 1.2}s` }}
-                      />
-                    ))}
-                  </div>
-
-                  {/* Right End Demonic Skeletal Talon & Hinge Clasp Locking the Jaws */}
-                  <div className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-9 z-30 pointer-events-none">
+                  {/* Right End Obsidian Clasp */}
+                  <div className="absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-10 z-30 pointer-events-none">
                     <svg viewBox="0 0 28 36" className="w-full h-full">
                       <polygon
-                        points="0,3 24,18 0,33 8,18"
-                        fill={isLife2 ? '#0b0409' : '#5c060e'}
-                        stroke="#ff1e3c"
+                        points="0,2 26,18 0,34 8,18"
+                        fill={isLife2 ? '#080209' : '#4a050c'}
+                        stroke={isLife2 ? '#ff1e3c' : '#ffd43b'}
                         strokeWidth="2.2"
                       />
                       <circle cx="10" cy="18" r="2.5" fill="#ff1e3c" />
-                      <circle cx="10" cy="18" r="1.2" fill="#ffd43b" />
                     </svg>
                   </div>
 
-                  {/* HP Bar Track & Boiling Hellfire Magma Fill */}
+                  {/* Armored HP Track + Delayed Damage Trail + Pitch-Black Life 2 Fill */}
                   <div
-                    className={`relative w-64 sm:w-88 md:w-[440px] h-7 rounded overflow-hidden border-2 shadow-[inset_0_2px_10px_rgba(0,0,0,1)] ${
+                    className={`relative w-72 sm:w-96 md:w-[490px] h-8 rounded overflow-hidden border-2 shadow-[inset_0_3px_12px_rgba(0,0,0,1)] ${
                       isLife2
-                        ? 'bg-[#090207] border-[#ff1e3c] shadow-[0_0_22px_rgba(255,30,60,0.7)]'
-                        : 'bg-[#180306] border-[#ff1e3c] shadow-[0_0_18px_rgba(255,77,79,0.55)]'
+                        ? 'bg-[#2a0511] border-[#ff1e3c] shadow-[0_0_28px_rgba(255,30,60,0.85)]'
+                        : isDemonKing
+                        ? 'bg-[#1a0307] border-[#ffd43b] shadow-[0_0_24px_rgba(255,42,75,0.68)]'
+                        : 'bg-[#160406] border-[#e03131] shadow-[0_0_18px_rgba(224,49,49,0.5)]'
                     }`}
                   >
+                    {/* Delayed Damage Trail Bar */}
                     <div
-                      className={`h-full transition-all duration-150 relative overflow-hidden ${
+                      className={`absolute inset-y-0 left-0 transition-all duration-500 ease-out ${
+                        isLife2 ? 'bg-[#ff1e3c]/65' : 'bg-[#ffe066]/70'
+                      }`}
+                      style={{ width: `${trailPct}%` }}
+                    />
+
+                    {/* Active HP Fill: Pitch-Black Obsidian in Life 2, Molten Crimson-Gold in Life 1 */}
+                    <div
+                      className={`relative h-full transition-all duration-150 overflow-hidden ${
                         isLife2
-                          ? 'bg-gradient-to-r from-[#020003] via-[#1f031b] via-[#3d0421] to-[#ff1e3c] border-r-2 border-[#ff1e3c]'
-                          : 'bg-gradient-to-r from-[#2b0408] via-[#7f0a14] via-[#dc2626] via-[#ff1e3c] via-[#ff922b] to-[#ffd43b]'
+                          ? 'bg-gradient-to-r from-[#000000] via-[#07030a] via-[#120412] to-[#260312] border-r-2 border-[#ff1e3c] shadow-[inset_0_0_14px_rgba(255,30,60,0.45)]'
+                          : isDemonKing
+                          ? 'bg-gradient-to-r from-[#3b030c] via-[#991b1b] via-[#ef4444] to-[#f97316] border-r-2 border-[#fff3bf]'
+                          : 'bg-gradient-to-r from-[#5c0612] via-[#b91c1c] via-[#ef4444] to-[#fbbf24] border-r-2 border-[#fff3bf]'
                       }`}
                       style={{ width: `${hpPct}%` }}
                     >
                       <div className="vip-bar-sheen" />
                       {isLife2 ? (
                         <>
-                          <div className="absolute inset-x-0 top-0 h-[2.5px] bg-[#ff1e3c]" />
-                          <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#ff1e3c]" />
+                          <div className="absolute inset-x-0 top-0 h-[2.5px] bg-gradient-to-r from-[#ff1e3c] via-[#a855f7] to-[#ff1e3c]" />
+                          <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-gradient-to-r from-[#ff1e3c] via-[#a855f7] to-[#ff1e3c]" />
+                          <div className="absolute right-0 inset-y-0 w-1 bg-[#ffffff]/80 shadow-[0_0_8px_#ff1e3c]" />
                         </>
                       ) : (
                         <>
-                          <div className="absolute inset-x-0 top-0 h-[2.5px] bg-[#ffd43b]" />
-                          <div className="absolute inset-x-0 bottom-0 h-[2px] bg-[#ff1e3c]" />
+                          <div className="absolute inset-x-0 top-0 h-[2px] bg-[#ffd43b]" />
+                          <div className="absolute inset-x-0 bottom-0 h-[2px] bg-[#991b1b]" />
                         </>
                       )}
                     </div>
-                    {/* Interior Gothic Notches */}
+
+                    {/* 10% Minor Ticks + 25%/50%/75% Phase Dividers */}
                     <div className="absolute inset-0 grid grid-cols-10 pointer-events-none">
                       {Array.from({ length: 9 }).map((_, nIdx) => (
-                        <div key={nIdx} className="border-r border-black/60" />
+                        <div key={nIdx} className="border-r border-black/55" />
+                      ))}
+                    </div>
+                    <div className="absolute inset-0 pointer-events-none">
+                      {[25, 50, 75].map((mark) => (
+                        <div
+                          key={mark}
+                          style={{ left: `${mark}%` }}
+                          className={`absolute inset-y-0 w-[1.5px] ${
+                            isLife2 ? 'bg-[#ff1e3c]/50' : 'bg-[#ffd43b]/45'
+                          }`}
+                        />
                       ))}
                     </div>
                   </div>
@@ -1288,7 +1374,7 @@ export const GameView: React.FC<GameViewProps> = ({
           <div className="pointer-events-auto flex flex-col items-end gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2">
               {(hud.runArmorFragments > 0 || hud.lootedArmorsCount > 0) && (
-                <div className="pixel-panel px-2.5 py-1.5 flex items-center gap-1 text-xs bg-[#24182e] border-[#b15cff]/60">
+                <div className="hud-glass px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs border-[#b15cff]/50">
                   <Hammer className="w-3.5 h-3.5 text-[#e599f7]" />
                   <span className="font-mono-num text-[#e599f7] font-bold">
                     {hud.runArmorFragments}
@@ -1297,26 +1383,26 @@ export const GameView: React.FC<GameViewProps> = ({
                 </div>
               )}
               {persistState.selectedHeroId === 'abyss_sovereign' && (
-                <div className="pixel-panel px-2.5 py-1.5 flex items-center gap-1 text-xs bg-[#26111b] border-[#ff2a4b]/60">
+                <div className="hud-glass px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs border-[#ff2a4b]/50">
                   <Skull className="w-3.5 h-3.5 text-[#ff4d6d]" />
                   <span className="font-mono-num text-[#ffa8a8] font-bold">{hud.runSkulls}</span>
                 </div>
               )}
-              <div className="pixel-panel px-2 sm:px-2.5 py-1.5 flex items-center gap-1 text-xs sm:text-sm bg-[#0f2433] border-[#22d3ee]/60" title="Kim cương">
-                <span className="text-xs">💎</span>
+              <div className="hud-glass px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm border-[#22d3ee]/45" title="Kim cương">
+                <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
                 <span className="font-mono-num text-[#67e8f9] font-bold">{hud.totalDiamonds}</span>
               </div>
-              <div className="pixel-panel px-2 sm:px-2.5 py-1.5 flex items-center gap-1 text-xs sm:text-sm bg-[#2b2110] border-[#fcc419]/60" title="Chìa Gacha">
-                <span className="text-xs">🔑</span>
+              <div className="hud-glass px-2 sm:px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm border-[#fcc419]/45" title="Chìa Gacha">
+                <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
                 <span className="font-mono-num text-[#ffe066] font-bold">{hud.totalGachaKeys}</span>
               </div>
-              <div className="pixel-panel px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm">
-                <span className="inline-block w-3.5 h-3.5 rounded-full bg-[#ffd43b] border border-[#0e120f]" />
-                <span className="font-mono-num text-[#ffd43b] font-bold">{hud.totalCoins}</span>
+              <div className="hud-glass px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm border-[#ffd43b]/35">
+                <span className="inline-block w-3 h-3 rounded-full bg-[#ffd43b] shadow-[0_0_6px_rgba(255,212,59,0.5)]" />
+                <span className="font-mono-num text-[#ffd43b] font-bold">{hud.totalCoins.toLocaleString()}</span>
               </div>
               <button
                 onClick={onToggleSound}
-                className="pixel-btn p-2 bg-[#37414e] text-white"
+                className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2529] text-white flex items-center justify-center"
                 title={persistState.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
                 aria-label="Âm thanh"
               >
@@ -1328,15 +1414,17 @@ export const GameView: React.FC<GameViewProps> = ({
               </button>
               <button
                 onClick={onToggleFullscreen}
-                className="pixel-btn p-2 bg-[#5f3dc4] text-white"
+                className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#3b2978] text-white flex items-center justify-center"
                 title="Toàn màn hình"
+                aria-label="Toàn màn hình"
               >
                 <Maximize2 className="w-4 h-4" />
               </button>
               <button
                 onClick={togglePause}
-                className="pixel-btn p-2 bg-[#343d36] text-white"
+                className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2621] text-white flex items-center justify-center"
                 title="Tạm dừng"
+                aria-label="Tạm dừng"
               >
                 <Pause className="w-4 h-4" />
               </button>
@@ -1344,28 +1432,30 @@ export const GameView: React.FC<GameViewProps> = ({
 
             {/* Tactical Radar */}
             <div
-              className="pointer-events-none relative w-20 h-20 sm:w-24 sm:h-24 pixel-panel bg-[#141a15]/85 overflow-hidden"
+              className="pointer-events-none relative w-22 h-22 sm:w-26 sm:h-26 hud-glass rounded-xl overflow-hidden border-[#38d9a9]/30"
               aria-label="Radar chiến thuật"
             >
+              <div className="absolute inset-2 rounded-full border border-white/[0.08]" />
+              <div className="absolute inset-6 rounded-full border border-white/[0.06]" />
               <div className="absolute inset-x-0 top-1/2 h-px bg-white/10" />
               <div className="absolute inset-y-0 left-1/2 w-px bg-white/10" />
-              <div className="absolute left-1/2 top-1/2 w-2 h-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#69db7c] border border-[#0e120f]" />
+              <div className="absolute left-1/2 top-1/2 w-2 h-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#69db7c] shadow-[0_0_6px_#69db7c]" />
               {hud.radarBlips.map((b, idx) => (
                 <div
                   key={idx}
                   className={`absolute -translate-x-1/2 -translate-y-1/2 ${
                     b.kind === 'boss'
-                      ? 'w-2.5 h-2.5 bg-[#ff4d4d] border border-[#ffd43b] rotate-45 z-10'
+                      ? 'w-2.5 h-2.5 bg-[#ff4d4d] border border-[#ffd43b] rotate-45 z-10 shadow-[0_0_8px_#ff4d4d]'
                       : b.kind === 'god_chest'
-                      ? 'w-3 h-3 bg-[#ffe066] border-2 border-white rotate-45 z-10 animate-pulse'
+                      ? 'w-2.5 h-2.5 bg-[#ffe066] border border-white rotate-45 z-10'
                       : b.kind === 'armor_loot'
-                      ? 'w-2.5 h-2.5 bg-[#e599f7] border border-[#ffd43b] rotate-45 z-10 animate-pulse'
+                      ? 'w-2.5 h-2.5 bg-[#e599f7] border border-[#ffd43b] rotate-45 z-10'
                       : b.kind === 'diamond'
                       ? 'w-2 h-2 bg-[#22d3ee] border border-white rotate-45 z-10'
                       : b.kind === 'skull'
                       ? 'w-2 h-2 rounded-full bg-[#ff2a4b] border border-white'
                       : b.kind === 'pickup'
-                      ? 'w-2 h-2 bg-[#ffd43b] border border-[#0e120f]'
+                      ? 'w-1.5 h-1.5 bg-[#ffd43b] rounded-xs'
                       : 'w-1.5 h-1.5 rounded-full bg-[#ffa8a8]/75'
                   }`}
                   style={{
@@ -1374,7 +1464,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   }}
                 />
               ))}
-              <span className="absolute bottom-0.5 right-1 text-[8px] font-mono-num text-[#9cb09e]">
+              <span className="absolute bottom-1 right-1.5 text-[8px] font-mono-num tracking-wider text-[#9cb09e]">
                 RADAR
               </span>
             </div>
@@ -1443,26 +1533,27 @@ export const GameView: React.FC<GameViewProps> = ({
 
       {/* Weapon Mode & Tactical Controls Dock ([O] Skulls, [1] Gun, [2] Sword, [3] Shield, [T] FPS, [X] Ceasefire) */}
       {hud && (
-        <div className="fixed bottom-24 right-3 sm:bottom-24 sm:right-4 z-20 flex flex-wrap items-center justify-end gap-1.5 touch-manipulation">
+        <div className="fixed bottom-[98px] sm:bottom-[104px] right-3 sm:right-4 z-20 hud-glass rounded-xl p-1.5 flex flex-wrap items-center justify-end gap-1.5 max-w-[calc(100vw-24px)] touch-manipulation shadow-xl">
           <button
             onClick={() => {
               if (!sessionRef.current) return;
               triggerSkullArmySummon(sessionRef.current, persistRef.current, callbacksRef.current);
             }}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
               (hud.allySkullsCount || 0) > 0
                 ? hud.skullCommandMode === 'guard'
-                  ? 'bg-[#12b886] text-[#111412] ring-2 ring-white'
+                  ? 'bg-[#12b886]/25 border-[#20c997] text-[#c3fae8] shadow-[0_0_12px_rgba(32,201,151,0.3)]'
                   : hud.skullCommandMode === 'hunt'
-                  ? 'bg-[#e03131] text-white ring-2 ring-white'
-                  : 'bg-[#fab005] text-[#111412] ring-2 ring-white'
-                : 'bg-[#2a151d]/90 text-[#ffa8a8]'
+                  ? 'bg-[#e03131]/25 border-[#ff6b6b] text-[#ffe3e3] shadow-[0_0_12px_rgba(255,107,107,0.3)]'
+                  : 'bg-[#fab005]/25 border-[#ffd43b] text-[#fff3bf] shadow-[0_0_12px_rgba(255,212,59,0.28)]'
+                : 'bg-[#211319]/90 border-[#ff6b6b]/30 text-[#ffa8a8] hover:border-[#ff6b6b]/60'
             }`}
             title="Thu phục đầu lâu làm đệ tử & đổi lệnh điều khiển [O]"
           >
+            <span className="tactical-kbd text-[10px] px-1 py-0">O</span>
             <Skull className="w-3.5 h-3.5" />
-            <span>
-              [O] Đệ ({hud.allySkullsCount || 0})
+            <span className="font-mono-num">
+              Đệ {hud.allySkullsCount || 0}
               {(hud.allySkullsCount || 0) > 0
                 ? hud.skullCommandMode === 'guard'
                   ? ' · Hộ vệ'
@@ -1472,89 +1563,101 @@ export const GameView: React.FC<GameViewProps> = ({
                 : ''}
             </span>
           </button>
+
           <button
             onClick={() => {
               if (!sessionRef.current) return;
               const nextView = toggleCameraViewMode(sessionRef.current);
               showToast(nextView === 'character_pov' ? 'Góc nhìn: Thứ Nhất (FPS)' : 'Góc nhìn: Toàn cảnh');
             }}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
               hud.viewMode === 'character_pov'
-                ? 'bg-[#22b8cf] text-[#111412] ring-2 ring-white'
-                : 'bg-[#1c241e]/90 text-[#99e9f2]'
+                ? 'bg-[#22b8cf]/25 border-[#66d9e8] text-[#e3fafc] shadow-[0_0_12px_rgba(34,184,207,0.3)]'
+                : 'bg-[#121916]/90 border-white/10 text-[#99e9f2] hover:border-white/25'
             }`}
             title="Chuyển sang góc nhìn thứ nhất của nhân vật [T]"
           >
+            <span className="tactical-kbd text-[10px] px-1 py-0">T</span>
             <Camera className="w-3.5 h-3.5" />
-            <span>[T] {hud.viewMode === 'character_pov' ? 'FPS' : 'Góc nhìn'}</span>
+            <span>{hud.viewMode === 'character_pov' ? 'FPS' : 'Góc nhìn'}</span>
           </button>
+
           <button
             onClick={() => {
               if (!sessionRef.current) return;
               const pausedFire = toggleCeaseFire(sessionRef.current);
               showToast(pausedFire ? 'Đã ngừng bắn [X]' : 'Đã mở hỏa lực lại [X]');
             }}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
               hud.autoFirePaused
-                ? 'bg-[#e03131] text-white ring-2 ring-white'
-                : 'bg-[#1c241e]/90 text-[#ffd43b]'
+                ? 'bg-[#e03131]/30 border-[#ff6b6b] text-[#ffe3e3] shadow-[0_0_12px_rgba(255,107,107,0.3)]'
+                : 'bg-[#121916]/90 border-white/10 text-[#ffd43b] hover:border-white/25'
             }`}
             title="Tạm ngừng hoặc tiếp tục bắn [X]"
           >
+            <span className="tactical-kbd text-[10px] px-1 py-0">X</span>
             {hud.autoFirePaused ? <PlayCircle className="w-3.5 h-3.5" /> : <PauseCircle className="w-3.5 h-3.5" />}
-            <span>[X] {hud.autoFirePaused ? 'Bắn lại' : 'Ngừng bắn'}</span>
+            <span>{hud.autoFirePaused ? 'Bắn lại' : 'Ngừng bắn'}</span>
           </button>
+
+          <div className="w-px h-5 bg-white/10 hidden sm:block" aria-hidden="true" />
+
           <button
             onClick={() => {
               if (sessionRef.current) setWeaponMode(sessionRef.current, persistRef.current, 'gun', callbacksRef.current);
             }}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
               hud.weaponMode === 'gun'
-                ? 'bg-[#f59f00] text-[#111412] ring-2 ring-white'
-                : 'bg-[#1c241e]/90 text-[#ffe066]'
+                ? 'bg-[#f59f00] border-[#fff3bf] text-[#111412] shadow-[0_0_14px_rgba(245,159,0,0.4)]'
+                : 'bg-[#121916]/90 border-white/10 text-[#ffe066] hover:border-white/25'
             }`}
             title="Đổi sang Súng ([1] hoặc [TAB])"
           >
+            <span className={`tactical-kbd text-[10px] px-1 py-0 ${hud.weaponMode === 'gun' ? 'bg-black/25 text-[#111412] border-black/20' : ''}`}>1</span>
             <Crosshair className="w-3.5 h-3.5" />
-            <span>[1] Súng</span>
+            <span>Súng</span>
           </button>
+
           <button
             onClick={() => {
               if (sessionRef.current) setWeaponMode(sessionRef.current, persistRef.current, 'sword', callbacksRef.current);
             }}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 ${
               hud.weaponMode === 'sword'
-                ? 'bg-[#ff4d6d] text-white ring-2 ring-white'
-                : 'bg-[#1c241e]/90 text-[#ffa8a8]'
+                ? 'bg-[#ff4d6d] border-[#ffc9c9] text-white shadow-[0_0_14px_rgba(255,77,109,0.4)]'
+                : 'bg-[#121916]/90 border-white/10 text-[#ffa8a8] hover:border-white/25'
             }`}
             title="Đổi sang Kiếm Cận Chiến ([2] hoặc [TAB])"
           >
+            <span className="tactical-kbd text-[10px] px-1 py-0">2</span>
             <Swords className="w-3.5 h-3.5" />
-            <span>[2] Kiếm</span>
+            <span>Kiếm</span>
           </button>
+
           <button
             onClick={() => {
               if (sessionRef.current) setWeaponMode(sessionRef.current, persistRef.current, 'shield', callbacksRef.current);
             }}
             disabled={!hud.hasShield}
-            className={`pixel-btn min-h-[38px] px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 whitespace-nowrap ${
+            className={`min-h-[36px] px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
               hud.weaponMode === 'shield'
-                ? 'bg-[#20c997] text-[#111412] ring-2 ring-white'
+                ? 'bg-[#20c997] border-[#c3fae8] text-[#111412] shadow-[0_0_14px_rgba(32,201,151,0.4)]'
                 : hud.hasShield
-                ? 'bg-[#1c241e]/90 text-[#63e6be]'
-                : 'bg-[#1c241e]/50 text-[#6c757d]'
+                ? 'bg-[#121916]/90 border-white/10 text-[#63e6be] hover:border-white/25'
+                : 'bg-[#121916]/50 border-white/5 text-[#6c757d]'
             }`}
             title={hud.hasShield ? `Bật Khiên ${hud.shieldName} ([3] hoặc [TAB])` : 'Chưa trang bị khiên'}
           >
+            <span className="tactical-kbd text-[10px] px-1 py-0">3</span>
             <Shield className="w-3.5 h-3.5" />
-            <span>[3] Khiên</span>
+            <span>Khiên</span>
           </button>
         </div>
       )}
 
-      {/* Bottom-Right 4-Button Active Skill Dock ([Q] Hero Ult, [SPACE] Vehicle Skill, [R] Gun Skill, [E] Dash) */}
+      {/* Bottom-Right Active Skill Dock ([F], [Q], [SPACE], [R], [E]) */}
       {hud && (
-        <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-end gap-2 sm:gap-2.5 touch-manipulation">
+        <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 flex items-end gap-2 touch-manipulation">
           {/* [F] Second Hero Ultimate (Abyss Sovereign) */}
           {hud.hasSecondHeroSkill && heroCfg.secondSpecialSkill && (
             <button
@@ -1563,24 +1666,26 @@ export const GameView: React.FC<GameViewProps> = ({
                   triggerHeroSecondUltimate(sessionRef.current, persistRef.current, callbacksRef.current, inputRef.current);
               }}
               disabled={hud.hero2Cd > 0}
-              className={`relative overflow-hidden pixel-btn px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center min-w-[70px] sm:min-w-[84px] touch-manipulation select-none active:scale-95 transition-transform ${
-                hud.hero2Cd > 0 ? 'bg-[#2a312c] text-[#9cb09e]' : 'bg-[#c92a2a] text-white shadow-lg'
+              className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[74px] sm:min-w-[88px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
+                hud.hero2Cd > 0
+                  ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                  : 'bg-gradient-to-b from-[#e03131] to-[#9c1c28] border-[#ffa8a8]/70 text-white shadow-[0_6px_20px_rgba(224,49,49,0.45)] hover:brightness-110'
               }`}
             >
               {hud.hero2Cd > 0 && (
                 <div
-                  className="absolute bottom-0 left-0 right-0 bg-black/45 pointer-events-none"
+                  className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
                   style={{ height: `${Math.min(100, (hud.hero2Cd / Math.max(0.1, hud.hero2MaxCd)) * 100)}%` }}
                 />
               )}
-              <div className="relative z-10 flex items-center gap-1 text-[11px] sm:text-xs font-bold">
+              <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+                <span className="tactical-kbd text-[10px] px-1 py-0">F</span>
                 <Flame className="w-3.5 h-3.5" />
-                <span>[F]</span>
               </div>
-              <span className="relative z-10 text-[9px] sm:text-[10px] truncate max-w-[66px] sm:max-w-[82px] font-semibold">
+              <span className="relative z-10 text-[9.5px] sm:text-[10px] truncate max-w-[70px] sm:max-w-[84px] font-semibold mt-1">
                 {heroCfg.secondSpecialSkill.name}
               </span>
-              <span className="relative z-10 font-mono-num text-[10px] sm:text-[11px] font-bold text-[#ffd43b]">
+              <span className="relative z-10 font-mono-num text-[10px] font-bold text-[#ffd43b] mt-0.5 tabular-nums">
                 {hud.hero2Cd > 0 ? `${hud.hero2Cd.toFixed(1)}s` : 'SẴN SÀNG'}
               </span>
             </button>
@@ -1593,24 +1698,26 @@ export const GameView: React.FC<GameViewProps> = ({
                 triggerHeroUltimate(sessionRef.current, persistRef.current, callbacksRef.current, inputRef.current);
             }}
             disabled={hud.heroCd > 0}
-            className={`relative overflow-hidden pixel-btn px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center min-w-[70px] sm:min-w-[84px] touch-manipulation select-none active:scale-95 transition-transform ${
-              hud.heroCd > 0 ? 'bg-[#2a312c] text-[#9cb09e]' : 'bg-[#7048e8] text-white shadow-lg'
+            className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[74px] sm:min-w-[88px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
+              hud.heroCd > 0
+                ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                : 'bg-gradient-to-b from-[#7950f2] to-[#5f3dc4] border-[#d0bfff]/65 text-white shadow-[0_6px_20px_rgba(121,80,242,0.45)] hover:brightness-110'
             }`}
           >
             {hud.heroCd > 0 && (
               <div
-                className="absolute bottom-0 left-0 right-0 bg-black/45 pointer-events-none"
+                className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
                 style={{ height: `${Math.min(100, (hud.heroCd / Math.max(0.1, hud.heroMaxCd)) * 100)}%` }}
               />
             )}
-            <div className="relative z-10 flex items-center gap-1 text-[11px] sm:text-xs font-bold">
+            <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+              <span className="tactical-kbd text-[10px] px-1 py-0">Q</span>
               <Shield className="w-3.5 h-3.5" />
-              <span>[Q]</span>
             </div>
-            <span className="relative z-10 text-[9px] sm:text-[10px] truncate max-w-[66px] sm:max-w-[82px] font-semibold">
+            <span className="relative z-10 text-[9.5px] sm:text-[10px] truncate max-w-[70px] sm:max-w-[84px] font-semibold mt-1">
               {heroCfg.specialSkill.name}
             </span>
-            <span className="relative z-10 font-mono-num text-[10px] sm:text-[11px] font-bold text-[#ffd43b]">
+            <span className="relative z-10 font-mono-num text-[10px] font-bold text-[#ffd43b] mt-0.5 tabular-nums">
               {hud.heroCd > 0 ? `${hud.heroCd.toFixed(1)}s` : 'SẴN SÀNG'}
             </span>
           </button>
@@ -1627,23 +1734,25 @@ export const GameView: React.FC<GameViewProps> = ({
                 );
             }}
             disabled={hud.vehCd > 0}
-            className={`relative overflow-hidden pixel-btn px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center min-w-[72px] sm:min-w-[88px] touch-manipulation select-none active:scale-95 transition-transform ${
-              hud.vehCd > 0 ? 'bg-[#2a312c] text-[#9cb09e]' : 'bg-[#2f9e44] text-white shadow-lg'
+            className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[76px] sm:min-w-[92px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
+              hud.vehCd > 0
+                ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                : 'bg-gradient-to-b from-[#2f9e44] to-[#237032] border-[#8ce99a]/65 text-white shadow-[0_6px_20px_rgba(47,158,68,0.4)] hover:brightness-110'
             }`}
           >
             {hud.vehCd > 0 && (
               <div
-                className="absolute bottom-0 left-0 right-0 bg-black/45 pointer-events-none"
+                className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
                 style={{ height: `${Math.min(100, (hud.vehCd / Math.max(0.1, hud.vehMaxCd)) * 100)}%` }}
               />
             )}
-            <div className="relative z-10 flex items-center gap-1 text-[11px] sm:text-xs font-bold">
-              <span>[SPACE]</span>
+            <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+              <span className="tactical-kbd text-[10px] px-1.5 py-0">SPACE</span>
             </div>
-            <span className="relative z-10 text-[9px] sm:text-[10px] truncate max-w-[68px] sm:max-w-[84px] font-semibold">
+            <span className="relative z-10 text-[9.5px] sm:text-[10px] truncate max-w-[72px] sm:max-w-[88px] font-semibold mt-1">
               {vehStats.veh.specialSkill.name}
             </span>
-            <span className="relative z-10 font-mono-num text-[10px] sm:text-[11px] font-bold text-[#ffe066]">
+            <span className="relative z-10 font-mono-num text-[10px] font-bold text-[#ffe066] mt-0.5 tabular-nums">
               {hud.vehCd > 0 ? `${hud.vehCd.toFixed(1)}s` : 'SẴN SÀNG'}
             </span>
           </button>
@@ -1660,24 +1769,26 @@ export const GameView: React.FC<GameViewProps> = ({
                 );
             }}
             disabled={hud.gunSkillCd > 0}
-            className={`relative overflow-hidden pixel-btn px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center min-w-[72px] sm:min-w-[88px] touch-manipulation select-none active:scale-95 transition-transform ${
-              hud.gunSkillCd > 0 ? 'bg-[#2a312c] text-[#9cb09e]' : 'bg-[#e67700] text-white shadow-lg'
+            className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[76px] sm:min-w-[92px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
+              hud.gunSkillCd > 0
+                ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                : 'bg-gradient-to-b from-[#f08c00] to-[#c96a00] border-[#ffd8a8]/70 text-white shadow-[0_6px_20px_rgba(240,140,0,0.4)] hover:brightness-110'
             }`}
           >
             {hud.gunSkillCd > 0 && (
               <div
-                className="absolute bottom-0 left-0 right-0 bg-black/45 pointer-events-none"
+                className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
                 style={{ height: `${Math.min(100, (hud.gunSkillCd / Math.max(0.1, hud.gunSkillMaxCd)) * 100)}%` }}
               />
             )}
-            <div className="relative z-10 flex items-center gap-1 text-[11px] sm:text-xs font-bold">
+            <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+              <span className="tactical-kbd text-[10px] px-1 py-0">R</span>
               <Crosshair className="w-3.5 h-3.5" />
-              <span>[R]</span>
             </div>
-            <span className="relative z-10 text-[9px] sm:text-[10px] truncate max-w-[68px] sm:max-w-[84px] font-semibold">
+            <span className="relative z-10 text-[9.5px] sm:text-[10px] truncate max-w-[72px] sm:max-w-[88px] font-semibold mt-1">
               {gunStats.isEmpty ? 'Chưa gắn súng' : gunStats.gun.activeSkill.name}
             </span>
-            <span className="relative z-10 font-mono-num text-[10px] sm:text-[11px] font-bold text-[#fff3bf]">
+            <span className="relative z-10 font-mono-num text-[10px] font-bold text-[#fff3bf] mt-0.5 tabular-nums">
               {hud.gunSkillCd > 0 ? `${hud.gunSkillCd.toFixed(1)}s` : 'SẴN SÀNG'}
             </span>
           </button>
@@ -1688,55 +1799,131 @@ export const GameView: React.FC<GameViewProps> = ({
               if (sessionRef.current) triggerDash(sessionRef.current, persistRef.current, inputRef.current);
             }}
             disabled={hud.dashCd > 0}
-            className={`relative overflow-hidden pixel-btn px-2.5 sm:px-3 py-2 sm:py-2.5 flex flex-col items-center min-w-[62px] sm:min-w-[72px] touch-manipulation select-none active:scale-95 transition-transform ${
+            className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[66px] sm:min-w-[76px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
               hud.dashCd > 0
-                ? 'bg-[#2a312c] text-[#9cb09e]'
-                : 'bg-gradient-to-b from-[#74c0fc] to-[#228be6] text-[#0b0d0c] shadow-lg font-bold'
+                ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                : 'bg-gradient-to-b from-[#4dabf7] to-[#1c7ed6] border-[#d0ebff]/75 text-[#08121c] shadow-[0_6px_20px_rgba(34,139,230,0.45)] font-bold hover:brightness-110'
             }`}
           >
             {hud.dashCd > 0 && (
               <div
-                className="absolute bottom-0 left-0 right-0 bg-black/45 pointer-events-none"
+                className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
                 style={{ height: `${Math.min(100, (hud.dashCd / Math.max(0.1, hud.dashMaxCd)) * 100)}%` }}
               />
             )}
-            <div className="relative z-10 flex items-center gap-1 text-[11px] sm:text-xs font-bold">
+            <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+              <span className="tactical-kbd text-[10px] px-1 py-0 bg-black/25 text-white border-white/20">E</span>
               <Zap className="w-3.5 h-3.5" />
-              <span>[E]</span>
             </div>
-            <span className="relative z-10 text-[9px] sm:text-[10px] font-bold">LƯỚT</span>
-            <span className="relative z-10 font-mono-num text-[10px] sm:text-[11px] font-bold">
+            <span className="relative z-10 text-[9.5px] sm:text-[10px] font-bold mt-1">LƯỚT</span>
+            <span className="relative z-10 font-mono-num text-[10px] font-bold mt-0.5 tabular-nums">
               {hud.dashCd > 0 ? `${hud.dashCd.toFixed(1)}s` : 'SẴN SÀNG'}
             </span>
           </button>
         </div>
       )}
 
+      {/* Bottom Tank Command Bar: [C] Hatch Stance Toggle + 5 Unique Tank Special Skills ([4]-[8]) */}
+      {hud && hud.isTank && hud.tankSkills && hud.tankSkills.length > 0 && (
+        <div className="fixed bottom-[154px] left-1/2 -translate-x-1/2 lg:bottom-3.5 lg:left-[160px] lg:translate-x-0 z-20 hud-glass rounded-xl p-1.5 flex flex-wrap items-end justify-center lg:justify-start gap-1.5 max-w-[calc(100vw-16px)] touch-manipulation shadow-xl">
+          {/* [C] Hatch Stance Toggle: Chui vô xe tăng vs Ngó lên dùng sức mạnh & súng */}
+          <button
+            onClick={() => {
+              if (sessionRef.current) {
+                toggleTankHatch(sessionRef.current, persistRef.current, callbacksRef.current);
+              }
+            }}
+            className={`rounded-lg px-2.5 py-1.5 flex flex-col items-center min-w-[82px] sm:min-w-[96px] touch-manipulation select-none cursor-pointer active:scale-95 transition-all border ${
+              hud.tankHatchOpen
+                ? 'bg-gradient-to-b from-[#f59f00] to-[#d9480f] text-white border-[#ffe066]/80 shadow-[0_0_14px_rgba(255,212,59,0.45)]'
+                : 'bg-gradient-to-b from-[#1971c2] to-[#0b3d6e] text-white border-[#74c0fc]/80 shadow-[0_0_14px_rgba(34,184,207,0.4)]'
+            }`}
+            title="Chuyển tư thế: Chui vô trong (Giáp tối đa + Pháo tăng) hoặc Ngó lên (Dùng Sức mạnh & Súng cá nhân)"
+          >
+            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-black leading-none">
+              <span className="tactical-kbd text-[9.5px] px-1 py-0">C</span>
+              <span>{hud.tankHatchOpen ? 'NGÓ LÊN' : 'CHUI VÔ'}</span>
+            </div>
+            <span className="text-[9px] font-semibold mt-1 whitespace-nowrap">
+              {hud.tankHatchOpen ? 'Sức Mạnh & Súng' : 'Pháo & Siêu Giáp'}
+            </span>
+          </button>
+
+          {/* 5 Tank Unique Special Skills ([4] - [8]) */}
+          {hud.tankSkills.map((ts, idx) => {
+            const onCd = ts.cd > 0;
+            const pct = onCd ? Math.min(100, (ts.cd / Math.max(0.1, ts.maxCd)) * 100) : 0;
+            return (
+              <button
+                key={ts.id}
+                onClick={() => {
+                  if (sessionRef.current) {
+                    triggerTankActiveSkill(
+                      sessionRef.current,
+                      persistRef.current,
+                      inputRef.current,
+                      idx,
+                      callbacksRef.current
+                    );
+                  }
+                }}
+                disabled={onCd}
+                style={{
+                  borderColor: onCd ? 'rgba(255,255,255,0.1)' : `${ts.color}aa`,
+                  backgroundColor: onCd ? 'rgba(18, 24, 21, 0.88)' : 'rgba(14, 22, 27, 0.94)',
+                  boxShadow: onCd ? undefined : `0 0 12px ${ts.color}38`,
+                }}
+                className={`relative overflow-hidden rounded-lg border px-2 py-1.5 flex flex-col items-center min-w-[64px] sm:min-w-[74px] touch-manipulation select-none cursor-pointer active:scale-95 transition-all ${
+                  onCd ? 'text-[#8e9e91] cursor-not-allowed' : 'text-white hover:brightness-110'
+                }`}
+                title={`[${idx + 4}] ${ts.name}: ${ts.summary}`}
+              >
+                {onCd && (
+                  <div
+                    className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
+                    style={{ height: `${pct}%` }}
+                  />
+                )}
+                <div className="relative z-10 text-[10px] font-black leading-none" style={{ color: onCd ? '#adb5bd' : ts.color }}>
+                  [{idx + 4}]
+                </div>
+                <span className="relative z-10 text-[9px] font-bold truncate max-w-[60px] sm:max-w-[70px] mt-0.5">
+                  {ts.name}
+                </span>
+                <span className="relative z-10 font-mono-num text-[9.5px] font-bold text-[#ffd43b] tabular-nums">
+                  {onCd ? `${ts.cd.toFixed(1)}s` : 'SẴN'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 pixel-panel px-4 py-1.5 bg-[#1e2920] text-[#ffe066] text-xs sm:text-sm font-bold whitespace-nowrap shadow-xl">
+        <div className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 hud-glass rounded-xl border border-[#ffd43b]/45 px-4 py-2 text-[#ffe066] text-xs sm:text-sm font-bold whitespace-nowrap shadow-2xl">
           {toastMsg}
         </div>
       )}
 
       {/* Level-Up & God Chest Skill Modal with 1★–10★ Colored Tier Frames & Random Perks */}
       {levelUpState && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-30 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div className="fixed inset-0 bg-black/82 backdrop-blur-md z-30 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
           <div
             className={`w-full max-w-4xl pixel-panel p-4 sm:p-6 flex flex-col gap-4 my-auto ${
               levelUpState.isGodChest
-                ? 'border-4 border-[#ffe066] bg-gradient-to-b from-[#2f1a47] via-[#1b1228] to-[#120d1a] shadow-[0_0_40px_rgba(255,224,102,0.45)]'
+                ? 'border-[#ffe066]/80 bg-gradient-to-b from-[#2b1742] via-[#171024] to-[#0f0b17] shadow-[0_0_45px_rgba(255,224,102,0.38)]'
                 : ''
             }`}
           >
-            <div className="text-center border-b border-white/10 pb-3">
+            <div className="text-center border-b border-white/10 pb-3.5">
               <div
-                className={`text-xs font-bold ${
-                  levelUpState.isGodChest ? 'text-[#ffe066] tracking-widest' : 'text-[#74c0fc]'
+                className={`text-[11px] font-mono-num font-bold uppercase tracking-widest ${
+                  levelUpState.isGodChest ? 'text-[#ffe066]' : 'text-[#74c0fc]'
                 }`}
               >
                 {levelUpState.isGodChest
-                  ? '🌟 KHO BÁU RƯƠNG THẦN · CHỌN NÂNG CẤP 4★ – 10★!'
+                  ? 'KHO BÁU RƯƠNG THẦN · CHỌN NÂNG CẤP 4★ – 10★'
                   : 'THĂNG CẤP · BẢN NÂNG CẤP 1★ – 10★'}
               </div>
               <h2 className="font-arcade text-xl sm:text-2xl text-[#ffd43b] font-bold mt-1">
@@ -1744,11 +1931,11 @@ export const GameView: React.FC<GameViewProps> = ({
                   ? 'RƯƠNG THẦN KỲ BÍ'
                   : `CHỌN KỸ NĂNG — LV ${levelUpState.level}`}
               </h2>
-              <div className="text-xs text-[#b5c7b7] mt-0.5">
+              <p className="text-xs text-[#b5c7b7] mt-1 max-w-2xl mx-auto">
                 {levelUpState.isGodChest
-                  ? 'Rương Thần ban tặng 3 kỹ năng 4★–5★ (cực hiếm 6★–10★ tùy nhân phẩm). Nhấn 1, 2, 3 để nhận!'
-                  : 'Trước khi hạ Boss 1 chỉ mở 1★–2★; hạ Boss 1 sẽ mở khóa 5★ và hiếm 6★–10★! Nhấn 1, 2, 3 để chọn.'}
-              </div>
+                  ? 'Rương Thần ban tặng 3 kỹ năng 4★–5★ (cực hiếm 6★–10★ tùy nhân phẩm). Nhấn phím 1, 2, 3 để nhận.'
+                  : 'Trước khi hạ Boss 1 chỉ mở 1★–2★; hạ Boss 1 sẽ mở khóa 5★ và hiếm 6★–10★. Nhấn phím 1, 2, 3 để chọn.'}
+              </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
@@ -1762,6 +1949,7 @@ export const GameView: React.FC<GameViewProps> = ({
                 const isExclusive = !!sk.heroExclusive;
                 const totalStarSlots = starTier > 5 ? 10 : 5;
                 const emptyStars = Math.max(0, totalStarSlots - starTier);
+                const isActivePreview = previewOfferIdx === idx;
 
                 return (
                   <button
@@ -1769,21 +1957,20 @@ export const GameView: React.FC<GameViewProps> = ({
                     onMouseEnter={() => setPreviewOfferIdx(idx)}
                     onFocus={() => setPreviewOfferIdx(idx)}
                     onClick={() => handleSelectLevelSkill(offer)}
-                    className={`pixel-btn text-left p-4 flex flex-col justify-between gap-3 transition-transform hover:-translate-y-1 ${
-                      previewOfferIdx === idx ? 'ring-2 ring-white' : ''
+                    className={`rounded-xl text-left p-4 flex flex-col justify-between gap-3 cursor-pointer transition-all duration-150 hover:-translate-y-1 ${
+                      isActivePreview ? 'ring-2 ring-white/90' : ''
                     }`}
                     style={{
                       background: tierMeta.bgGradient,
-                      borderColor: tierMeta.borderColor,
-                      borderWidth: '3px',
-                      boxShadow: `${tierMeta.glowShadow}, 0 5px 0 #0e120f`,
+                      border: `1.5px solid ${tierMeta.borderColor}`,
+                      boxShadow: `${tierMeta.glowShadow}, inset 0 1px 0 rgba(255,255,255,0.16)`,
                     }}
                   >
                     <div>
                       {/* Star Tier Banner */}
                       <div
-                        className="flex items-center justify-between gap-2 pb-2 mb-2 border-b"
-                        style={{ borderColor: `${tierMeta.borderColor}44` }}
+                        className="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b"
+                        style={{ borderColor: `${tierMeta.borderColor}40` }}
                       >
                         <div className="flex items-center gap-1 min-w-0">
                           <span className="text-xs tracking-tight truncate" style={{ color: tierMeta.borderColor }}>
@@ -1803,7 +1990,7 @@ export const GameView: React.FC<GameViewProps> = ({
                         <span className="font-bold" style={{ color: sk.color }}>
                           {isExclusive ? `ĐỘC QUYỀN · ${sk.tag}` : sk.tag}
                         </span>
-                        <span className="font-mono-num font-bold text-[#ffd43b]">
+                        <span className="font-mono-num font-bold text-[#ffd43b] tabular-nums">
                           {curLv === 0 ? `MỚI → LV.${nextLv}` : `LV.${curLv} → ${nextLv}`}
                         </span>
                       </div>
@@ -1812,7 +1999,7 @@ export const GameView: React.FC<GameViewProps> = ({
                       <p className="text-xs sm:text-[13px] text-[#dce8dc] leading-relaxed">{sk.desc}</p>
 
                       {/* Rolled Random Perk Box */}
-                      <div className="mt-2.5 rounded p-2 border border-[#69db7c]/45 bg-[#112418]/80">
+                      <div className="mt-2.5 rounded-lg p-2.5 border border-[#69db7c]/35 bg-[#0e1e14]/80">
                         <div className="text-[11px] font-bold text-[#69db7c]">
                           + PERK RIÊNG: {offer.perk.label}
                         </div>
@@ -1821,10 +2008,10 @@ export const GameView: React.FC<GameViewProps> = ({
 
                       {/* Star Tier Bonus Box */}
                       <div
-                        className="mt-2 rounded p-2 border"
+                        className="mt-2 rounded-lg p-2.5 border"
                         style={{
-                          backgroundColor: 'rgba(10, 14, 11, 0.55)',
-                          borderColor: `${tierMeta.borderColor}66`,
+                          backgroundColor: 'rgba(10, 14, 11, 0.6)',
+                          borderColor: `${tierMeta.borderColor}55`,
                         }}
                       >
                         <div className="text-[11px] font-bold" style={{ color: tierMeta.accentColor }}>
@@ -1837,11 +2024,14 @@ export const GameView: React.FC<GameViewProps> = ({
                     </div>
 
                     <div
-                      className="flex items-center justify-between text-xs font-bold pt-2 border-t"
-                      style={{ color: tierMeta.accentColor, borderColor: `${tierMeta.borderColor}44` }}
+                      className="flex items-center justify-between text-xs font-bold pt-2.5 border-t"
+                      style={{ color: tierMeta.accentColor, borderColor: `${tierMeta.borderColor}40` }}
                     >
-                      <span>[{idx + 1}] CHỌN THẺ NÀY</span>
-                      <span className="font-mono-num text-[11px] text-[#b7c7b9]">Max {maxCap}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="tactical-kbd text-[10px] px-1.5 py-0">{idx + 1}</span>
+                        <span>CHỌN THẺ NÀY</span>
+                      </span>
+                      <span className="font-mono-num text-[11px] text-[#b7c7b9] tabular-nums">Max {maxCap}</span>
                     </div>
                   </button>
                 );
@@ -1850,19 +2040,19 @@ export const GameView: React.FC<GameViewProps> = ({
 
             {/* Live Skill Simulation Box below Offer Cards */}
             {levelUpState.choices.length > 0 && (
-              <div className="border-t border-white/15 pt-3 space-y-2">
+              <div className="pixel-panel-soft p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-bold text-[#ffe066]">
                     Mô phỏng trước khi chọn:{' '}
                     {(levelUpState.choices[previewOfferIdx] || levelUpState.choices[0]).skill.name}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {levelUpState.choices.map((ch, idx) => (
+                    {levelUpState.choices.map((_ch, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setPreviewOfferIdx(idx)}
-                        className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
                           previewOfferIdx === idx
                             ? 'bg-[#ffd43b] text-[#111412]'
                             : 'bg-[#1a221d] text-[#c7d6c8] hover:bg-[#243129]'
@@ -1916,66 +2106,71 @@ export const GameView: React.FC<GameViewProps> = ({
 
       {/* Pause / Game Over Modal */}
       {endModal && hud && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-30 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md max-h-[90vh] pixel-panel p-4 sm:p-5 text-center flex flex-col gap-3.5 my-auto">
-            <h2 className="font-arcade text-xl sm:text-2xl text-[#ffd43b] font-bold shrink-0">
-              {endModal === 'paused' ? 'TẠM DỪNG' : 'KẾT THÚC TRẬN ĐẤU'}
-            </h2>
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-30 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] pixel-panel p-5 sm:p-6 text-center flex flex-col gap-4 my-auto">
+            <div className="border-b border-white/10 pb-3">
+              <div className="text-[11px] font-mono-num uppercase tracking-widest text-[#9cb09e]">
+                {endModal === 'paused' ? 'CHIẾN DỊCH ĐANG TẠM DỪNG' : 'BÁO CÁO CHIẾN TRƯỜNG'}
+              </div>
+              <h2 className="font-arcade text-2xl sm:text-3xl text-[#ffd43b] font-bold mt-0.5">
+                {endModal === 'paused' ? 'TẠM DỪNG' : 'KẾT THÚC TRẬN ĐẤU'}
+              </h2>
+            </div>
 
-            <div className="bg-[#1b221d] border-2 border-[#0e120f] rounded p-3 text-xs sm:text-sm space-y-1.5 text-left font-mono-num shrink-0">
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Thời gian sống sót:</span>
-                <span className="text-white font-bold">{formatTimer(hud.elapsed)}</span>
+            <div className="grid grid-cols-2 gap-2.5 text-left font-mono-num shrink-0">
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Thời gian sống sót</div>
+                <div className="text-sm sm:text-base font-bold text-white">{formatTimer(hud.elapsed)}</div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Cấp độ / Wave:</span>
-                <span className="text-[#74c0fc] font-bold">
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Cấp độ / Wave</div>
+                <div className="text-sm sm:text-base font-bold text-[#74c0fc]">
                   LV.{hud.level} · WAVE {hud.wave}
-                </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Quái / Boss đã hạ:</span>
-                <span className="text-[#ff8787] font-bold">
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Quái / Boss đã hạ</div>
+                <div className="text-sm sm:text-base font-bold text-[#ff8787]">
                   {hud.kills} Quái · {hud.bossKills} Boss
-                </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Xu kiếm được:</span>
-                <span className="text-[#ffd43b] font-bold">+{hud.runCoins} XU</span>
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Xu thu được</div>
+                <div className="text-sm sm:text-base font-bold text-[#ffd43b]">+{hud.runCoins.toLocaleString()} XU</div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Kim cương / Chìa Gacha:</span>
-                <span className="text-[#67e8f9] font-bold">
-                  +{hud.runDiamonds} 💎 · +{hud.runGachaKeys} 🔑
-                </span>
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Kim Cương / Chìa</div>
+                <div className="text-sm font-bold text-[#67e8f9]">
+                  +{hud.runDiamonds} KC · +{hud.runGachaKeys} Chìa
+                </div>
+              </div>
+              <div className="pixel-panel-soft p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Mảnh Giáp / Giáp Boss</div>
+                <div className="text-sm font-bold text-[#e599f7]">
+                  +{hud.runArmorFragments} Mảnh · +{hud.lootedArmorsCount} Giáp
+                </div>
               </div>
               {persistState.selectedHeroId === 'abyss_sovereign' && (
-                <div className="flex justify-between">
-                  <span className="text-[#9cb09e]">Đầu lâu thu thập:</span>
-                  <span className="text-[#ff4d6d] font-bold">+{hud.runSkulls} ĐẦU LÂU</span>
+                <div className="col-span-2 pixel-panel-soft p-2.5 flex items-center justify-between">
+                  <span className="text-xs text-[#9cb09e]">Đầu lâu thu thập:</span>
+                  <span className="text-sm font-bold text-[#ff4d6d]">+{hud.runSkulls} ĐẦU LÂU</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span className="text-[#9cb09e]">Mảnh Rèn Giáp / Giáp Boss:</span>
-                <span className="text-[#e599f7] font-bold">
-                  +{hud.runArmorFragments} Mảnh · +{hud.lootedArmorsCount} Giáp
-                </span>
-              </div>
             </div>
 
             {hud.activeSkills.length > 0 && (
-              <div className="bg-[#161c17] border border-white/10 rounded p-2.5 text-left flex flex-col min-h-0 overflow-hidden">
-                <div className="text-[11px] text-[#9cb09e] font-bold mb-1.5 shrink-0 flex items-center justify-between">
-                  <span>KỸ NĂNG ĐÃ SỞ HỮU ({hud.activeSkills.length}):</span>
-                  <span className="text-[10px] text-[#74c0fc]">Cuộn để xem thêm ↕</span>
+              <div className="pixel-panel-soft p-3 text-left flex flex-col min-h-0 overflow-hidden">
+                <div className="text-[11px] text-[#9cb09e] font-bold mb-2 shrink-0 flex items-center justify-between">
+                  <span>KỸ NĂNG ĐÃ SỞ HỮU ({hud.activeSkills.length})</span>
+                  <span className="text-[10px] text-[#74c0fc]">Cuộn để xem thêm</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 overflow-y-auto max-h-[28vh] sm:max-h-[34vh] pr-1">
+                <div className="flex flex-wrap gap-1.5 overflow-y-auto custom-scroll max-h-[26vh] pr-1">
                   {hud.activeSkills.map((sk) => {
                     const stMeta = SKILL_STAR_TIERS[sk.starTier] || SKILL_STAR_TIERS[1];
                     return (
                       <span
                         key={sk.id}
-                        className="px-2 py-0.5 text-[10px] font-bold text-[#111412] rounded border-2"
+                        className="px-2 py-0.5 text-[10px] font-bold text-[#111412] rounded border"
                         style={{ backgroundColor: sk.color, borderColor: stMeta.borderColor }}
                       >
                         {sk.starTier}★ {sk.name} Lv.{sk.lv}
@@ -1990,7 +2185,7 @@ export const GameView: React.FC<GameViewProps> = ({
               {endModal === 'paused' && (
                 <button
                   onClick={togglePause}
-                  className="pixel-btn flex-1 py-2.5 px-4 bg-[#51cf66] text-[#111412] font-bold text-sm flex items-center justify-center gap-1.5"
+                  className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#51cf66] text-[#111412] font-bold text-sm flex items-center justify-center gap-1.5"
                 >
                   <Play className="w-4 h-4 fill-[#111412]" />
                   <span>TIẾP TỤC</span>
@@ -2012,7 +2207,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   }
                   initSession();
                 }}
-                className="pixel-btn flex-1 py-2.5 px-4 bg-[#ffd43b] text-[#111412] font-bold text-sm flex items-center justify-center gap-1.5"
+                className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#ffd43b] text-[#111412] font-bold text-sm flex items-center justify-center gap-1.5"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>CHƠI LẠI</span>
@@ -2031,7 +2226,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     endModal === 'paused' && sess ? sess.runGachaKeys : 0
                   );
                 }}
-                className="pixel-btn flex-1 py-2.5 px-4 bg-[#495057] text-white font-bold text-sm"
+                className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#2e383c] text-white font-bold text-sm"
               >
                 VỀ SẢNH
               </button>

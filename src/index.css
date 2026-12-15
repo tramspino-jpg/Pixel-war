@@ -2,10 +2,12 @@
 
 @layer base {
   :root {
-    --bg-dark: #0e1416;
-    --panel-bg: rgba(24, 33, 32, 0.92);
-    --panel-elevated: rgba(36, 49, 46, 0.94);
-    --panel-border: #0a0e0d;
+    --bg-dark: #090d0f;
+    --panel-bg: rgba(17, 24, 26, 0.9);
+    --panel-soft: rgba(13, 19, 21, 0.78);
+    --panel-elevated: rgba(26, 36, 38, 0.94);
+    --panel-border: rgba(255, 255, 255, 0.11);
+    --panel-border-dark: #070a0b;
     --accent-yellow: #ffd43b;
     --accent-gold: #fab005;
   }
@@ -24,26 +26,35 @@
     width: 100%;
     height: 100%;
     background-color: var(--bg-dark);
-    color: #f4f7f2;
+    color: #eef3ef;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow: hidden;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  [role='button']:focus-visible {
+    outline: 2px solid var(--accent-yellow);
+    outline-offset: 2px;
   }
 }
 
 .lobby-aurora-bg {
   background:
-    radial-gradient(circle at 18% 15%, rgba(64, 192, 87, 0.16), transparent 42%),
-    radial-gradient(circle at 82% 20%, rgba(151, 117, 250, 0.18), transparent 44%),
-    radial-gradient(circle at 52% 85%, rgba(255, 107, 107, 0.14), transparent 48%),
-    linear-gradient(160deg, #0b1114 0%, #121c1d 48%, #15121d 100%);
+    radial-gradient(ellipse 65% 50% at 15% 10%, rgba(34, 184, 207, 0.11), transparent 55%),
+    radial-gradient(ellipse 60% 50% at 85% 15%, rgba(255, 212, 59, 0.09), transparent 55%),
+    radial-gradient(ellipse 70% 55% at 50% 95%, rgba(156, 54, 181, 0.14), transparent 60%),
+    linear-gradient(165deg, #080c0e 0%, #0e1619 48%, #100d17 100%);
   position: relative;
 }
 
 .lobby-grid-overlay {
   background-image:
-    linear-gradient(rgba(255, 212, 59, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 212, 59, 0.035) 1px, transparent 1px);
-  background-size: 40px 40px;
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 44px 44px;
 }
 
 .font-arcade {
@@ -55,41 +66,100 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* === ELEVATED DARK-FANTASY GLASS & TACTILE SURFACES === */
 .pixel-panel {
   background: var(--panel-bg);
-  border: 3px solid var(--panel-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.45), 0 5px 0 var(--panel-border);
-  border-radius: 8px;
+  border: 1.5px solid var(--panel-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 14px 36px rgba(0, 0, 0, 0.52);
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+}
+
+.pixel-panel-soft {
+  background: var(--panel-soft);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+}
+
+.hud-glass {
+  background: rgba(11, 16, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+}
+
+.tactical-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom-width: 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .pixel-btn {
-  border: 2.5px solid var(--panel-border);
-  box-shadow: 0 4px 0 var(--panel-border);
-  border-radius: 6px;
-  transition: transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.1s ease, filter 0.12s ease;
+  border: 1.5px solid rgba(0, 0, 0, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 3px 0 rgba(5, 8, 9, 0.9),
+    0 6px 14px rgba(0, 0, 0, 0.28);
+  border-radius: 9px;
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms ease,
+    filter 140ms ease,
+    border-color 140ms ease;
   cursor: pointer;
 }
 
 .pixel-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
-  transform: translateY(-1px);
-  box-shadow: 0 5px 0 var(--panel-border);
+  filter: brightness(1.08);
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 4.5px 0 rgba(5, 8, 9, 0.92),
+    0 10px 20px rgba(0, 0, 0, 0.38);
 }
 
 .pixel-btn:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--panel-border);
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 1px 0 rgba(5, 8, 9, 0.95);
 }
 
 .pixel-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
 .play-cta {
-  background: linear-gradient(180deg, #ffe066 0%, #f59f00 100%);
-  color: #141714;
-  box-shadow: 0 0 28px rgba(255, 212, 59, 0.35), 0 5px 0 var(--panel-border);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffe066 0%, #f59f00 55%, #e67700 100%);
+  color: #121512;
+  border-color: rgba(255, 243, 191, 0.75);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 0 28px rgba(255, 212, 59, 0.32),
+    0 4px 0 #7c4400;
+}
+
+.play-cta:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
+    0 0 38px rgba(255, 212, 59, 0.5),
+    0 5px 0 #7c4400;
 }
 
 .pixel-canvas {
@@ -98,19 +168,27 @@
 }
 
 .custom-scroll::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 .custom-scroll::-webkit-scrollbar-track {
-  background: #171d18;
-  border-radius: 4px;
+  background: rgba(12, 17, 18, 0.65);
+  border-radius: 999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: #465949;
-  border-radius: 4px;
+  background: rgba(125, 149, 137, 0.42);
+  border-radius: 999px;
 }
 .custom-scroll::-webkit-scrollbar-thumb:hover {
-  background: #5b725f;
+  background: rgba(255, 212, 59, 0.6);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* === VIP PLAYER BAR & SHIMMER (GPU Compositor Only) === */
@@ -312,44 +390,55 @@ textarea {
 
 /* === HERO SPECIFIC TIERED VIP HEALTH BAR STYLING === */
 .hero-hud-warrior {
-  background: linear-gradient(135deg, rgba(20, 24, 27, 0.96) 0%, rgba(36, 42, 47, 0.95) 55%, rgba(18, 20, 22, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(17, 21, 24, 0.94) 0%, rgba(32, 38, 43, 0.92) 55%, rgba(14, 17, 20, 0.95) 100%);
   border: 2px solid #868e96;
-  box-shadow: inset 0 1px 0 rgba(222, 226, 230, 0.2), 0 6px 20px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 0 rgba(222, 226, 230, 0.2), 0 8px 22px rgba(0, 0, 0, 0.7);
 }
 
 .hero-hud-wizard {
-  background: linear-gradient(135deg, rgba(19, 13, 33, 0.97) 0%, rgba(38, 20, 64, 0.95) 55%, rgba(15, 10, 28, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(18, 12, 32, 0.95) 0%, rgba(36, 19, 61, 0.93) 55%, rgba(14, 9, 26, 0.96) 100%);
   border: 2px solid #9775fa;
-  box-shadow: inset 0 1px 0 rgba(229, 153, 247, 0.35), 0 0 16px rgba(151, 117, 250, 0.3), 0 6px 22px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(229, 153, 247, 0.35), 0 0 18px rgba(151, 117, 250, 0.32), 0 8px 24px rgba(0, 0, 0, 0.75);
 }
 
 .hero-hud-ranger {
-  background: linear-gradient(135deg, rgba(9, 26, 15, 0.97) 0%, rgba(18, 48, 29, 0.95) 55%, rgba(7, 20, 12, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(8, 24, 14, 0.95) 0%, rgba(16, 45, 27, 0.93) 55%, rgba(6, 18, 11, 0.96) 100%);
   border: 2px solid #40c057;
-  box-shadow: inset 0 1px 0 rgba(140, 233, 154, 0.35), 0 0 18px rgba(64, 192, 87, 0.3), 0 6px 22px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(140, 233, 154, 0.35), 0 0 18px rgba(64, 192, 87, 0.3), 0 8px 24px rgba(0, 0, 0, 0.75);
 }
 
 .hero-hud-thief {
-  background: linear-gradient(135deg, rgba(20, 10, 26, 0.97) 0%, rgba(42, 14, 52, 0.95) 55%, rgba(13, 6, 18, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(19, 9, 25, 0.95) 0%, rgba(40, 13, 49, 0.93) 55%, rgba(12, 5, 17, 0.96) 100%);
   border: 2px solid #da77f2;
-  box-shadow: inset 0 1px 0 rgba(247, 131, 172, 0.35), 0 0 20px rgba(218, 119, 242, 0.35), 0 6px 24px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 1px 0 rgba(247, 131, 172, 0.35), 0 0 20px rgba(218, 119, 242, 0.35), 0 8px 24px rgba(0, 0, 0, 0.8);
 }
 
 .hero-hud-paladin {
-  background: linear-gradient(135deg, rgba(38, 26, 8, 0.97) 0%, rgba(71, 48, 14, 0.95) 55%, rgba(26, 17, 5, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(35, 24, 7, 0.95) 0%, rgba(68, 45, 13, 0.93) 55%, rgba(24, 15, 4, 0.96) 100%);
   border: 2px solid #fcc419;
   box-shadow: inset 0 1px 0 rgba(255, 243, 191, 0.5), 0 0 24px rgba(252, 196, 25, 0.4), 0 8px 26px rgba(0, 0, 0, 0.85);
 }
 
 .hero-hud-celestial_god {
-  background: linear-gradient(135deg, rgba(10, 25, 36, 0.97) 0%, rgba(19, 53, 74, 0.95) 50%, rgba(36, 32, 12, 0.97) 100%);
+  background: linear-gradient(135deg, rgba(10, 24, 35, 0.96) 0%, rgba(18, 51, 71, 0.94) 50%, rgba(34, 30, 11, 0.96) 100%);
   border: 2px solid #38bdf8;
   box-shadow: inset 0 1px 2px rgba(254, 240, 138, 0.5), 0 0 30px rgba(56, 189, 248, 0.45), 0 0 16px rgba(253, 224, 71, 0.35), 0 8px 28px rgba(0, 0, 0, 0.9);
 }
 
 .hero-hud-abyss_sovereign {
-  background: linear-gradient(135deg, rgba(18, 5, 10, 0.98) 0%, rgba(38, 8, 16, 0.96) 50%, rgba(10, 3, 7, 0.98) 100%);
+  background: linear-gradient(135deg, rgba(17, 4, 9, 0.97) 0%, rgba(36, 7, 15, 0.95) 50%, rgba(9, 2, 6, 0.98) 100%);
   border: 2px solid #ff1e3c;
   box-shadow: inset 0 1px 2px rgba(255, 146, 43, 0.5), inset 0 -1px 2px rgba(255, 30, 60, 0.5), 0 0 36px rgba(255, 30, 60, 0.65), 0 0 18px rgba(255, 107, 107, 0.4), 0 10px 32px rgba(0, 0, 0, 0.95);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .vip-bar-sheen,
+  .hell-flame-anim,
+  .void-flame-anim,
+  .demon-skull-pulse,
+  .horror-heartbeat-anim,
+  .skull-gnash-anim,
+  .blood-drip-anim {
+    animation: none !important;
+  }
+}

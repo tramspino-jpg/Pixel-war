@@ -7,10 +7,14 @@ import {
   User,
 } from 'firebase/auth';
 import {
+  collection,
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -428,6 +432,10 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
       mossyChestsOpened: clean.mossyChestsOpened,
       unlockedSkins: clean.unlockedSkins,
       equippedSkins: clean.equippedSkins,
+      unlockedGearSkins: clean.unlockedGearSkins,
+      equippedVehicleSkins: clean.equippedVehicleSkins,
+      equippedShieldSkins: clean.equippedShieldSkins,
+      equippedGunSkins: clean.equippedGunSkins,
       riskStatDeltas: clean.riskStatDeltas,
       riskBonusSkills: clean.riskBonusSkills,
       halfPowerItems: clean.halfPowerItems,
@@ -438,33 +446,316 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
   }
 }
 
-export async function saveCustomAccountToCloud(username: string, password: string, state: PersistentState) {
+export function normalizeAccountId(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return (cleaned || 'player_acc').slice(0, 128);
+}
+
+export async function saveCustomAccountToCloud(
+  username: string,
+  password: string,
+  state: PersistentState,
+  saleMeta?: { soldTo?: string; salePrice?: string; saleNote?: string }
+) {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) {
+    // Cloud custom_accounts requires verified Firebase Auth; local device store remains active
+    return;
+  }
+  const accountId = normalizeAccountId(username);
+  const path = `custom_accounts/${accountId}`;
   try {
     const clean = sanitizePersistentState(state);
-    const docRef = doc(db, 'custom_accounts', username.trim().toLowerCase());
-    await setDoc(docRef, {
-      username: username.trim(),
-      password,
-      state: JSON.stringify(clean),
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+    const docRef = doc(db, 'custom_accounts', accountId);
+    const existingSnap = await getDoc(docRef);
+    if (!existingSnap.exists()) {
+      await setDoc(docRef, {
+        accountId,
+        username: username.trim().slice(0, 60),
+        password: password.slice(0, 120),
+        ownerUid: currentUser.uid,
+        state: clean,
+        ...(saleMeta?.soldTo ? { soldTo: saleMeta.soldTo.slice(0, 100) } : {}),
+        ...(saleMeta?.salePrice ? { salePrice: saleMeta.salePrice.slice(0, 60) } : {}),
+        ...(saleMeta?.saleNote ? { saleNote: saleMeta.saleNote.slice(0, 300) } : {}),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(docRef, {
+        username: username.trim().slice(0, 60),
+        password: password.slice(0, 120),
+        state: clean,
+        ...(saleMeta?.soldTo !== undefined ? { soldTo: saleMeta.soldTo.slice(0, 100) } : {}),
+        ...(saleMeta?.salePrice !== undefined ? { salePrice: saleMeta.salePrice.slice(0, 60) } : {}),
+        ...(saleMeta?.saleNote !== undefined ? { saleNote: saleMeta.saleNote.slice(0, 300) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (err) {
-    console.error('Error saving custom account to cloud:', err);
+    console.warn('Cloud custom account sync skipped/denied:', path, err);
   }
 }
 
 export async function loadCustomAccountFromCloud(username: string, password: string): Promise<PersistentState | null> {
+  if (!auth.currentUser || !auth.currentUser.emailVerified) {
+    return null;
+  }
+  const accountId = normalizeAccountId(username);
   try {
-    const docRef = doc(db, 'custom_accounts', username.trim().toLowerCase());
+    const docRef = doc(db, 'custom_accounts', accountId);
     const snap = await getDoc(docRef);
     if (!snap.exists()) return null;
     const data = snap.data();
     if (data.password !== password) {
       throw new Error('Sai mật khẩu tài khoản! Vui lòng kiểm tra lại mật khẩu do chủ tài khoản đặt.');
     }
-    const parsedState = JSON.parse(data.state);
-    return sanitizePersistentState(parsedState);
+    const rawState = typeof data.state === 'string' ? JSON.parse(data.state) : data.state;
+    return sanitizePersistentState(rawState);
   } catch (err) {
-    throw err;
+    if (err instanceof Error && err.message.includes('Sai mật khẩu')) {
+      throw err;
+    }
+    return null;
   }
 }
+
+export interface CloudUserBundle {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string;
+  updatedAtMs: number;
+  state: PersistentState;
+}
+
+export interface CloudCustomAccountBundle {
+  accountId: string;
+  username: string;
+  password: string;
+  ownerUid: string;
+  soldTo?: string;
+  salePrice?: string;
+  saleNote?: string;
+  updatedAtMs: number;
+  state: PersistentState;
+}
+
+export interface CloudAccountSaleBundle {
+  saleId: string;
+  targetAccountId: string;
+  targetAccountType: 'google' | 'password' | 'guest';
+  targetDisplayName: string;
+  buyerName: string;
+  salePrice: string;
+  handedUsername: string;
+  note: string;
+  soldByUid: string;
+  createdAtMs: number;
+}
+
+function toMillisSafe(ts: unknown): number {
+  if (ts && typeof ts === 'object' && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  return Date.now();
+}
+
+export async function fetchAllCloudAccountsForAdmin(): Promise<{
+  googleUsers: CloudUserBundle[];
+  customAccounts: CloudCustomAccountBundle[];
+  sales: CloudAccountSaleBundle[];
+  cloudAuthorized: boolean;
+}> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) {
+    return { googleUsers: [], customAccounts: [], sales: [], cloudAuthorized: false };
+  }
+
+  const googleUsers: CloudUserBundle[] = [];
+  const customAccounts: CloudCustomAccountBundle[] = [];
+  const sales: CloudAccountSaleBundle[] = [];
+
+  try {
+    const usersSnap = await getDocs(query(collection(db, 'users'), limit(100)));
+    const savePromises = usersSnap.docs.map(async (uDoc) => {
+      const uData = uDoc.data();
+      let st = sanitizePersistentState(null);
+      try {
+        const saveSnap = await getDoc(doc(db, 'users', uDoc.id, 'saves', 'main'));
+        if (saveSnap.exists()) {
+          st = sanitizePersistentState(saveSnap.data());
+        }
+      } catch {
+        // ignore missing/unreadable save
+      }
+      googleUsers.push({
+        uid: uDoc.id,
+        email: String(uData.email || ''),
+        displayName: String(uData.displayName || 'Chiến Thần'),
+        photoURL: String(uData.photoURL || ''),
+        updatedAtMs: toMillisSafe(uData.updatedAt),
+        state: st,
+      });
+    });
+    await Promise.all(savePromises);
+
+    const customSnap = await getDocs(query(collection(db, 'custom_accounts'), limit(100)));
+    for (const cDoc of customSnap.docs) {
+      const cData = cDoc.data();
+      const rawState = typeof cData.state === 'string' ? JSON.parse(cData.state) : cData.state;
+      customAccounts.push({
+        accountId: cDoc.id,
+        username: String(cData.username || cDoc.id),
+        password: String(cData.password || ''),
+        ownerUid: String(cData.ownerUid || ''),
+        soldTo: cData.soldTo ? String(cData.soldTo) : undefined,
+        salePrice: cData.salePrice ? String(cData.salePrice) : undefined,
+        saleNote: cData.saleNote ? String(cData.saleNote) : undefined,
+        updatedAtMs: toMillisSafe(cData.updatedAt),
+        state: sanitizePersistentState(rawState),
+      });
+    }
+
+    const salesSnap = await getDocs(query(collection(db, 'account_sales'), limit(100)));
+    for (const sDoc of salesSnap.docs) {
+      const sData = sDoc.data();
+      sales.push({
+        saleId: sDoc.id,
+        targetAccountId: String(sData.targetAccountId || ''),
+        targetAccountType: (sData.targetAccountType as 'google' | 'password' | 'guest') || 'password',
+        targetDisplayName: String(sData.targetDisplayName || ''),
+        buyerName: String(sData.buyerName || ''),
+        salePrice: String(sData.salePrice || ''),
+        handedUsername: String(sData.handedUsername || ''),
+        note: String(sData.note || ''),
+        soldByUid: String(sData.soldByUid || ''),
+        createdAtMs: toMillisSafe(sData.createdAt),
+      });
+    }
+
+    return { googleUsers, customAccounts, sales, cloudAuthorized: true };
+  } catch (err) {
+    console.warn('Admin Firestore list failed (likely not signed in as verified Admin email):', err);
+    return { googleUsers: [], customAccounts: [], sales: [], cloudAuthorized: false };
+  }
+}
+
+export async function adminUpdateCloudUserSave(targetUid: string, nextState: PersistentState): Promise<boolean> {
+  if (!auth.currentUser || !auth.currentUser.emailVerified) return false;
+  const savePath = `users/${targetUid}/saves/main`;
+  const saveRef = doc(db, 'users', targetUid, 'saves', 'main');
+  const clean = sanitizePersistentState(nextState);
+  try {
+    await updateDoc(saveRef, {
+      coins: clean.coins,
+      diamonds: clean.diamonds,
+      gachaKeys: clean.gachaKeys,
+      gachaDailyDate: clean.gachaDailyDate,
+      gachaDailyCount: clean.gachaDailyCount,
+      skulls: clean.skulls,
+      darkCoins: clean.darkCoins,
+      bestTimeSec: clean.bestTimeSec,
+      bestKills: clean.bestKills,
+      selectedHeroId: clean.selectedHeroId,
+      equippedGunId: clean.equippedGunId,
+      secondaryGunId: clean.secondaryGunId,
+      equippedVehicleId: clean.equippedVehicleId,
+      mountedGunId: clean.mountedGunId,
+      vehicleAuxGunId: clean.vehicleAuxGunId,
+      equippedShieldId: clean.equippedShieldId,
+      equippedArmorId: clean.equippedArmorId,
+      armorFragments: clean.armorFragments,
+      darkSteel: clean.darkSteel,
+      gunCounts: clean.gunCounts,
+      unlockedGuns: clean.unlockedGuns,
+      gunLevels: clean.gunLevels,
+      gunStars: clean.gunStars,
+      gunSkillLevels: clean.gunSkillLevels,
+      unlockedVehicles: clean.unlockedVehicles,
+      vehicleLevels: clean.vehicleLevels,
+      vehicleStars: clean.vehicleStars,
+      vehicleArmorLevels: clean.vehicleArmorLevels,
+      vehicleSpeedLevels: clean.vehicleSpeedLevels,
+      vehicleSkillLevels: clean.vehicleSkillLevels,
+      unlockedVehicleAuxGuns: clean.unlockedVehicleAuxGuns,
+      vehicleAuxGunLevels: clean.vehicleAuxGunLevels,
+      unlockedShields: clean.unlockedShields,
+      shieldLevels: clean.shieldLevels,
+      shieldArmorLevels: clean.shieldArmorLevels,
+      shieldHpLevels: clean.shieldHpLevels,
+      shieldReflectLevels: clean.shieldReflectLevels,
+      unlockedArmors: clean.unlockedArmors,
+      forgedGuns: clean.forgedGuns,
+      forgedVehicles: clean.forgedVehicles,
+      forgedShields: clean.forgedShields,
+      forgedHeroes: clean.forgedHeroes,
+      unlockedHeroes: clean.unlockedHeroes,
+      heroStars: clean.heroStars,
+      selectedBiomeId: clean.selectedBiomeId,
+      biomeMasteryLevels: clean.biomeMasteryLevels,
+      lastGiftClaimAt: clean.lastGiftClaimAt ?? 0,
+      darkCosmetics: clean.darkCosmetics,
+      soundEnabled: clean.soundEnabled,
+      activeSaveSlot: clean.activeSaveSlot,
+      accountSlots: clean.accountSlots,
+      vehicleGunSlots: clean.vehicleGunSlots,
+      unlockedAttachments: clean.unlockedAttachments,
+      equippedAttachments: clean.equippedAttachments,
+      attachmentLevels: clean.attachmentLevels,
+      mossyChestsOpened: clean.mossyChestsOpened,
+      unlockedSkins: clean.unlockedSkins,
+      equippedSkins: clean.equippedSkins,
+      unlockedGearSkins: clean.unlockedGearSkins,
+      equippedVehicleSkins: clean.equippedVehicleSkins,
+      equippedShieldSkins: clean.equippedShieldSkins,
+      equippedGunSkins: clean.equippedGunSkins,
+      riskStatDeltas: clean.riskStatDeltas,
+      riskBonusSkills: clean.riskBonusSkills,
+      halfPowerItems: clean.halfPowerItems,
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('Admin update cloud save failed:', savePath, err);
+    return false;
+  }
+}
+
+export async function adminRecordAccountSaleCloud(sale: {
+  targetAccountId: string;
+  targetAccountType: 'google' | 'password' | 'guest';
+  targetDisplayName: string;
+  buyerName: string;
+  salePrice: string;
+  handedUsername: string;
+  note: string;
+}): Promise<boolean> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return false;
+  const saleId = `sale_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    await setDoc(doc(db, 'account_sales', saleId), {
+      saleId,
+      targetAccountId: sale.targetAccountId.slice(0, 128),
+      targetAccountType: sale.targetAccountType,
+      targetDisplayName: sale.targetDisplayName.slice(0, 120) || 'Account',
+      buyerName: sale.buyerName.slice(0, 120) || 'Khách hàng',
+      salePrice: sale.salePrice.slice(0, 80),
+      handedUsername: sale.handedUsername.slice(0, 60),
+      note: sale.note.slice(0, 400),
+      soldByUid: currentUser.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return true;
+  } catch (err) {
+    console.warn('Admin record account sale failed:', err);
+    return false;
+  }
+}
+

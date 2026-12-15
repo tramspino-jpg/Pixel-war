@@ -734,7 +734,9 @@ export function drawVehicleSprite(
   stars = 0,
   snowCovered = false,
   forgeLv = 0,
-  skinId = 'default'
+  skinId = 'default',
+  aimAngle = 0,
+  tankHatchOpen = false
 ) {
   const s = Math.max(1.8, scale);
   const outline = '#080a09';
@@ -882,6 +884,76 @@ export function drawVehicleSprite(
       '..BKETB..........BKETB..',
       '..BKKTB..........BKKTB..',
       '...BBB............BBB...',
+    ],
+    tank_iron_bastion: [
+      '....BBBBBBBBBBBBBB......',
+      '...BTTTTTTTTTTTTTTB.....',
+      '..BBMMMMMMMMMMMMMMBB....',
+      '.BMMTTTTTTTTTTTTTTMMB...',
+      'BDDDDDDDDDDDDDDDDDDDDB..',
+      '.BMMLLLLLLLLLLLLLLMMB...',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBBBBBBBBBBBBBBBBBBB.',
+      '.BKKWKKWKKWKKWKKWKKWKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKWKKWKKWKKWKKWKKWKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_inferno_siege: [
+      '....BBBBBBBBBBBBBB......',
+      '...BTTTLLLLLLLLTTTB.....',
+      '..BBMMMMMMMMMMMMMMBB....',
+      '.BMMTTEEEEEEEEEEETTMB...',
+      'BDDDDDDDDDDDDDDDDDDDDB..',
+      '.BMMEELLLLLLLLLLEEMMB...',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBBBBBBBBBBBBBBBBBBB.',
+      '.BKKRKKRKKRKKRKKRKKRKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKRKKRKKRKKRKKRKKRKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_cryo_glacier: [
+      '....BBBBBBBBBBBBBB......',
+      '...BWWWLLLLLLLLWWWB.....',
+      '..BBMMMMMMMMMMMMMMBB....',
+      '.BMMTTWWWWWWWWWWTTMMB...',
+      'BDDDDDDDDDDDDDDDDDDDDB..',
+      '.BMMWWLLLLLLLLLLWWMMB...',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBBBBBBBBBBBBBBBBBBB.',
+      '.BKKWKKWKKWKKWKKWKKWKKB.',
+      '.BKKLKKLKKLKKLKKLKKLKKB.',
+      '.BKKWKKWKKWKKWKKWKKWKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_plasma_aegis: [
+      '....BBBBBBBBBBBBBB......',
+      '...BTTTEEEEEEEEETTTB....',
+      '..BBLLLLLLLLLLLLLLBB....',
+      '.BMMTTWWWWWWWWWWTTMMB...',
+      'BDDDDDDDDDDDDDDDDDDDDB..',
+      '.BMMEELLLLLLLLLLEEMMB...',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBEEEEEEEEEEEEBBBBBB.',
+      '.BKKLKKLKKLKKLKKLKKLKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKLKKLKKLKKLKKLKKLKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_apocalypse_king: [
+      '....BBBBBBBBBBBBBB......',
+      '...BTTTWWWWWWWWTTTB.....',
+      '..BBKKKKKKKKKKKKKKBB....',
+      '.BKKTTEEEEEEEEEEETTKKB..',
+      'BKKKKTTTTTTTTTTTTKKKKB..',
+      '.BKKTTLLLLLLLLLLTTKKB...',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBEEEEEEEEEEEEBBBBBB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKEKKEKKEKKEKKEKKEKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
     ],
   };
 
@@ -1045,6 +1117,86 @@ export function drawVehicleSprite(
       '....BTTKKKKTTB....',
       '.....BBBBBBBB.....',
       '..................',
+      '..................',
+    ],
+    tank_iron_bastion: [
+      '....BBBBBBBBBB....',
+      '...BTTTTTTTTTTB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBSSSSSSSSBKKB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKKBEEBBBBEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBSSSSSSSSBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_inferno_siege: [
+      '....BBBBBBBBBB....',
+      '...BTTTLLLLTTTB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BKRBMMMMMMMMBKRB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKRBEEBBBBEEBKRB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBLTTTTTTLBBBB.',
+      '..BTTBEEEEEEBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_cryo_glacier: [
+      '....BBBBBBBBBB....',
+      '...BWWWLLLLWWWB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBWWWWWWWWBKKB.',
+      '.BKWBMMMMMMMMBWKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKWBEEBBBBEEBWKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBWWWWWWWWBBBB.',
+      '..BTTBLLLLLLBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_plasma_aegis: [
+      '....BBBBBBBBBB....',
+      '...BTTTEEEETTTB...',
+      '..BBLLLLLLLLLLBB..',
+      '.BKKBWWWWWWWWBKKB.',
+      '.BKLBMMMMMMMMBLKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKLBEEBBBBEEBLKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBLLLLLLBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_apocalypse_king: [
+      '....BBBBBBBBBB....',
+      '...BTTTWWWWTTTB...',
+      '..BBKKKKKKKKKKBB..',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BKTBKKKKKKKKBTKB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BWWBTTTTTTTTBWWB.',
+      '.BKKBKKKKKKKKBKKB.',
+      '.BKTBEETTTTEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
       '..................',
     ],
   };
@@ -1211,6 +1363,86 @@ export function drawVehicleSprite(
       '..................',
       '..................',
     ],
+    tank_iron_bastion: [
+      '....BBBBBBBBBB....',
+      '...BTTTTTTTTTTB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBSSSSSSSSBKKB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKKBEEBBBBEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBSSSSSSSSBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_inferno_siege: [
+      '....BBBBBBBBBB....',
+      '...BTTTLLLLTTTB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BKRBMMMMMMMMBKRB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKRBEEBBBBEEBKRB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBLTTTTTTLBBBB.',
+      '..BTTBEEEEEEBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_cryo_glacier: [
+      '....BBBBBBBBBB....',
+      '...BWWWLLLLWWWB...',
+      '..BBMMMMMMMMMMBB..',
+      '.BKKBWWWWWWWWBKKB.',
+      '.BKWBMMMMMMMMBWKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKWBEEBBBBEEBWKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBWWWWWWWWBBBB.',
+      '..BTTBLLLLLLBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_plasma_aegis: [
+      '....BBBBBBBBBB....',
+      '...BTTTEEEETTTB...',
+      '..BBLLLLLLLLLLBB..',
+      '.BKKBWWWWWWWWBKKB.',
+      '.BKLBMMMMMMMMBLKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BWWBDDDDDDDDBWWB.',
+      '.BKKBMMMMMMMMBKKB.',
+      '.BKLBEEBBBBEEBLKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBLLLLLLBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_apocalypse_king: [
+      '....BBBBBBBBBB....',
+      '...BTTTWWWWTTTB...',
+      '..BBKKKKKKKKKKBB..',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BKTBKKKKKKKKBTKB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BWWBTTTTTTTTBWWB.',
+      '.BKKBKKKKKKKKBKKB.',
+      '.BKTBEETTTTEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
   };
 
   const paletteExtras: Record<VehicleId, { L: string; D: string; E: string }> = {
@@ -1224,6 +1456,11 @@ export function drawVehicleSprite(
     mecha_thunder: { L: '#495057', D: '#1c2024', E: '#ffe066' },
     dragon_chariot: { L: '#e03131', D: '#7c1414', E: '#ffd43b' },
     obsidian_dreadnought: { L: '#ff2a4b', D: '#09080c', E: '#ff1e3c' },
+    tank_iron_bastion: { L: '#94d82d', D: '#1e3522', E: '#ffd43b' },
+    tank_inferno_siege: { L: '#ff6b6b', D: '#4a0d0d', E: '#ff922b' },
+    tank_cryo_glacier: { L: '#74c0fc', D: '#0b2d48', E: '#00f0ff' },
+    tank_plasma_aegis: { L: '#cc5de8', D: '#1c0c36', E: '#00f0ff' },
+    tank_apocalypse_king: { L: '#ffd43b', D: '#0d0912', E: '#ff2a4b' },
   };
 
   const extra = paletteExtras[vehId] || paletteExtras.buggy_scout;
@@ -1433,63 +1670,397 @@ export function drawVehicleSprite(
     ctx.restore();
   }
 
-  // ===== VIP VEHICLE SKIN OVERLAYS (TIER 1 -> 3) =====
+  // ===== VIP VEHICLE & TANK BODYKIT SKINS (TIER 1 -> 3: STRUCTURAL UPGRADES) =====
   if (vehSkin) {
     ctx.save();
-    const skPulse = 0.65 + 0.35 * Math.sin((wheelPhase || 0) * 1.4);
-    // Tier 1+: Neon racing stripe & blazing twin booster flames
-    ctx.fillStyle = vehSkin.glowColor;
-    ctx.globalAlpha = skPulse;
-    if (isVertical) {
-      ctx.fillRect(Math.round(-s * 1.4), Math.round(startY + 2.5 * s), Math.ceil(2.8 * s), Math.ceil((h - 5.5) * s));
-    } else {
-      ctx.fillRect(Math.round(startX + 3 * s), Math.round(startY + 5.6 * s), Math.ceil((w - 6) * s), Math.ceil(1.2 * s));
-      // Twin thruster plasma flames at back
-      const flameLen = (2.4 + vehSkin.tier * 0.9 + Math.sin((wheelPhase || 0) * 3) * 0.8) * s;
-      ctx.fillStyle = vehSkin.glowColor;
-      ctx.fillRect(Math.round(startX - flameLen), Math.round(startY + 5.2 * s), Math.ceil(flameLen), Math.ceil(2.2 * s));
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX - flameLen * 0.55), Math.round(startY + 5.7 * s), Math.ceil(flameLen * 0.55), Math.ceil(1.1 * s));
-    }
-    ctx.globalAlpha = 1;
+    const skPulse = 0.72 + 0.28 * Math.sin((wheelPhase || 0) * 1.4);
+    const tier = vehSkin.tier;
 
-    // Tier 2+: Hologram Energy Wing Spoilers & glowing wheel rims
-    if (vehSkin.tier >= 2) {
-      if (isVertical) {
-        for (const side of [-1, 1]) {
-          ctx.fillStyle = vehSkin.trimColor;
+    if (isVertical) {
+      // 1. Central neon racing stripe & armored hood louver
+      ctx.fillStyle = vehSkin.glowColor;
+      ctx.globalAlpha = skPulse;
+      ctx.fillRect(Math.round(-s * 1.3), Math.round(startY + 2.2 * s), Math.ceil(2.6 * s), Math.ceil((h - 5.2) * s));
+      ctx.globalAlpha = 1;
+
+      // 2. Tier 1+: Bolted Wide Steel Side-Skirt Armor Fenders + Rear Twin Exhaust Pipes
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX - 1.8 * s), Math.round(startY + 3.6 * s), Math.ceil(2.2 * s), Math.ceil((h - 7) * s));
+      ctx.fillRect(Math.round(startX + (w - 0.4) * s), Math.round(startY + 3.6 * s), Math.ceil(2.2 * s), Math.ceil((h - 7) * s));
+      ctx.fillStyle = vehSkin.secondaryColor;
+      ctx.fillRect(Math.round(startX - 1.4 * s), Math.round(startY + 4.1 * s), Math.ceil(1.4 * s), Math.ceil((h - 8) * s));
+      ctx.fillRect(Math.round(startX + w * s), Math.round(startY + 4.1 * s), Math.ceil(1.4 * s), Math.ceil((h - 8) * s));
+      ctx.fillStyle = vehSkin.trimColor;
+      ctx.fillRect(Math.round(startX - 1.2 * s), Math.round(startY + 5 * s), Math.ceil(0.9 * s), Math.ceil(1.1 * s));
+      ctx.fillRect(Math.round(startX - 1.2 * s), Math.round(startY + (h - 5.8) * s), Math.ceil(0.9 * s), Math.ceil(1.1 * s));
+      ctx.fillRect(Math.round(startX + (w + 0.3) * s), Math.round(startY + 5 * s), Math.ceil(0.9 * s), Math.ceil(1.1 * s));
+      ctx.fillRect(Math.round(startX + (w + 0.3) * s), Math.round(startY + (h - 5.8) * s), Math.ceil(0.9 * s), Math.ceil(1.1 * s));
+
+      if (dir === 'down') {
+        // Front 3-Prong Ramming Steel Bullbar & Fangs
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(startX + 2.4 * s), Math.round(startY + (h - 1.8) * s), Math.ceil((w - 4.8) * s), Math.ceil(1.8 * s));
+        ctx.fillStyle = vehSkin.trimColor;
+        ctx.fillRect(Math.round(startX + 3.2 * s), Math.round(startY + (h - 1.4) * s), Math.ceil((w - 6.4) * s), Math.ceil(1.1 * s));
+        for (const px of [3.5, w / 2 - 0.7, w - 4.9]) {
+          ctx.fillStyle = outline;
           ctx.beginPath();
-          ctx.moveTo(side * (w * 0.48) * s, Math.round(startY + 5 * s));
-          ctx.lineTo(side * (w * 0.68) * s, Math.round(startY + 2 * s));
-          ctx.lineTo(side * (w * 0.56) * s, Math.round(startY + 8.5 * s));
+          ctx.moveTo(startX + px * s, startY + (h - 0.5) * s);
+          ctx.lineTo(startX + (px + 0.75) * s, startY + (h + (tier >= 3 ? 3.1 : 1.9)) * s);
+          ctx.lineTo(startX + (px + 1.5) * s, startY + (h - 0.5) * s);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = tier >= 3 ? '#ffd43b' : vehSkin.glowColor;
+          ctx.beginPath();
+          ctx.moveTo(startX + (px + 0.25) * s, startY + (h - 0.5) * s);
+          ctx.lineTo(startX + (px + 0.75) * s, startY + (h + (tier >= 3 ? 2.5 : 1.5)) * s);
+          ctx.lineTo(startX + (px + 1.25) * s, startY + (h - 0.5) * s);
           ctx.closePath();
           ctx.fill();
         }
       } else {
+        // Twin Roof Exhaust Stacks & Blazing Afterburners when facing 'up'
+        const flameH = (2.4 + tier * 0.9 + Math.sin((wheelPhase || 0) * 3) * 0.6) * s;
+        for (const ex of [3.4, w - 5.2]) {
+          ctx.fillStyle = outline;
+          ctx.fillRect(Math.round(startX + ex * s), Math.round(startY + (h - 2.6) * s), Math.ceil(1.9 * s), Math.ceil(2.6 * s));
+          ctx.fillStyle = vehSkin.trimColor;
+          ctx.fillRect(Math.round(startX + (ex + 0.35) * s), Math.round(startY + (h - 2.2) * s), Math.ceil(1.2 * s), Math.ceil(1.8 * s));
+          ctx.fillStyle = vehSkin.glowColor;
+          ctx.fillRect(Math.round(startX + (ex + 0.2) * s), Math.round(startY + h * s), Math.ceil(1.5 * s), Math.ceil(flameH));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(startX + (ex + 0.5) * s), Math.round(startY + h * s), Math.ceil(0.8 * s), Math.ceil(flameH * 0.55));
+        }
+      }
+
+      // Tier 2+: Twin-Deck GT Spoiler Wings + Dual Shoulder Missile Pods + Front Quantum Shield Arc
+      if (tier >= 2) {
+        for (const side of [-1, 1]) {
+          // Swept aero wing fins
+          ctx.fillStyle = outline;
+          ctx.beginPath();
+          ctx.moveTo(side * (w * 0.48) * s, Math.round(startY + 4.5 * s));
+          ctx.lineTo(side * (w * 0.76) * s, Math.round(startY + 1.4 * s));
+          ctx.lineTo(side * (w * 0.62) * s, Math.round(startY + 9.4 * s));
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = vehSkin.trimColor;
+          ctx.beginPath();
+          ctx.moveTo(side * (w * 0.50) * s, Math.round(startY + 4.9 * s));
+          ctx.lineTo(side * (w * 0.70) * s, Math.round(startY + 2.3 * s));
+          ctx.lineTo(side * (w * 0.59) * s, Math.round(startY + 8.6 * s));
+          ctx.closePath();
+          ctx.fill();
+
+          // Dorsal Shoulder Missile/Rail Pod
+          const podX = side < 0 ? Math.round(startX + 1.5 * s) : Math.round(startX + (w - 4.3) * s);
+          ctx.fillStyle = outline;
+          ctx.fillRect(podX, Math.round(startY + 3.2 * s), Math.ceil(2.8 * s), Math.ceil(3.4 * s));
+          ctx.fillStyle = vehSkin.primaryColor;
+          ctx.fillRect(podX + Math.ceil(0.4 * s), Math.round(startY + 3.6 * s), Math.ceil(2.0 * s), Math.ceil(2.6 * s));
+          ctx.fillStyle = vehSkin.glowColor;
+          ctx.fillRect(podX + Math.ceil(0.6 * s), Math.round(startY + 4.1 * s), Math.ceil(0.7 * s), Math.ceil(0.9 * s));
+          ctx.fillRect(podX + Math.ceil(1.5 * s), Math.round(startY + 4.1 * s), Math.ceil(0.7 * s), Math.ceil(0.9 * s));
+        }
+
+        if (dir === 'up') {
+          // Wide Dual-Deck GT Spoiler across rear
+          ctx.fillStyle = outline;
+          ctx.fillRect(Math.round(startX - 0.8 * s), Math.round(startY + (h - 4.2) * s), Math.ceil((w + 1.6) * s), Math.ceil(2.0 * s));
+          ctx.fillStyle = vehSkin.glowColor;
+          ctx.fillRect(Math.round(startX - 0.3 * s), Math.round(startY + (h - 3.8) * s), Math.ceil((w + 0.6) * s), Math.ceil(1.2 * s));
+        } else {
+          // Curved Quantum Energy Ramming Shield Arc in front
+          ctx.strokeStyle = vehSkin.glowColor;
+          ctx.lineWidth = Math.max(1.8, s * 0.72);
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.arc(0, Math.round(startY + (h - 1.2) * s), Math.round(w * 0.45 * s), 0.15 * Math.PI, 0.85 * Math.PI);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Tier 3: Sovereign Crown Crest + Armored Siege Plow Wings + Orbiting Royal Crystals
+      if (tier >= 3) {
+        // Sovereign Roof Crown Crest
         ctx.fillStyle = outline;
-        ctx.fillRect(Math.round(startX - 1.5 * s), Math.round(startY + 1.4 * s), Math.ceil(4.5 * s), Math.ceil(2.4 * s));
+        ctx.fillRect(Math.round(-3.2 * s), Math.round(startY + 0.2 * s), Math.ceil(6.4 * s), Math.ceil(2.3 * s));
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(Math.round(-2.6 * s), Math.round(startY + 0.6 * s), Math.ceil(1.2 * s), Math.ceil(1.6 * s));
+        ctx.fillRect(Math.round(-0.7 * s), Math.round(startY - 0.3 * s), Math.ceil(1.4 * s), Math.ceil(2.5 * s));
+        ctx.fillRect(Math.round(1.4 * s), Math.round(startY + 0.6 * s), Math.ceil(1.2 * s), Math.ceil(1.6 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(-0.4 * s), Math.round(startY + 0.2 * s), Math.ceil(0.8 * s), Math.ceil(1.1 * s));
+      }
+    } else {
+      // ===== SIDE VIEW (LEFT / RIGHT) CUSTOM BODYKITS =====
+      // 1. Bolted Armored Side-Skirt Plate + Racing Energy Strip
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + 2.2 * s), Math.round(startY + 7.2 * s), Math.ceil((w - 4.4) * s), Math.ceil(2.2 * s));
+      ctx.fillStyle = vehSkin.secondaryColor;
+      ctx.fillRect(Math.round(startX + 2.6 * s), Math.round(startY + 7.5 * s), Math.ceil((w - 5.2) * s), Math.ceil(1.6 * s));
+      ctx.fillStyle = vehSkin.glowColor;
+      ctx.globalAlpha = skPulse;
+      ctx.fillRect(Math.round(startX + 3 * s), Math.round(startY + 5.5 * s), Math.ceil((w - 5.8) * s), Math.ceil(1.2 * s));
+      ctx.globalAlpha = 1;
+      for (const rx of [4, 9, 14, 19]) {
+        if (rx < w - 2) {
+          ctx.fillStyle = vehSkin.trimColor;
+          ctx.fillRect(Math.round(startX + rx * s), Math.round(startY + 7.9 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+        }
+      }
+
+      // 2. Front Steel Ramming Saw-Spikes / Bullbar projecting ahead of nose
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + (w - 1.5) * s), Math.round(startY + 4.2 * s), Math.ceil(2.2 * s), Math.ceil(5.4 * s));
+      ctx.fillStyle = vehSkin.trimColor;
+      ctx.fillRect(Math.round(startX + (w - 1.0) * s), Math.round(startY + 4.7 * s), Math.ceil(1.4 * s), Math.ceil(4.4 * s));
+      const spikeReach = tier >= 3 ? 3.8 : tier === 2 ? 2.8 : 2.1;
+      for (const sy of [4.6, 6.4, 8.2]) {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(startX + (w + 0.3) * s, startY + (sy - 0.55) * s);
+        ctx.lineTo(startX + (w + spikeReach) * s, startY + sy * s);
+        ctx.lineTo(startX + (w + 0.3) * s, startY + (sy + 0.55) * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = tier >= 3 ? '#ffd43b' : vehSkin.glowColor;
+        ctx.beginPath();
+        ctx.moveTo(startX + (w + 0.3) * s, startY + (sy - 0.25) * s);
+        ctx.lineTo(startX + (w + spikeReach - 0.45) * s, startY + sy * s);
+        ctx.lineTo(startX + (w + 0.3) * s, startY + (sy + 0.25) * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 3. Tier 1+: Vertical Chrome Exhaust Stacks & Blazing Twin Thruster Jet Plumes
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + 0.4 * s), Math.round(startY + 2.0 * s), Math.ceil(2.2 * s), Math.ceil(3.8 * s));
+      ctx.fillStyle = vehSkin.trimColor;
+      ctx.fillRect(Math.round(startX + 0.9 * s), Math.round(startY + 2.3 * s), Math.ceil(1.2 * s), Math.ceil(3.1 * s));
+
+      const flameLen = (2.8 + tier * 1.15 + Math.sin((wheelPhase || 0) * 3) * 0.85) * s;
+      ctx.fillStyle = vehSkin.glowColor;
+      ctx.fillRect(Math.round(startX - flameLen), Math.round(startY + 5.0 * s), Math.ceil(flameLen), Math.ceil(2.5 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(startX - flameLen * 0.55), Math.round(startY + 5.6 * s), Math.ceil(flameLen * 0.55), Math.ceil(1.3 * s));
+
+      // Tier 1 Roof Dragon Horn Fin
+      if (tier === 1) {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(startX + 8.5 * s, startY + 2.5 * s);
+        ctx.lineTo(startX + 4.8 * s, startY - 1.2 * s);
+        ctx.lineTo(startX + 11.2 * s, startY + 2.5 * s);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = vehSkin.glowColor;
-        ctx.fillRect(Math.round(startX - 1.1 * s), Math.round(startY + 1.8 * s), Math.ceil(3.7 * s), Math.ceil(1.5 * s));
+        ctx.beginPath();
+        ctx.moveTo(startX + 8.7 * s, startY + 2.2 * s);
+        ctx.lineTo(startX + 5.8 * s, startY - 0.5 * s);
+        ctx.lineTo(startX + 10.6 * s, startY + 2.2 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 4. Tier 2+: Twin-Deck GT Aero Spoiler + Roof Missile Pod + Turbine Rim Cores + Front Energy Shield
+      if (tier >= 2) {
+        // High-rise Twin-Deck GT Spoiler Wing
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(startX - 0.4 * s), Math.round(startY + 1.8 * s), Math.ceil(1.6 * s), Math.ceil(3.0 * s));
+        ctx.fillRect(Math.round(startX - 2.6 * s), Math.round(startY + 0.4 * s), Math.ceil(5.4 * s), Math.ceil(2.1 * s));
+        ctx.fillStyle = vehSkin.glowColor;
+        ctx.fillRect(Math.round(startX - 2.2 * s), Math.round(startY + 0.8 * s), Math.ceil(4.6 * s), Math.ceil(1.3 * s));
+
+        // Roof Twin-Tube Missile Launcher Pod
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(startX + 8.2 * s), Math.round(startY - 0.8 * s), Math.ceil(5.4 * s), Math.ceil(2.4 * s));
+        ctx.fillStyle = vehSkin.primaryColor;
+        ctx.fillRect(Math.round(startX + 8.7 * s), Math.round(startY - 0.4 * s), Math.ceil(4.4 * s), Math.ceil(1.6 * s));
+        ctx.fillStyle = vehSkin.glowColor;
+        ctx.fillRect(Math.round(startX + 12.6 * s), Math.round(startY - 0.2 * s), Math.ceil(1.2 * s), Math.ceil(1.2 * s));
+
+        // Holographic Quantum Energy Ramming Shield Arc ahead of bumper
+        ctx.strokeStyle = vehSkin.glowColor;
+        ctx.lineWidth = Math.max(1.8, s * 0.7);
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(Math.round(startX + (w - 0.5) * s), Math.round(startY + 6.8 * s), Math.round(4.4 * s), -0.38 * Math.PI, 0.38 * Math.PI);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
         if (vehId !== 'phantom_hover') {
           ctx.fillStyle = vehSkin.glowColor;
-          ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + (h - 2.6) * s), Math.ceil(1.5 * s), Math.ceil(1.5 * s));
-          ctx.fillRect(Math.round(startX + (w - 5.5) * s), Math.round(startY + (h - 2.6) * s), Math.ceil(1.5 * s), Math.ceil(1.5 * s));
+          ctx.fillRect(Math.round(startX + 3.6 * s), Math.round(startY + (h - 2.9) * s), Math.ceil(2.0 * s), Math.ceil(2.0 * s));
+          ctx.fillRect(Math.round(startX + (w - 5.8) * s), Math.round(startY + (h - 2.9) * s), Math.ceil(2.0 * s), Math.ceil(2.0 * s));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(startX + 4.2 * s), Math.round(startY + (h - 2.3) * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+          ctx.fillRect(Math.round(startX + (w - 5.2) * s), Math.round(startY + (h - 2.3) * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+        }
+      }
+
+      // 5. Tier 3: Sovereign Crown Crest + Sweeping Imperial Wing Fins + Triple Afterburner
+      if (tier >= 3) {
+        // Crown Crest on Roof
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(startX + 9 * s), Math.round(startY - 2.6 * s), Math.ceil(4.6 * s), Math.ceil(2.1 * s));
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(Math.round(startX + 9.4 * s), Math.round(startY - 2.1 * s), Math.ceil(1.0 * s), Math.ceil(1.4 * s));
+        ctx.fillRect(Math.round(startX + 10.8 * s), Math.round(startY - 2.9 * s), Math.ceil(1.1 * s), Math.ceil(2.2 * s));
+        ctx.fillRect(Math.round(startX + 12.3 * s), Math.round(startY - 2.1 * s), Math.ceil(1.0 * s), Math.ceil(1.4 * s));
+
+        // Sweeping Imperial Dragon-Wing Side Aero Fin
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(startX + 4.5 * s, startY + 5.2 * s);
+        ctx.lineTo(startX + 0.5 * s, startY + 1.5 * s);
+        ctx.lineTo(startX + 8.8 * s, startY + 4.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.moveTo(startX + 4.7 * s, startY + 5.0 * s);
+        ctx.lineTo(startX + 1.6 * s, startY + 2.2 * s);
+        ctx.lineTo(startX + 8.0 * s, startY + 4.7 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Secondary Upper & Lower Plasma Exhaust Thrusters
+        ctx.fillStyle = vehSkin.trimColor;
+        ctx.fillRect(Math.round(startX - flameLen * 0.75), Math.round(startY + 3.6 * s), Math.ceil(flameLen * 0.75), Math.ceil(1.1 * s));
+        ctx.fillRect(Math.round(startX - flameLen * 0.75), Math.round(startY + 7.8 * s), Math.ceil(flameLen * 0.75), Math.ceil(1.1 * s));
+      }
+    }
+
+    // Tier 3 Orbiting Sovereign Diamond Crystals (all 4 directions)
+    if (tier >= 3) {
+      for (let k = 0; k < 4; k++) {
+        const a = (wheelPhase || 0) * 0.9 + (k * Math.PI) / 2;
+        const ox = Math.round(Math.cos(a) * (w * 0.58) * s);
+        const oy = Math.round(Math.sin(a) * 3.8 * s);
+        ctx.fillStyle = outline;
+        ctx.fillRect(ox - Math.ceil(s * 0.8), oy - Math.ceil(s * 0.8), Math.ceil(s * 1.6), Math.ceil(s * 1.6));
+        ctx.fillStyle = k % 2 === 0 ? '#ffd43b' : vehSkin.glowColor;
+        ctx.fillRect(ox - Math.ceil(s * 0.5), oy - Math.ceil(s * 0.5), Math.ceil(s * 1.0), Math.ceil(s * 1.0));
+      }
+    }
+    ctx.restore();
+  }
+
+  // ===== HEAVY BATTLE TANK TURRET, DUAL/TRIPLE CANNON BARRELS, ERA ARMOR & HATCH =====
+  if (veh.isTank) {
+    ctx.save();
+    // Unflip horizontally so the rotating turret points strictly toward aimAngle
+    if (!isVertical && facingX < 0) ctx.scale(-1, 1);
+
+    const turretY = -s * 2.2;
+    const tankTrim = vehSkin ? vehSkin.trimColor : veh.trimColor;
+    const tankCore = vehSkin ? vehSkin.glowColor : extra.E;
+    const tankBody = vehSkin ? vehSkin.primaryColor : veh.bodyColor;
+    const tankDark = vehSkin ? vehSkin.secondaryColor : extra.D;
+
+    // 1. Reactive ERA Armor Skirt Plates & Heavy Track Rollers
+    ctx.fillStyle = tankTrim;
+    for (let i = -2; i <= 2; i++) {
+      ctx.fillRect(Math.round(i * s * 3.8 - s * 1.1), Math.round(s * 1.2), Math.ceil(s * 2.2), Math.ceil(s * 1.1));
+    }
+
+    // 2. Rotating Armored Turret & Multi-Barrels pointing at aimAngle
+    ctx.save();
+    ctx.translate(0, turretY);
+    ctx.rotate(aimAngle);
+
+    // Dual/Triple Heavy Cannon Barrels (Laser / Ice / Fire / Heavy Shell)
+    const barrelLen = vehId === 'tank_apocalypse_king' ? s * 12.5 : s * 10.5;
+    const isTriple = vehId === 'tank_plasma_aegis' || vehId === 'tank_apocalypse_king' || (vehSkin && vehSkin.tier >= 3);
+    const barrelOffsets = isTriple ? [-s * 1.75, 0, s * 1.75] : [-s * 1.15, s * 1.15];
+    for (let b = 0; b < barrelOffsets.length; b++) {
+      const by = barrelOffsets[b];
+      ctx.fillStyle = '#090b0a';
+      ctx.fillRect(Math.round(s * 2.5), Math.round(by - s * 0.9), Math.round(barrelLen), Math.ceil(s * 1.8));
+      ctx.fillStyle = vehSkin ? (b === 1 ? '#ffffff' : vehSkin.glowColor) : b === 0 ? '#00f0ff' : b === 1 ? '#ffd43b' : '#ff4d4f';
+      ctx.fillRect(Math.round(s * 3.2), Math.round(by - s * 0.45), Math.round(barrelLen - s * 1.2), Math.ceil(s * 0.9));
+      // Muzzle Brake
+      ctx.fillStyle = tankTrim;
+      ctx.fillRect(Math.round(s * 2.2 + barrelLen - s * 1.4), Math.round(by - s * 1.1), Math.ceil(s * 1.6), Math.ceil(s * 2.2));
+      // Tier 2+: Quantum Rail Accelerator Ring around barrel
+      if (vehSkin && vehSkin.tier >= 2) {
+        ctx.fillStyle = vehSkin.glowColor;
+        ctx.fillRect(Math.round(s * 5.8), Math.round(by - s * 1.3), Math.ceil(s * 1.1), Math.ceil(s * 2.6));
+        if (vehSkin.tier >= 3) {
+          ctx.fillStyle = '#ffd43b';
+          ctx.fillRect(Math.round(s * 8.6), Math.round(by - s * 1.35), Math.ceil(s * 1.2), Math.ceil(s * 2.7));
         }
       }
     }
 
-    // Tier 3: Orbiting Royal VIP Crystals + Sovereign Crest
-    if (vehSkin.tier >= 3) {
-      for (let k = 0; k < 4; k++) {
-        const a = (wheelPhase || 0) * 0.9 + (k * Math.PI) / 2;
-        const ox = Math.round(Math.cos(a) * (w * 0.56) * s);
-        const oy = Math.round(Math.sin(a) * 3.4 * s);
+    // Armored Turret Dome
+    ctx.fillStyle = outline;
+    ctx.fillRect(Math.round(-s * 5.2), Math.round(-s * 4.2), Math.ceil(s * 9.8), Math.ceil(s * 8.4));
+    ctx.fillStyle = tankDark;
+    ctx.fillRect(Math.round(-s * 4.4), Math.round(-s * 3.4), Math.ceil(s * 8.2), Math.ceil(s * 6.8));
+    ctx.fillStyle = tankBody;
+    ctx.fillRect(Math.round(-s * 3.6), Math.round(-s * 2.7), Math.ceil(s * 6.8), Math.ceil(s * 5.4));
+    ctx.fillStyle = tankTrim;
+    ctx.fillRect(Math.round(-s * 4.4), Math.round(-s * 3.4), Math.ceil(s * 8.2), Math.ceil(s * 0.8));
+    ctx.fillRect(Math.round(-s * 4.4), Math.round(s * 2.6), Math.ceil(s * 8.2), Math.ceil(s * 0.8));
+
+    // Skin-Specific Heavy Tank Turret Structural Mods!
+    if (vehSkin) {
+      // Tier 1+: Spiked Front Turret Mantlet + Swept Turret Fins
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(s * 2.6), Math.round(-s * 3.6), Math.ceil(s * 2.2), Math.ceil(s * 7.2));
+      ctx.fillStyle = tankTrim;
+      ctx.fillRect(Math.round(s * 3.0), Math.round(-s * 3.1), Math.ceil(s * 1.4), Math.ceil(s * 6.2));
+      for (const side of [-1, 1]) {
         ctx.fillStyle = outline;
-        ctx.fillRect(ox - Math.ceil(s * 0.7), oy - Math.ceil(s * 0.7), Math.ceil(s * 1.4), Math.ceil(s * 1.4));
-        ctx.fillStyle = k % 2 === 0 ? '#ffd43b' : vehSkin.glowColor;
-        ctx.fillRect(ox - Math.ceil(s * 0.45), oy - Math.ceil(s * 0.45), Math.ceil(s * 0.9), Math.ceil(s * 0.9));
+        ctx.fillRect(Math.round(-s * 4.2), Math.round(side * s * 4.2 - s * 0.8), Math.ceil(s * 4.6), Math.ceil(s * 1.6));
+        ctx.fillStyle = vehSkin.tier >= 2 ? vehSkin.glowColor : tankTrim;
+        ctx.fillRect(Math.round(-s * 3.6), Math.round(side * s * 4.2 - s * 0.45), Math.ceil(s * 3.6), Math.ceil(s * 0.9));
+      }
+      // Tier 3: Golden Sovereign Chevron Reactive Turret Armor
+      if (vehSkin.tier >= 3) {
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(Math.round(-s * 5.7), Math.round(-s * 2.5), Math.ceil(s * 1.3), Math.ceil(s * 5.0));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(-s * 5.4), Math.round(-s * 1.2), Math.ceil(s * 0.8), Math.ceil(s * 2.4));
       }
     }
+    ctx.restore();
+
+    // 3. Top Commander Hatch (Closed Sealed Armor vs Open Hatch Ring)
+    if (tankHatchOpen) {
+      // Open Hatch Ring + Swung-Open Steel Lid on side
+      ctx.fillStyle = '#090b0a';
+      ctx.beginPath();
+      ctx.arc(0, turretY, s * 2.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = tankTrim;
+      ctx.lineWidth = Math.max(1.5, s * 0.65);
+      ctx.stroke();
+      // Swung-open hatch lid
+      ctx.fillStyle = tankTrim;
+      ctx.fillRect(Math.round(-s * 4.6), Math.round(turretY - s * 1.8), Math.ceil(s * 2.0), Math.ceil(s * 3.4));
+    } else {
+      // Sealed Heavy Armored Hatch + Glowing Tactical Periscope Visor
+      ctx.fillStyle = outline;
+      ctx.beginPath();
+      ctx.arc(0, turretY, s * 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = tankTrim;
+      ctx.beginPath();
+      ctx.arc(0, turretY, s * 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111412';
+      ctx.beginPath();
+      ctx.arc(0, turretY, s * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Glowing Periscope Pulse
+      ctx.fillStyle = tankCore;
+      ctx.fillRect(Math.round(-s * 1.1), Math.round(turretY - s * 0.45), Math.ceil(s * 2.2), Math.ceil(s * 0.9));
+    }
+
     ctx.restore();
   }
 
@@ -2051,37 +2622,81 @@ export function drawGunSprite(
     ctx.fillRect(Math.round(startX + (w - 1) * s), Math.round(startY + 3.5 * s), Math.ceil(1.4 * s), Math.ceil(1.4 * s));
   }
 
-  // ===== VIP GUN SKIN VISUALS (TIER 1 -> 3) =====
+  // ===== VIP GUN SKIN VISUALS (TIER 1 -> 3: STRUCTURAL MODIFICATIONS) =====
   if (gunSkin) {
-    const gPulse = 0.65 + 0.35 * Math.sin(animTime * 10);
+    const gPulse = 0.68 + 0.32 * Math.sin(animTime * 10);
     ctx.save();
-    // Glowing barrel energy core strip
+    // Glowing barrel energy core strip + reinforced receiver collar
     ctx.fillStyle = gunSkin.glowColor;
     ctx.globalAlpha = gPulse;
     ctx.fillRect(Math.round(startX + 7 * s), Math.round(startY + 3.4 * s), Math.ceil(11 * s), Math.ceil(1.2 * s));
     ctx.globalAlpha = 1;
 
-    // Tier 2+: Holographic optical sight + energy under-rail
+    // Tier 1+: Jagged Crimson/Steel Bayonet Blade under barrel + Heavy Spiked Muzzle Compensator
+    ctx.fillStyle = outline;
+    ctx.beginPath();
+    ctx.moveTo(startX + 13 * s, startY + 6.0 * s);
+    ctx.lineTo(startX + (w + 1.8) * s, startY + 6.4 * s);
+    ctx.lineTo(startX + 18.5 * s, startY + 8.3 * s);
+    ctx.lineTo(startX + 13 * s, startY + 7.4 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = gunSkin.trimColor;
+    ctx.beginPath();
+    ctx.moveTo(startX + 13.5 * s, startY + 6.3 * s);
+    ctx.lineTo(startX + (w + 1.1) * s, startY + 6.5 * s);
+    ctx.lineTo(startX + 18.2 * s, startY + 7.8 * s);
+    ctx.lineTo(startX + 13.5 * s, startY + 7.1 * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Extended Spiked Muzzle Brake
+    ctx.fillStyle = outline;
+    ctx.fillRect(Math.round(startX + (w - 0.6) * s), Math.round(startY + 2.4 * s), Math.ceil(2.4 * s), Math.ceil(3.6 * s));
+    ctx.fillStyle = gunSkin.glowColor;
+    ctx.fillRect(Math.round(startX + (w - 0.2) * s), Math.round(startY + 2.9 * s), Math.ceil(1.6 * s), Math.ceil(2.6 * s));
+
+    // Tier 2+: Twin Floating Holo Rail-Fins + Dual-Lens Holographic Scope
     if (gunSkin.tier >= 2) {
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(startX + 8 * s), Math.round(startY - 1.2 * s), Math.ceil(6.5 * s), Math.ceil(2.1 * s));
+      ctx.fillRect(Math.round(startX + 7.5 * s), Math.round(startY - 1.4 * s), Math.ceil(7.2 * s), Math.ceil(2.2 * s));
       ctx.fillStyle = gunSkin.glowColor;
-      ctx.fillRect(Math.round(startX + 8.6 * s), Math.round(startY - 0.7 * s), Math.ceil(5.3 * s), Math.ceil(1.1 * s));
+      ctx.fillRect(Math.round(startX + 8.1 * s), Math.round(startY - 0.9 * s), Math.ceil(6.0 * s), Math.ceil(1.2 * s));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 12.6 * s), Math.round(startY - 0.7 * s), Math.ceil(1.2 * s), Math.ceil(1.1 * s));
+      ctx.fillRect(Math.round(startX + 12.6 * s), Math.round(startY - 0.9 * s), Math.ceil(1.3 * s), Math.ceil(1.2 * s));
+
+      // Sleek upper quantum stabilizer fin
+      ctx.fillStyle = gunSkin.trimColor;
+      ctx.fillRect(Math.round(startX + 15.5 * s), Math.round(startY + 0.8 * s), Math.ceil(5.2 * s), Math.ceil(1.0 * s));
+      ctx.fillStyle = gunSkin.glowColor;
+      ctx.fillRect(Math.round(startX + 16 * s), Math.round(startY + 6.2 * s), Math.ceil(4.5 * s), Math.ceil(1.0 * s));
     }
 
-    // Tier 3: Radiant muzzle halo ring + floating energy runes
+    // Tier 3: Sovereign Crown Crest on Receiver + Split Magnetic Accelerator Prongs + Orbiting Star Runes
     if (gunSkin.tier >= 3) {
+      // Receiver Royal Crown Fin
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + 3.2 * s), Math.round(startY - 1.2 * s), Math.ceil(3.8 * s), Math.ceil(2.2 * s));
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(startX + 3.6 * s), Math.round(startY - 0.8 * s), Math.ceil(0.8 * s), Math.ceil(1.5 * s));
+      ctx.fillRect(Math.round(startX + 4.7 * s), Math.round(startY - 1.5 * s), Math.ceil(0.9 * s), Math.ceil(2.2 * s));
+      ctx.fillRect(Math.round(startX + 5.9 * s), Math.round(startY - 0.8 * s), Math.ceil(0.8 * s), Math.ceil(1.5 * s));
+
+      // Split Twin Accelerator Prongs at Muzzle
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(startX + (w + 1.4) * s), Math.round(startY + 2.0 * s), Math.ceil(2.6 * s), Math.ceil(0.9 * s));
+      ctx.fillRect(Math.round(startX + (w + 1.4) * s), Math.round(startY + 5.2 * s), Math.ceil(2.6 * s), Math.ceil(0.9 * s));
+
       ctx.strokeStyle = gunSkin.glowColor;
       ctx.lineWidth = Math.max(1.5, s * 0.65);
       ctx.beginPath();
-      ctx.ellipse(Math.round(startX + (w - 0.3) * s), Math.round(startY + 4 * s), Math.ceil(s * 1.2), Math.ceil(s * 2.5), 0, 0, Math.PI * 2);
+      ctx.ellipse(Math.round(startX + (w + 0.6) * s), Math.round(startY + 4 * s), Math.ceil(s * 1.3), Math.ceil(s * 2.8), 0, 0, Math.PI * 2);
       ctx.stroke();
-      for (let k = 0; k < 3; k++) {
-        const ra = animTime * 4.5 + (k * Math.PI * 2) / 3;
-        const rx = Math.round(startX + 12 * s + Math.cos(ra) * 5 * s);
-        const ry = Math.round(startY + 3.5 * s + Math.sin(ra) * 3.8 * s);
+
+      for (let k = 0; k < 4; k++) {
+        const ra = animTime * 4.5 + (k * Math.PI * 2) / 4;
+        const rx = Math.round(startX + 12 * s + Math.cos(ra) * 5.6 * s);
+        const ry = Math.round(startY + 3.5 * s + Math.sin(ra) * 4.2 * s);
         ctx.fillStyle = k % 2 === 0 ? '#ffd43b' : '#ffffff';
         ctx.fillRect(rx - Math.ceil(s * 0.45), ry - Math.ceil(s * 0.45), Math.ceil(s * 0.9), Math.ceil(s * 0.9));
       }
@@ -2146,25 +2761,25 @@ export function drawHeroSprite(
       '....BBBBBBBBBB....',
     ],
     ranger: [
-      '..WW...BBBBBB.....',
-      '..WYB.BGGGGGGGB...',
-      '...BBBGLLLLLLGGB..',
-      '....BGGGGGGGGGGGB.',
-      '...BGGSSSSSSSSGGB.',
-      '...BGBEESSSSEEBGB.',
-      '...BGBWSSSSSSWBGB.',
-      '...BGGSSSSSSSSGGB.',
-      '....BBBSSSSSSBBB..',
-      '.BBBBGGGGGGGGBBBB.',
-      'gBGLLBGNYYYYNGBLGg',
+      '..MM...BBBBBB.....',
+      '..MYB.BGGGGGGGB...',
+      '...BBBGMMYYMMGGB..',
+      '...BGGGGGGGGGGGGB.',
+      '..BGGMBBBBBBBBMGGB',
+      '..BGBEESSSSSSEEBGB',
+      '..BGGDDDDDDDDDDGGB',
+      '...BBBKKKKKKKKBBB.',
+      '.BBBBGGGGGGGGGBBBB',
+      'gBGMMBGNYYYYNGBmGg',
       'gBGGGBGYYYYYYGBGGg',
-      'gBmmGBNDDDDDDNBmGg',
+      'gBmmGBDDDDDDDDBmGg',
       '.BSSBggggggggBSSB.',
-      '..ggBggggggggBgg..',
-      '....BNNBBBNNNB....',
-      '....BnnBBBnnNB....',
+      '..BBBMMmmmmMMBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
+      '...BMMMMBBMMMMB...',
       '...BNNNNBBNNNNB...',
       '...BnnnnBBnnnnB...',
       '....BBBBBBBBBB....',
@@ -2174,24 +2789,24 @@ export function drawHeroSprite(
       '....BPPPPPPPPB....',
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
-      '..BPPSSSSSSSSPPB..',
-      '..BPBEESSSSEEBPP..',
-      '..BPBWSSSSSSWBPP..',
-      '...BPPSSSSSSPPB...',
+      '..BPPBBBBBBBBPPB..',
+      '..BPPBEESSSSEEBPPB',
+      '..BPPBDDDDDDBPPB..',
       '..RRBRRRRRRRRBRR..',
-      '.RRRBBBBBBBBBBBB..',
-      'dBKKBDCCYYYYCCDBKd',
-      'dBmmBDDDmmmmDDDBmd',
+      '.BBBBDDDDDDDDBBBB.',
+      'dBMMBDCCYYYYCCDBMd',
+      'dBmmBDDDMMMMDDDBmd',
       'dBSSBNNYYYYYYNNBSd',
       '.BBBBddddddddBBBB.',
-      '....BdddBBdddB....',
+      '..BBBKKmmmmKKBBB..',
       '....BdddBBdddB....',
       '....BKKKBBKKKB....',
+      '....BdddBBdddB....',
       '...BKKKKBBKKKKB...',
+      '...BMMMMBBMMMMB...',
       '...BmmmmBBmmmmB...',
       '...BddddBBddddB...',
       '....BBBBBBBBBB....',
-      '..................',
     ],
     wizard: [
       '......BBBBBB......',
@@ -2320,24 +2935,24 @@ export function drawHeroSprite(
     ranger: [
       '.....BBBBBBBB.....',
       '....BGGGGGGGGB....',
-      '...BGGLLLLLLGGB...',
+      '...BGGMMYYMMGGB...',
       '...BGGGGGGGGGGB...',
-      '..BGGSSSSSSSSGGB..',
+      '..BGGMBBBBBBBBMGGB',
       '..BGBSSSSSSSSBGB..',
-      '..BGBESSSSSSEBGB..',
-      '..BGBWSSSSSSWBGB..',
-      '...BBBSSSSSSBBB...',
+      '..BGBEESSSSSSEEBGB',
+      '..BGGDDDDDDDDGGB..',
+      '...BBBKKKKKKBBB...',
       '.BBBBGGGGGGGGBBBB.',
-      'gBGLLBGNYYYYNGBLGg',
+      'gBGMMBGNYYYYNGBmGg',
       'gBGGGBGYYYYYYGBGGg',
-      'gBmmGBNDDDDDDNBmGg',
+      'gBmmGBDDDDDDDDBmGg',
       '.BSSBggggggggBSSB.',
-      '..ggBggggggggBgg..',
-      '....BNNBBBNNNB....',
-      '....BnnBBBnnNB....',
+      '..BBBMMmmmmMMBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
-      '...BNNNNBBNNNNB...',
+      '...BMMMMBBMMMMB...',
       '...BnnnnBBnnnnB...',
       '....BBBBBBBBBB....',
     ],
@@ -2346,24 +2961,24 @@ export function drawHeroSprite(
       '....BPPPPPPPPB....',
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
-      '..BPPSSSSSSSSPPB..',
-      '..BPPSSSSSSSSPPB..',
-      '..BPBESSSSSSEBPP..',
-      '..BPBWSSSSSSWBPP..',
+      '..BPPBBBBBBBBPPB..',
+      '..BPPBEESSSSEEBPPB',
+      '..BPPBDDDDDDBPPB..',
       '..RRBRRRRRRRRBRR..',
-      '.RRRBBBBBBBBBBBB..',
-      'dBKKBDCCYYYYCCDBKd',
-      'dBmmBDDDmmmmDDDBmd',
+      '.BBBBDDDDDDDDBBBB.',
+      'dBMMBDCCYYYYCCDBMd',
+      'dBmmBDDDMMMMDDDBmd',
       'dBSSBNNYYYYYYNNBSd',
       '.BBBBddddddddBBBB.',
-      '....BdddBBdddB....',
+      '..BBBKKmmmmKKBBB..',
       '....BdddBBdddB....',
       '....BKKKBBKKKB....',
+      '....BdddBBdddB....',
       '...BKKKKBBKKKKB...',
+      '...BMMMMBBMMMMB...',
       '...BmmmmBBmmmmB...',
       '...BddddBBddddB...',
       '....BBBBBBBBBB....',
-      '..................',
     ],
     wizard: [
       '......BBBBBB......',
@@ -2492,7 +3107,7 @@ export function drawHeroSprite(
     ranger: [
       '.....BBBBBBBB.....',
       '....BGGGGGGGGB....',
-      '...BGGLLLLLLGGB...',
+      '...BGGMMYYMMGGB...',
       '...BGGGGGGGGGGB...',
       '...BGGGGGGGGGGB...',
       '...BGggggggggGB...',
@@ -2500,16 +3115,16 @@ export function drawHeroSprite(
       '....BBGGGGGGGBB...',
       '....BNNWWNNNNB....',
       '.BBBBGNWNNNNGBBBB.',
-      'gBGGGBNNWWWWNGGGGg',
+      'gBMMGBNNWWWWNGMMGg',
       'gBmmGBNNNNNNNGmmmG',
-      'gBmmGBgggggggGmmmG',
+      'gBmmGBDDDDDDDDBmmG',
       '.BSSBggggggggBSSB.',
-      '..ggBggggggggBgg..',
-      '....BNNBBBNNNB....',
-      '....BnnBBBnnNB....',
+      '..BBBMMmmmmMMBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
-      '...BNNNNBBNNNNB...',
+      '...BMMMMBBMMMMB...',
       '...BnnnnBBnnnnB...',
       '....BBBBBBBBBB....',
     ],
@@ -2521,21 +3136,21 @@ export function drawHeroSprite(
       '...BPPppppppPPB...',
       '...BPPPPPPPPPPB...',
       '...BPPppppppPPB...',
-      '...BPPPPPPPPPPB...',
       '..RRBRRRRRRRRBRR..',
-      '.RRRBBBBBBBBBBBB..',
-      'dBKKBddddddddBBKd.',
-      'dBmmBddCCCCddBBmd.',
-      'dBSSBddddddddBBSd.',
+      '.BBBBDDDDDDDDBBBB.',
+      'dBMMBddddddddBMMBd',
+      'dBmmBddCCCCddBmmBd',
+      'dBSSBddddddddBSSBd',
       '.BBBBddddddddBBBB.',
-      '....BdddBBdddB....',
+      '..BBBKKmmmmKKBBB..',
       '....BdddBBdddB....',
       '....BKKKBBKKKB....',
+      '....BdddBBdddB....',
       '...BKKKKBBKKKKB...',
+      '...BMMMMBBMMMMB...',
       '...BmmmmBBmmmmB...',
       '...BddddBBddddB...',
       '....BBBBBBBBBB....',
-      '..................',
     ],
     wizard: [
       '......BBBBBB......',
@@ -2651,9 +3266,9 @@ export function drawHeroSprite(
     G: '#37b24d',
     g: '#2b8a3e',
     L: '#8ce99a',
-    P: '#7950f2',
-    p: '#5f3dc4',
-    v: '#b197fc',
+    P: heroId === 'thief' ? '#2d333f' : '#7950f2',
+    p: heroId === 'thief' ? '#181c24' : '#5f3dc4',
+    v: heroId === 'thief' ? '#ffd43b' : '#b197fc',
     C: skinCfg ? skinCfg.auraColor : '#66d9e8',
     M: '#dee2e6',
     m: '#868e96',
@@ -2671,7 +3286,7 @@ export function drawHeroSprite(
   const heroThemeColors: Record<HeroId, { cape: string; capeDark: string; aura: string; wing: string }> = {
     warrior: { cape: '#e03131', capeDark: '#8a1414', aura: '#ff8787', wing: '#ffd43b' },
     ranger: { cape: '#2f9e44', capeDark: '#1b5e20', aura: '#69db7c', wing: '#a9e34b' },
-    thief: { cape: '#5f3dc4', capeDark: '#2b1b59', aura: '#da77f2', wing: '#b197fc' },
+    thief: { cape: '#9c1c1c', capeDark: '#181c24', aura: '#ffd43b', wing: '#adb5bd' },
     wizard: { cape: '#7950f2', capeDark: '#3c1e91', aura: '#66d9e8', wing: '#e599f7' },
     paladin: { cape: '#fcc419', capeDark: '#b36b00', aura: '#fff3bf', wing: '#ffffff' },
     celestial_god: { cape: '#ffffff', capeDark: '#adb5bd', aura: '#ffd43b', wing: '#ffffff' },
@@ -2706,36 +3321,161 @@ export function drawHeroSprite(
     const flap = Math.sin(animTime * 4.8) * s * 1.1;
     const wingY = Math.round(startY + 8.5 * s + flap * 0.45);
     if (skinCfg) {
-      // Grand multi-feathered VIP War God Battle Wings (4 heavy sculpted energy blades)
       ctx.save();
+      const motif = skinCfg.motif;
       for (const side of [-1, 1]) {
         const d = side;
         ctx.save();
-        ctx.translate(Math.round(side * 6.8 * s), Math.round(wingY - 0.5 * s));
-        ctx.rotate(side * (0.16 + Math.sin(animTime * 4.6) * 0.08));
-        // 4 heavy sculpted battle blades/feathers per wing
-        for (let f = 0; f < 4; f++) {
-          const fw = (12.2 - f * 1.6) * s;
-          const fy = (f - 1.2) * 2.6 * s;
+        ctx.translate(Math.round(side * 6.5 * s), Math.round(wingY - 0.4 * s));
+        ctx.rotate(side * (0.14 + Math.sin(animTime * 4.6) * 0.08));
+
+        if (motif === 'blaze') {
+          // Serrated Demon-Dragon Bat Wings with Bone Ribs & Clawed Tips
           ctx.fillStyle = outline;
           ctx.beginPath();
-          ctx.moveTo(0, fy);
-          ctx.lineTo(d * fw, fy - 4.2 * s + f * 1.3 * s);
-          ctx.lineTo(d * (fw * 0.74), fy + 2.8 * s);
+          ctx.moveTo(0, -1 * s);
+          ctx.lineTo(d * 13.2 * s, -6.2 * s);
+          ctx.lineTo(d * 10.6 * s, -0.5 * s);
+          ctx.lineTo(d * 12.2 * s, 2.2 * s);
+          ctx.lineTo(d * 7.6 * s, 1.8 * s);
+          ctx.lineTo(d * 8.8 * s, 5.2 * s);
+          ctx.lineTo(d * 3.2 * s, 3.6 * s);
           ctx.closePath();
           ctx.fill();
 
-          ctx.fillStyle = f === 0 ? theme.wing : f === 1 ? theme.aura : f === 2 ? theme.cape : theme.capeDark;
+          ctx.fillStyle = theme.cape;
           ctx.beginPath();
-          ctx.moveTo(d * 0.5 * s, fy);
-          ctx.lineTo(d * (fw - 0.8 * s), fy - 3.4 * s + f * 1.2 * s);
-          ctx.lineTo(d * (fw * 0.7), fy + 2.0 * s);
+          ctx.moveTo(d * 0.6 * s, -0.4 * s);
+          ctx.lineTo(d * 11.8 * s, -5.0 * s);
+          ctx.lineTo(d * 9.6 * s, -0.5 * s);
+          ctx.lineTo(d * 10.9 * s, 1.8 * s);
+          ctx.lineTo(d * 6.8 * s, 1.5 * s);
+          ctx.lineTo(d * 7.8 * s, 4.4 * s);
+          ctx.lineTo(d * 3.1 * s, 3.1 * s);
           ctx.closePath();
           ctx.fill();
 
+          // Bone spine & burning claw tips
+          ctx.strokeStyle = skinCfg.trimColor;
+          ctx.lineWidth = Math.max(1.4, s * 0.65);
+          ctx.beginPath();
+          ctx.moveTo(0, -0.5 * s);
+          ctx.lineTo(d * 12.6 * s, -5.6 * s);
+          ctx.moveTo(d * 5.2 * s, -2.5 * s);
+          ctx.lineTo(d * 10.2 * s, 1.6 * s);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fff9db';
+          ctx.fillRect(Math.round(d * 12.2 * s - (d < 0 ? s : 0)), Math.round(-6.2 * s), Math.ceil(1.2 * s), Math.ceil(1.2 * s));
+        } else if (motif === 'frost') {
+          // 4 Detached Hexagonal Glacier Crystal Prism Shards fanning outward
+          for (let f = 0; f < 4; f++) {
+            const dist = (5.4 + f * 1.9) * s;
+            const ang = (-0.52 + f * 0.34) * d;
+            const fx = Math.sin(ang) * 1.5 * s + d * dist * 0.72;
+            const fy = (-3.8 + f * 2.5) * s;
+            ctx.fillStyle = outline;
+            ctx.beginPath();
+            ctx.moveTo(fx - d * 2.2 * s, fy);
+            ctx.lineTo(fx, fy - 2.3 * s);
+            ctx.lineTo(fx + d * 4.4 * s, fy - 0.6 * s);
+            ctx.lineTo(fx + d * 1.6 * s, fy + 2.0 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = f % 2 === 0 ? theme.wing : theme.aura;
+            ctx.beginPath();
+            ctx.moveTo(fx - d * 1.6 * s, fy);
+            ctx.lineTo(fx, fy - 1.7 * s);
+            ctx.lineTo(fx + d * 3.6 * s, fy - 0.4 * s);
+            ctx.lineTo(fx + d * 1.3 * s, fy + 1.4 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(Math.round(fx), Math.round(fy - 0.6 * s), Math.ceil(1.4 * s), Math.ceil(0.8 * s));
+          }
+        } else if (motif === 'void') {
+          // Sweeping Hooked Demon-Scythe Shadow Wings + Void Eye Joint
+          for (let f = 0; f < 3; f++) {
+            const fy = (f - 1) * 2.7 * s;
+            const span = (12.8 - f * 2.0) * s;
+            ctx.fillStyle = outline;
+            ctx.beginPath();
+            ctx.moveTo(0, fy);
+            ctx.quadraticCurveTo(d * span * 0.65, fy - 5.2 * s, d * span, fy + 2.4 * s);
+            ctx.quadraticCurveTo(d * span * 0.52, fy - 1.2 * s, 0, fy + 1.9 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = f === 0 ? skinCfg.trimColor : f === 1 ? theme.aura : theme.capeDark;
+            ctx.beginPath();
+            ctx.moveTo(d * 0.6 * s, fy + 0.3 * s);
+            ctx.quadraticCurveTo(d * span * 0.62, fy - 4.1 * s, d * (span - 0.8 * s), fy + 1.8 * s);
+            ctx.quadraticCurveTo(d * span * 0.5, fy - 1.2 * s, d * 0.6 * s, fy + 1.4 * s);
+            ctx.closePath();
+            ctx.fill();
+          }
+          // Glowing Void Eye Sigil at Wing Root
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(d < 0 ? -(fw * 0.55) : fw * 0.25), Math.round(fy - 1.2 * s), Math.ceil(fw * 0.28), Math.ceil(0.85 * s));
+          ctx.beginPath();
+          ctx.arc(d * 2.2 * s, -0.2 * s, Math.max(1.8, s * 0.85), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (motif === 'cyber') {
+          // Mechanical Twin VTOL Thruster Jetpack + Angular Stealth Rail-Wings + Jet Plumes
+          ctx.fillStyle = outline;
+          ctx.fillRect(Math.round(d < 0 ? -4.2 * s : 0.4 * s), Math.round(-3.2 * s), Math.ceil(3.8 * s), Math.ceil(6.2 * s));
+          ctx.fillStyle = skinCfg.capeDarkColor;
+          ctx.fillRect(Math.round(d < 0 ? -3.7 * s : 0.9 * s), Math.round(-2.7 * s), Math.ceil(2.8 * s), Math.ceil(5.2 * s));
+          // Folded Stealth Metal Wing Panel
+          ctx.fillStyle = outline;
+          ctx.beginPath();
+          ctx.moveTo(d * 2.4 * s, -2.5 * s);
+          ctx.lineTo(d * 12.6 * s, -4.6 * s);
+          ctx.lineTo(d * 11.2 * s, 0.2 * s);
+          ctx.lineTo(d * 2.4 * s, 1.5 * s);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = theme.wing;
+          ctx.beginPath();
+          ctx.moveTo(d * 2.8 * s, -2.0 * s);
+          ctx.lineTo(d * 11.4 * s, -3.8 * s);
+          ctx.lineTo(d * 10.2 * s, -0.2 * s);
+          ctx.lineTo(d * 2.8 * s, 0.9 * s);
+          ctx.closePath();
+          ctx.fill();
+          // Glowing Circuit Slats & Downward Plasma Jet Flame
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(d < 0 ? -9.5 * s : 5.2 * s), Math.round(-2.2 * s), Math.ceil(4.2 * s), Math.ceil(0.8 * s));
+          const jetH = (2.6 + Math.sin(animTime * 16) * 0.9) * s;
+          ctx.fillStyle = skinCfg.auraColor;
+          ctx.fillRect(Math.round(d < 0 ? -3.4 * s : 1.2 * s), Math.round(3.0 * s), Math.ceil(2.2 * s), Math.ceil(jetH));
+        } else {
+          // 'divine': 6-Winged Seraph Archangel Pinion Array (Upper, Middle & Lower Sculpted Feathers)
+          for (let f = 0; f < 5; f++) {
+            const fw = (13.4 - f * 1.45) * s;
+            const fy = (f - 1.5) * 2.2 * s;
+            ctx.fillStyle = outline;
+            ctx.beginPath();
+            ctx.moveTo(0, fy);
+            ctx.lineTo(d * fw, fy - 4.4 * s + f * 1.15 * s);
+            ctx.lineTo(d * (fw * 0.78), fy + 2.4 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = f === 0 ? '#ffffff' : f === 1 ? theme.wing : f === 2 ? theme.aura : theme.cape;
+            ctx.beginPath();
+            ctx.moveTo(d * 0.5 * s, fy);
+            ctx.lineTo(d * (fw - 0.8 * s), fy - 3.6 * s + f * 1.05 * s);
+            ctx.lineTo(d * (fw * 0.72), fy + 1.8 * s);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = skinCfg.trimColor;
+            ctx.fillRect(Math.round(d < 0 ? -(fw * 0.55) : fw * 0.25), Math.round(fy - 1.0 * s), Math.ceil(fw * 0.28), Math.ceil(0.75 * s));
+          }
         }
+
         ctx.restore();
       }
       ctx.restore();
@@ -2795,12 +3535,31 @@ export function drawHeroSprite(
       if (skinCfg) {
         ctx.fillStyle = skinCfg.auraColor;
         ctx.fillRect(Math.round(-1.2 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.ceil(2.4 * s), Math.max(pxSize, capeBottom - capeTop - pxSize * 2.2));
+        // Motif Cape Emblem / Tattered Spikes
+        if (skinCfg.motif === 'blaze' || skinCfg.motif === 'void') {
+          ctx.fillStyle = theme.capeDark;
+          for (const tx of [-4.2, -1.6, 1.0, 3.4]) {
+            ctx.beginPath();
+            ctx.moveTo(tx * s + sway * 0.4, capeBottom);
+            ctx.lineTo((tx + 0.8) * s + sway * 0.4, capeBottom + 2.2 * s);
+            ctx.lineTo((tx + 1.6) * s + sway * 0.4, capeBottom);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else if (skinCfg.motif === 'divine') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(-2.6 * s + sway * 0.4), capeTop + Math.round(2.4 * s), Math.ceil(5.2 * s), Math.ceil(1.1 * s));
+        }
       }
     } else if (dir === 'down') {
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(-6.5 * s), capeTop + s, Math.ceil(13 * s), capeBottom - capeTop - s);
       ctx.fillStyle = theme.capeDark;
       ctx.fillRect(Math.round(-5.8 * s), capeTop + s * 1.3, Math.ceil(11.6 * s), capeBottom - capeTop - s * 1.6);
+      if (skinCfg) {
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.fillRect(Math.round(-5.8 * s), capeBottom - Math.ceil(s * 0.8), Math.ceil(11.6 * s), Math.ceil(s * 0.65));
+      }
     } else {
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(-8 * s + sway), capeTop, Math.ceil(4.4 * s), capeBottom - capeTop);
@@ -2808,7 +3567,7 @@ export function drawHeroSprite(
       ctx.fillRect(Math.round(-7.4 * s + sway), capeTop + pxSize * 0.4, Math.ceil(3.4 * s), capeBottom - capeTop - pxSize);
       ctx.fillStyle = theme.cape;
       ctx.fillRect(Math.round(-6.8 * s + sway), capeTop + pxSize * 0.4, Math.ceil(2.2 * s), Math.max(pxSize, capeBottom - capeTop - pxSize * 1.5));
-      ctx.fillStyle = '#ffd43b';
+      ctx.fillStyle = skinCfg ? skinCfg.trimColor : '#ffd43b';
       ctx.fillRect(Math.round(-7.4 * s + sway), capeBottom - pxSize * 1.1, Math.ceil(3.4 * s), Math.ceil(s * 0.65));
     }
   };
@@ -2866,28 +3625,31 @@ export function drawHeroSprite(
     drawWings();
   }
 
-  // Signature Animated Class Weapon
+  // Signature Animated Class Weapon (Transformed by Hero Skin Motif when equipped!)
   const wepBob = Math.round(Math.sin(animTime * 3.4) * s * 0.45);
+  const wepPrimary = skinCfg ? skinCfg.trimColor : '#ffd43b';
+  const wepGlow = skinCfg ? skinCfg.auraColor : '#e9ecef';
+  const wepAccent = skinCfg ? skinCfg.capeColor : '#e03131';
   if (heroId === 'warrior') {
     const wx = Math.round(startX - 1.6 * s);
     const wy = Math.round(startY + 5 * s + wepBob);
     ctx.fillStyle = outline;
     ctx.fillRect(wx - pxSize * 0.5, wy - pxSize, Math.ceil(2.4 * s), Math.ceil(9.5 * s));
-    ctx.fillStyle = '#e9ecef';
+    ctx.fillStyle = skinCfg ? wepGlow : '#e9ecef';
     ctx.fillRect(wx, wy, Math.ceil(1.4 * s), Math.ceil(6.5 * s));
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = wepPrimary;
     ctx.fillRect(wx - pxSize, wy + Math.ceil(6.2 * s), Math.ceil(3.2 * s), Math.ceil(1.2 * s));
-    ctx.fillStyle = '#e03131';
+    ctx.fillStyle = wepAccent;
     ctx.fillRect(wx + Math.ceil(0.4 * s), wy + pxSize, Math.ceil(0.6 * s), Math.ceil(4 * s));
   } else if (heroId === 'ranger') {
     const bx = Math.round(startX - 2.2 * s);
     const by = Math.round(startY + 9 * s + wepBob);
-    ctx.strokeStyle = '#8d5524';
+    ctx.strokeStyle = skinCfg ? wepPrimary : '#8d5524';
     ctx.lineWidth = Math.max(2, s * 0.9);
     ctx.beginPath();
     ctx.arc(bx + 2 * s, by, 4.6 * s, Math.PI * 0.62, Math.PI * 1.38);
     ctx.stroke();
-    ctx.strokeStyle = '#e9ecef';
+    ctx.strokeStyle = skinCfg ? wepGlow : '#e9ecef';
     ctx.lineWidth = Math.max(1, s * 0.35);
     ctx.beginPath();
     ctx.moveTo(bx + 0.5 * s, by - 4.1 * s);
@@ -2896,20 +3658,20 @@ export function drawHeroSprite(
   } else if (heroId === 'thief') {
     const dx = Math.round(startX - 1.8 * s);
     const dy = Math.round(startY + 11 * s + wepBob);
-    ctx.fillStyle = '#63e6be';
+    ctx.fillStyle = skinCfg ? wepGlow : '#63e6be';
     ctx.fillRect(dx - pxSize * 1.2, dy, Math.ceil(2.6 * s), Math.ceil(1.1 * s));
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(dx - pxSize * 1.2, dy, Math.ceil(1.2 * s), Math.ceil(0.6 * s));
-    ctx.fillStyle = '#63e6be';
+    ctx.fillStyle = skinCfg ? wepGlow : '#63e6be';
     ctx.fillRect(Math.round(startX + (w - 0.3) * s), dy, Math.ceil(2.5 * s), Math.ceil(1.1 * s));
   } else if (heroId === 'wizard') {
     const sx = Math.round(startX - 2.1 * s);
     const sy = Math.round(startY + 3.5 * s + wepBob);
     ctx.fillStyle = outline;
     ctx.fillRect(sx - 1, sy, Math.ceil(1.8 * s), Math.ceil(13 * s));
-    ctx.fillStyle = '#8d5524';
+    ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#8d5524';
     ctx.fillRect(sx, sy + pxSize, Math.ceil(1.1 * s), Math.ceil(11.5 * s));
-    ctx.fillStyle = '#22b8cf';
+    ctx.fillStyle = skinCfg ? wepGlow : '#22b8cf';
     ctx.beginPath();
     ctx.arc(sx + s * 0.55, sy, Math.max(3, s * 1.6), 0, Math.PI * 2);
     ctx.fill();
@@ -2918,11 +3680,11 @@ export function drawHeroSprite(
   } else if (heroId === 'paladin') {
     const px = Math.round(startX - 2.2 * s);
     const py = Math.round(startY + 6 * s + wepBob);
-    ctx.fillStyle = '#8d5524';
+    ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#8d5524';
     ctx.fillRect(px, py + 2 * s, Math.ceil(1.1 * s), Math.ceil(7.5 * s));
     ctx.fillStyle = outline;
     ctx.fillRect(px - s * 1.2, py - s * 0.4, Math.ceil(3.6 * s), Math.ceil(2.8 * s));
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = wepPrimary;
     ctx.fillRect(px - s * 0.9, py, Math.ceil(3 * s), Math.ceil(2 * s));
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(px - s * 0.4, py + s * 0.3, Math.ceil(1.8 * s), Math.ceil(0.7 * s));
@@ -2931,26 +3693,72 @@ export function drawHeroSprite(
     const cy = Math.round(startY + 5 * s + wepBob);
     ctx.fillStyle = outline;
     ctx.fillRect(cx - s * 0.5, cy - s, Math.ceil(3.2 * s), Math.ceil(11 * s));
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = wepPrimary;
     ctx.fillRect(cx, cy, Math.ceil(2.2 * s), Math.ceil(8 * s));
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(cx + s * 0.4, cy + s, Math.ceil(s * 1.2), Math.ceil(s * 5));
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = wepGlow;
     ctx.fillRect(cx - s * 1.4, cy + s * 2, Math.ceil(5 * s), Math.ceil(1.6 * s));
   } else if (heroId === 'abyss_sovereign') {
     const ax = Math.round(startX - 2.6 * s);
     const ay = Math.round(startY + 3 * s + wepBob);
     ctx.fillStyle = outline;
     ctx.fillRect(ax - s * 0.4, ay, Math.ceil(2 * s), Math.ceil(13 * s));
-    ctx.fillStyle = '#181420';
+    ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#181420';
     ctx.fillRect(ax, ay + s * 0.4, Math.ceil(1.2 * s), Math.ceil(12 * s));
-    // Crimson Scythe Crescent
+    // Crimson/Skin Scythe Crescent
     ctx.fillStyle = outline;
     ctx.fillRect(ax - s * 3.8, ay - s * 1.4, Math.ceil(6.5 * s), Math.ceil(3.2 * s));
-    ctx.fillStyle = '#ff1e3c';
+    ctx.fillStyle = skinCfg ? wepAccent : '#ff1e3c';
     ctx.fillRect(ax - s * 3.4, ay - s * 1.0, Math.ceil(5.6 * s), Math.ceil(2.1 * s));
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = wepPrimary;
     ctx.fillRect(ax - s * 0.3, ay + s * 1.5, Math.ceil(2 * s), Math.ceil(1.2 * s));
+  }
+
+  // Distinct Motif Weapon Tip Transformation when skinCfg is active!
+  if (skinCfg) {
+    const wtx = Math.round(startX - 2.2 * s);
+    const wty = Math.round(startY + 3.2 * s + wepBob);
+    if (skinCfg.motif === 'blaze') {
+      // Blazing Dragon-Fang Flame Blade Tip
+      ctx.fillStyle = '#ff922b';
+      ctx.beginPath();
+      ctx.moveTo(wtx - 0.6 * s, wty + 1.5 * s);
+      ctx.lineTo(wtx + 0.6 * s, wty - 2.6 * s);
+      ctx.lineTo(wtx + 2.2 * s, wty + 1.2 * s);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skinCfg.motif === 'frost') {
+      // Crystal Glacier Lance Diamond Tip
+      ctx.fillStyle = '#a5f3fc';
+      ctx.beginPath();
+      ctx.moveTo(wtx + 0.5 * s, wty - 2.8 * s);
+      ctx.lineTo(wtx + 2.3 * s, wty + 0.2 * s);
+      ctx.lineTo(wtx + 0.5 * s, wty + 2.4 * s);
+      ctx.lineTo(wtx - 1.3 * s, wty + 0.2 * s);
+      ctx.closePath();
+      ctx.fill();
+    } else if (skinCfg.motif === 'void') {
+      // Hooked Crescent Abyss Blade Extension
+      ctx.strokeStyle = skinCfg.auraColor;
+      ctx.lineWidth = Math.max(1.8, s * 0.85);
+      ctx.beginPath();
+      ctx.arc(wtx + 0.2 * s, wty + 0.6 * s, 2.8 * s, Math.PI * 0.7, Math.PI * 1.9);
+      ctx.stroke();
+    } else if (skinCfg.motif === 'cyber') {
+      // Dual Plasma Rail Fins + Laser Emitter Head
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillRect(wtx - Math.ceil(1.2 * s), wty - Math.ceil(0.8 * s), Math.ceil(3.6 * s), Math.ceil(1.1 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(wtx - Math.ceil(0.3 * s), wty - Math.ceil(2.2 * s), Math.ceil(1.4 * s), Math.ceil(2.2 * s));
+    } else {
+      // Divine Sun-Cross Halberd Halo Tip
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = Math.max(1.4, s * 0.6);
+      ctx.beginPath();
+      ctx.arc(wtx + 0.6 * s, wty - 0.3 * s, 2.1 * s, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   // Dark Aura swirling under Abyss Sovereign
@@ -3009,13 +3817,23 @@ export function drawHeroSprite(
     }
   }
 
-  // Internal armor/eye glint animation (Crimson pulsing eyes for Abyss Sovereign!)
+  // Internal armor/eye glint animation & Rugged Male Brow/Visor Accents
   if (dir !== 'up') {
     if (heroId === 'abyss_sovereign') {
       const eyeGlow = Math.sin(animTime * 9) > 0 ? '#ff6b81' : '#ff1e3c';
       ctx.fillStyle = eyeGlow;
       ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY + 5 * s), Math.ceil(2 * s), pxSize);
       ctx.fillRect(Math.round(startX + 10 * s), Math.round(startY + 5 * s), Math.ceil(2 * s), pxSize);
+    } else if (heroId === 'thief' || heroId === 'ranger') {
+      // Stern rugged male battle brow + sharp steel shoulder/helm accents
+      const browCol = skinCfg ? skinCfg.trimColor : heroId === 'thief' ? '#ffd43b' : '#dee2e6';
+      ctx.fillStyle = browCol;
+      ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY + 2.5 * s), Math.ceil(6 * s), Math.ceil(0.85 * s));
+      if (!skinCfg) {
+        ctx.fillStyle = heroId === 'thief' ? '#ffd43b' : '#a9e34b';
+        ctx.fillRect(Math.round(startX + 5.8 * s), Math.round(startY + 5.3 * s), Math.ceil(1.6 * s), Math.ceil(0.9 * s));
+        ctx.fillRect(Math.round(startX + 10.6 * s), Math.round(startY + 5.3 * s), Math.ceil(1.6 * s), Math.ceil(0.9 * s));
+      }
     } else if (animTime > 0 && Math.floor(animTime * 3) % 2 === 0) {
       if (heroId === 'wizard') {
         ctx.fillStyle = '#e7f5ff';
@@ -3145,93 +3963,377 @@ export function drawHeroSprite(
     ctx.restore();
   }
 
-  // Ornate VIP Male War God Details (Heavy Spiked Pauldrons, Helm Crest/Horns, Luminous Battle Eyes & Orbiting Shards)
+  // Ornate VIP Male War God Details — Distinct Physical Silhouettes & Armor per Skin Motif!
   if (skinCfg) {
     ctx.save();
-    // 1. Heavy Spiked Warrior Pauldrons (Cầu vai đại chiến giáp gai nhọn nam tính)
-    for (const side of [-1, 1]) {
-      const px = Math.round(side * 8.2 * s);
-      const py = Math.round(startY + 8.8 * s);
-      ctx.fillStyle = outline;
-      ctx.fillRect(px - Math.ceil(2.4 * s), py - Math.ceil(1.5 * s), Math.ceil(4.8 * s), Math.ceil(3.8 * s));
-      ctx.fillStyle = skinCfg.trimColor;
-      ctx.fillRect(px - Math.ceil(1.9 * s), py - Math.ceil(1.1 * s), Math.ceil(3.8 * s), Math.ceil(2.8 * s));
-      ctx.fillStyle = skinCfg.auraColor;
-      ctx.fillRect(px - Math.ceil(1.1 * s), py - Math.ceil(0.5 * s), Math.ceil(2.2 * s), Math.ceil(1.6 * s));
-      // Sharp metallic spike
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(px + side * 2.2 * s, py - 0.8 * s);
-      ctx.lineTo(px + side * 4.6 * s, py - 1.8 * s);
-      ctx.lineTo(px + side * 2.2 * s, py + 1.2 * s);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Heavy glowing combat chestplate core
-    ctx.fillStyle = outline;
-    ctx.fillRect(Math.round(startX + 7.2 * s), Math.round(startY + 10.2 * s), Math.ceil(3.6 * s), Math.ceil(3.2 * s));
-    ctx.fillStyle = skinCfg.trimColor;
-    ctx.fillRect(Math.round(startX + 7.6 * s), Math.round(startY + 10.6 * s), Math.ceil(2.8 * s), Math.ceil(2.4 * s));
-    ctx.fillStyle = skinCfg.auraColor;
-    ctx.fillRect(Math.round(startX + 8.1 * s), Math.round(startY + 11.0 * s), Math.ceil(1.8 * s), Math.ceil(1.6 * s));
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(Math.round(startX + 8.5 * s), Math.round(startY + 11.3 * s), Math.ceil(1.0 * s), Math.ceil(1.0 * s));
-
-    // 2. Majestic War Crown & Battle Horns
+    const motif = skinCfg.motif;
     const hy = Math.round(startY - 2.8 * s + Math.sin(animTime * 3.5) * s * 0.35);
-    ctx.strokeStyle = skinCfg.trimColor;
-    ctx.lineWidth = Math.max(1.8, s * 0.75);
-    ctx.beginPath();
-    ctx.ellipse(0, hy, Math.round(6.2 * s), Math.max(2, Math.round(1.8 * s)), 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = skinCfg.auraColor;
-    ctx.lineWidth = Math.max(1.2, s * 0.42);
-    ctx.beginPath();
-    ctx.ellipse(0, hy - s * 0.8, Math.round(4.4 * s), Math.max(1.6, Math.round(1.2 * s)), 0, 0, Math.PI * 2);
-    ctx.stroke();
 
-    // Spiked Helmet Horns
-    for (const side of [-1, 1]) {
+    // 1. Motif-Specific Shoulder Pauldrons & Chest Armor Plate
+    if (motif === 'blaze') {
+      // Swept Dragon-Jaw Pauldrons + Shoulder Exhaust Flame Vents + Magma Furnace Chest Core
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.4 * s);
+        const py = Math.round(startY + 8.6 * s);
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 2.0 * s, py + 2.0 * s);
+        ctx.lineTo(px + side * 4.8 * s, py - 3.6 * s);
+        ctx.lineTo(px + side * 3.4 * s, py + 0.6 * s);
+        ctx.lineTo(px + side * 5.0 * s, py + 1.8 * s);
+        ctx.lineTo(px - side * 1.6 * s, py + 2.6 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = skinCfg.capeColor;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 1.4 * s, py + 1.6 * s);
+        ctx.lineTo(px + side * 3.9 * s, py - 2.7 * s);
+        ctx.lineTo(px + side * 2.6 * s, py + 0.5 * s);
+        ctx.lineTo(px + side * 3.9 * s, py + 1.4 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Blazing Shoulder Flame Exhaust
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(Math.round(px + side * 2.2 * s - (side < 0 ? s * 1.2 : 0)), Math.round(py - 4.4 * s), Math.ceil(1.4 * s), Math.ceil(1.8 * s));
+      }
+
+      // Magma Furnace Diamond Core
       ctx.fillStyle = outline;
       ctx.beginPath();
-      ctx.moveTo(side * 4.5 * s, startY + 1 * s);
-      ctx.lineTo(side * 8.5 * s, startY - 3.8 * s);
-      ctx.lineTo(side * 3.2 * s, startY - 1.5 * s);
+      ctx.moveTo(0, startY + 9.2 * s);
+      ctx.lineTo(2.4 * s, startY + 11.4 * s);
+      ctx.lineTo(0, startY + 13.8 * s);
+      ctx.lineTo(-2.4 * s, startY + 11.4 * s);
       ctx.closePath();
       ctx.fill();
-
-      ctx.fillStyle = skinCfg.trimColor;
+      ctx.fillStyle = '#ff922b';
       ctx.beginPath();
-      ctx.moveTo(side * 4.3 * s, startY + 0.6 * s);
-      ctx.lineTo(side * 7.8 * s, startY - 3.2 * s);
-      ctx.lineTo(side * 3.5 * s, startY - 1.2 * s);
+      ctx.moveTo(0, startY + 9.8 * s);
+      ctx.lineTo(1.7 * s, startY + 11.4 * s);
+      ctx.lineTo(0, startY + 13.1 * s);
+      ctx.lineTo(-1.7 * s, startY + 11.4 * s);
       ctx.closePath();
       ctx.fill();
-    }
+      ctx.fillStyle = '#fff9db';
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY + 10.9 * s), Math.ceil(1.4 * s), Math.ceil(1.1 * s));
 
-    // 3. Fierce Glowing Combat Eyes (Nam chiến thần ánh nhìn rực lửa khi không quay lưng)
-    if (dir !== 'up') {
-      ctx.fillStyle = '#090b0a';
-      ctx.fillRect(Math.round(startX + 5.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
-      ctx.fillRect(Math.round(startX + 10.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
-      ctx.fillStyle = skinCfg.eyeColor;
-      ctx.fillRect(Math.round(startX + 5.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
-      ctx.fillRect(Math.round(startX + 10.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
+      // Dragon-Horned Helmet Crest & Twin Flaming Horns
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(-1.2 * s), Math.round(startY - 3.0 * s), Math.ceil(2.4 * s), Math.ceil(3.6 * s));
+      ctx.fillStyle = skinCfg.trimColor;
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY - 2.6 * s), Math.ceil(1.4 * s), Math.ceil(2.8 * s));
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(side * 3.8 * s, startY + 1.2 * s);
+        ctx.quadraticCurveTo(side * 7.8 * s, startY - 0.5 * s, side * 9.4 * s, startY - 4.6 * s);
+        ctx.lineTo(side * 4.8 * s, startY - 1.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.beginPath();
+        ctx.moveTo(side * 4.1 * s, startY + 0.8 * s);
+        ctx.quadraticCurveTo(side * 7.2 * s, startY - 0.5 * s, side * 8.6 * s, startY - 3.9 * s);
+        ctx.lineTo(side * 5.0 * s, startY - 1.2 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (motif === 'frost') {
+      // Towering Angular Ice-Spire Shoulder Plates + Crystal Chest Diamond
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.4 * s);
+        const py = Math.round(startY + 8.6 * s);
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 1.8 * s, py + 2.2 * s);
+        ctx.lineTo(px + side * 1.2 * s, py - 4.2 * s);
+        ctx.lineTo(px + side * 4.4 * s, py - 1.4 * s);
+        ctx.lineTo(px + side * 2.2 * s, py + 2.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = skinCfg.wingColor;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 1.2 * s, py + 1.7 * s);
+        ctx.lineTo(px + side * 1.2 * s, py - 3.2 * s);
+        ctx.lineTo(px + side * 3.6 * s, py - 1.1 * s);
+        ctx.lineTo(px + side * 1.8 * s, py + 1.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(px + side * 0.4 * s), Math.round(py - 2.0 * s), Math.ceil(1.0 * s), Math.ceil(2.6 * s));
+      }
+
+      // 5-Spire Glacier Ice Crown
+      for (const [cxOff, ch] of [[-4.8, 3.2], [-2.4, 4.4], [0, 5.6], [2.4, 4.4], [4.8, 3.2]]) {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo((cxOff - 1.1) * s, startY + 0.8 * s);
+        ctx.lineTo(cxOff * s, startY - ch * s);
+        ctx.lineTo((cxOff + 1.1) * s, startY + 0.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = cxOff === 0 ? '#ffffff' : skinCfg.auraColor;
+        ctx.beginPath();
+        ctx.moveTo((cxOff - 0.65) * s, startY + 0.5 * s);
+        ctx.lineTo(cxOff * s, startY - (ch - 0.7) * s);
+        ctx.lineTo((cxOff + 0.65) * s, startY + 0.5 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Armored Ice Half-Mask on Chin (when facing forward/side)
+      if (dir !== 'up') {
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(startX + 5.8 * s), Math.round(startY + 6.9 * s), Math.ceil(6.4 * s), Math.ceil(1.9 * s));
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.fillRect(Math.round(startX + 6.3 * s), Math.round(startY + 7.2 * s), Math.ceil(5.4 * s), Math.ceil(1.2 * s));
+      }
+
+      // Hex Crystal Core on Chest
+      ctx.fillStyle = skinCfg.auraColor;
+      ctx.fillRect(Math.round(-1.5 * s), Math.round(startY + 10.3 * s), Math.ceil(3.0 * s), Math.ceil(3.0 * s));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 6.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
-      ctx.fillRect(Math.round(startX + 11.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY + 11.1 * s), Math.ceil(1.4 * s), Math.ceil(1.4 * s));
+    } else if (motif === 'void') {
+      // Layered Dark Samurai Oni Pauldrons + 4 Curved Demon Horns + Forehead Void Eye
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.4 * s);
+        const py = Math.round(startY + 8.6 * s);
+        for (let layer = 0; layer < 2; layer++) {
+          ctx.fillStyle = outline;
+          ctx.fillRect(px - Math.ceil(2.3 * s), py + Math.round(layer * 1.9 * s) - Math.ceil(1.2 * s), Math.ceil(4.8 * s), Math.ceil(2.1 * s));
+          ctx.fillStyle = layer === 0 ? skinCfg.capeColor : skinCfg.capeDarkColor;
+          ctx.fillRect(px - Math.ceil(1.8 * s), py + Math.round(layer * 1.9 * s) - Math.ceil(0.8 * s), Math.ceil(3.8 * s), Math.ceil(1.3 * s));
+        }
+        // Upward Samurai Shoulder Spike
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.beginPath();
+        ctx.moveTo(px + side * 1.5 * s, py - 1.0 * s);
+        ctx.lineTo(px + side * 4.4 * s, py - 3.8 * s);
+        ctx.lineTo(px + side * 2.5 * s, py + 0.6 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2 Pairs of Curved Oni Abyss Horns (Large Outer + Sharp Inner)
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(side * 4.2 * s, startY + 0.8 * s);
+        ctx.lineTo(side * 9.5 * s, startY - 4.4 * s);
+        ctx.lineTo(side * 3.4 * s, startY - 1.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.beginPath();
+        ctx.moveTo(side * 4.2 * s, startY + 0.4 * s);
+        ctx.lineTo(side * 8.6 * s, startY - 3.8 * s);
+        ctx.lineTo(side * 3.8 * s, startY - 1.3 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        // Inner Horn Pair
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.beginPath();
+        ctx.moveTo(side * 1.8 * s, startY - 0.2 * s);
+        ctx.lineTo(side * 4.2 * s, startY - 3.6 * s);
+        ctx.lineTo(side * 2.8 * s, startY - 0.2 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Third Void Eye on Brow (when not facing 'up') + Chest Void Vortex
+      if (dir !== 'up') {
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(-1.1 * s), Math.round(startY + 2.3 * s), Math.ceil(2.2 * s), Math.ceil(1.4 * s));
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.fillRect(Math.round(-0.6 * s), Math.round(startY + 2.6 * s), Math.ceil(1.2 * s), Math.ceil(0.8 * s));
+      }
+      ctx.strokeStyle = skinCfg.trimColor;
+      ctx.lineWidth = Math.max(1.5, s * 0.6);
+      ctx.beginPath();
+      ctx.arc(0, Math.round(startY + 11.4 * s), Math.round(1.9 * s), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#09070d';
+      ctx.beginPath();
+      ctx.arc(0, Math.round(startY + 11.4 * s), Math.round(1.1 * s), 0, Math.PI * 2);
+      ctx.fill();
+    } else if (motif === 'cyber') {
+      // Angular Mecha Shoulder Missile/Thruster Pods with Cooling Vents + Full-Width Cyber Visor + Comm Antennas
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.6 * s);
+        const py = Math.round(startY + 8.6 * s);
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - Math.ceil(2.5 * s), py - Math.ceil(2.2 * s), Math.ceil(5.0 * s), Math.ceil(4.4 * s));
+        ctx.fillStyle = skinCfg.capeDarkColor;
+        ctx.fillRect(px - Math.ceil(2.0 * s), py - Math.ceil(1.7 * s), Math.ceil(4.0 * s), Math.ceil(3.4 * s));
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.fillRect(px - Math.ceil(1.5 * s), py - Math.ceil(1.2 * s), Math.ceil(3.0 * s), Math.ceil(0.8 * s));
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.fillRect(px - Math.ceil(1.5 * s), py + Math.ceil(0.2 * s), Math.ceil(3.0 * s), Math.ceil(0.8 * s));
+
+        // Twin Metallic Helmet Radio Antennas with Blinking LED Tips
+        ctx.fillStyle = outline;
+        ctx.fillRect(Math.round(side * 5.6 * s - (side < 0 ? 1.2 * s : 0)), Math.round(startY - 4.4 * s), Math.ceil(1.4 * s), Math.ceil(5.2 * s));
+        ctx.fillStyle = '#dee2e6';
+        ctx.fillRect(Math.round(side * 5.8 * s - (side < 0 ? 0.9 * s : 0)), Math.round(startY - 4.0 * s), Math.ceil(0.9 * s), Math.ceil(4.4 * s));
+        ctx.fillStyle = Math.sin(animTime * 10) > 0 ? '#00f0ff' : '#ff66c4';
+        ctx.fillRect(Math.round(side * 5.6 * s - (side < 0 ? 1.1 * s : 0)), Math.round(startY - 4.9 * s), Math.ceil(1.3 * s), Math.ceil(1.1 * s));
+      }
+
+      // Hexagonal Chest Reactor Core & Circuit Bars
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(-2.1 * s), Math.round(startY + 10.0 * s), Math.ceil(4.2 * s), Math.ceil(3.4 * s));
+      ctx.fillStyle = skinCfg.trimColor;
+      ctx.fillRect(Math.round(-1.5 * s), Math.round(startY + 10.5 * s), Math.ceil(3.0 * s), Math.ceil(2.4 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-0.8 * s), Math.round(startY + 11.1 * s), Math.ceil(1.6 * s), Math.ceil(1.2 * s));
+
+      // Rotating Segmented Holographic Targeting Reticle Halo
+      ctx.strokeStyle = skinCfg.auraColor;
+      ctx.lineWidth = Math.max(1.5, s * 0.6);
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.ellipse(0, hy, Math.round(6.6 * s), Math.max(2, Math.round(2.0 * s)), 0, animTime * 3, animTime * 3 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      // 'divine': 5-Spire Imperial Sun Crown + 8-Ray Sunburst Halo + Winged Lion Pauldrons + Sacred Cross Chestplate
+      // 8-Ray Sunburst Solar Halo Behind Head
+      ctx.save();
+      ctx.translate(0, hy);
+      ctx.strokeStyle = skinCfg.trimColor;
+      ctx.lineWidth = Math.max(1.6, s * 0.65);
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.round(5.6 * s), 0, Math.PI * 2);
+      ctx.stroke();
+      for (let ray = 0; ray < 8; ray++) {
+        const ra = animTime * 0.7 + (ray * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ra) * 5.6 * s, Math.sin(ra) * 5.6 * s);
+        ctx.lineTo(Math.cos(ra) * 8.0 * s, Math.sin(ra) * 8.0 * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 5-Spire Imperial Crown
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(-4.2 * s), Math.round(startY - 1.5 * s), Math.ceil(8.4 * s), Math.ceil(2.2 * s));
+      for (const [cxOff, ch] of [[-3.4, 2.2], [-1.7, 2.8], [0, 3.6], [1.7, 2.8], [3.4, 2.2]]) {
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(Math.round((cxOff - 0.5) * s), Math.round(startY - ch * s), Math.ceil(1.0 * s), Math.ceil((ch + 0.6) * s));
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-0.4 * s), Math.round(startY - 2.6 * s), Math.ceil(0.8 * s), Math.ceil(1.2 * s));
+
+      // Heavy Winged-Lion Golden Pauldrons
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.4 * s);
+        const py = Math.round(startY + 8.6 * s);
+        ctx.fillStyle = outline;
+        ctx.fillRect(px - Math.ceil(2.4 * s), py - Math.ceil(1.6 * s), Math.ceil(4.8 * s), Math.ceil(3.8 * s));
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.fillRect(px - Math.ceil(1.9 * s), py - Math.ceil(1.1 * s), Math.ceil(3.8 * s), Math.ceil(2.8 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px - Math.ceil(0.9 * s), py - Math.ceil(0.4 * s), Math.ceil(1.8 * s), Math.ceil(1.4 * s));
+        // Golden Lion Wing Spur
+        ctx.fillStyle = '#ffd43b';
+        ctx.beginPath();
+        ctx.moveTo(px + side * 2.0 * s, py - 1.2 * s);
+        ctx.lineTo(px + side * 5.2 * s, py - 3.0 * s);
+        ctx.lineTo(px + side * 2.2 * s, py + 1.0 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Sacred Cross Chest Core
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(-2.2 * s), Math.round(startY + 10.6 * s), Math.ceil(4.4 * s), Math.ceil(2.2 * s));
+      ctx.fillRect(Math.round(-1.1 * s), Math.round(startY + 9.4 * s), Math.ceil(2.2 * s), Math.ceil(4.6 * s));
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(-1.7 * s), Math.round(startY + 11.0 * s), Math.ceil(3.4 * s), Math.ceil(1.4 * s));
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY + 9.8 * s), Math.ceil(1.4 * s), Math.ceil(3.8 * s));
     }
 
-    // 4. 6 Orbiting VIP Skin Motif Shards / Celestial Relics
-    for (let m = 0; m < 6; m++) {
-      const a = animTime * 2.9 + (m * Math.PI * 2) / 6;
+    // 2. Motif-Specific Combat Visor / Eyes (when not facing 'up')
+    if (dir !== 'up') {
+      if (motif === 'cyber') {
+        // Full-Width Robocop Cyber Tactical Visor
+        ctx.fillStyle = '#090b0a';
+        ctx.fillRect(Math.round(startX + 4.8 * s), Math.round(startY + 4.7 * s), Math.ceil(8.4 * s), Math.ceil(2.1 * s));
+        ctx.fillStyle = skinCfg.eyeColor;
+        ctx.fillRect(Math.round(startX + 5.3 * s), Math.round(startY + 5.1 * s), Math.ceil(7.4 * s), Math.ceil(1.3 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(startX + 6.2 * s), Math.round(startY + 5.3 * s), Math.ceil(2.4 * s), Math.ceil(0.6 * s));
+      } else {
+        ctx.fillStyle = '#090b0a';
+        ctx.fillRect(Math.round(startX + 5.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
+        ctx.fillRect(Math.round(startX + 10.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
+        ctx.fillStyle = skinCfg.eyeColor;
+        ctx.fillRect(Math.round(startX + 5.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
+        ctx.fillRect(Math.round(startX + 10.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(startX + 6.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+        ctx.fillRect(Math.round(startX + 11.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
+      }
+    }
+
+    // 3. Motif-Specific Orbiting Relics (Daggers / Snowflakes / Mini-Drones / Sacred Swords / Flame Embers)
+    const relicCount = motif === 'void' || motif === 'cyber' ? 4 : 6;
+    for (let m = 0; m < relicCount; m++) {
+      const a = animTime * 2.9 + (m * Math.PI * 2) / relicCount;
       const rx = Math.round(Math.cos(a) * 12.6 * s);
       const ry = Math.round(startY + 7.5 * s + Math.sin(a) * 5.0 * s);
-      ctx.fillStyle = outline;
-      ctx.fillRect(rx - Math.ceil(s * 0.75), ry - Math.ceil(s * 0.75), Math.ceil(s * 1.5), Math.ceil(s * 1.5));
-      ctx.fillStyle = m % 2 === 0 ? skinCfg.auraColor : skinCfg.trimColor;
-      ctx.fillRect(rx - Math.ceil(s * 0.48), ry - Math.ceil(s * 0.48), Math.ceil(s * 0.96), Math.ceil(s * 0.96));
+      if (motif === 'void') {
+        // Orbiting Shadow Daggers
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(0, -1.8 * s);
+        ctx.lineTo(0.9 * s, 1.4 * s);
+        ctx.lineTo(-0.9 * s, 1.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = m % 2 === 0 ? skinCfg.trimColor : skinCfg.auraColor;
+        ctx.beginPath();
+        ctx.moveTo(0, -1.3 * s);
+        ctx.lineTo(0.55 * s, 1.0 * s);
+        ctx.lineTo(-0.55 * s, 1.0 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (motif === 'divine') {
+        // Orbiting Floating Sacred Miniature Energy Swords
+        ctx.fillStyle = outline;
+        ctx.fillRect(rx - Math.ceil(0.6 * s), ry - Math.ceil(2.0 * s), Math.ceil(1.2 * s), Math.ceil(4.0 * s));
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(rx - Math.ceil(1.1 * s), ry + Math.ceil(0.5 * s), Math.ceil(2.2 * s), Math.ceil(0.7 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - Math.ceil(0.35 * s), ry - Math.ceil(1.6 * s), Math.ceil(0.7 * s), Math.ceil(2.4 * s));
+      } else if (motif === 'frost') {
+        // Orbiting 8-Point Snowflakes
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.fillRect(rx - Math.ceil(1.1 * s), ry - Math.ceil(0.35 * s), Math.ceil(2.2 * s), Math.ceil(0.7 * s));
+        ctx.fillRect(rx - Math.ceil(0.35 * s), ry - Math.ceil(1.1 * s), Math.ceil(0.7 * s), Math.ceil(2.2 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - Math.ceil(0.35 * s), ry - Math.ceil(0.35 * s), Math.ceil(0.7 * s), Math.ceil(0.7 * s));
+      } else if (motif === 'cyber') {
+        // Hovering Tactical Mini-Drones
+        ctx.fillStyle = outline;
+        ctx.fillRect(rx - Math.ceil(1.2 * s), ry - Math.ceil(0.8 * s), Math.ceil(2.4 * s), Math.ceil(1.6 * s));
+        ctx.fillStyle = skinCfg.trimColor;
+        ctx.fillRect(rx - Math.ceil(0.8 * s), ry - Math.ceil(0.5 * s), Math.ceil(1.6 * s), Math.ceil(1.0 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rx - Math.ceil(0.3 * s), ry - Math.ceil(0.3 * s), Math.ceil(0.6 * s), Math.ceil(0.6 * s));
+      } else {
+        // Blaze Flame Embers
+        ctx.fillStyle = outline;
+        ctx.fillRect(rx - Math.ceil(s * 0.75), ry - Math.ceil(s * 0.75), Math.ceil(s * 1.5), Math.ceil(s * 1.5));
+        ctx.fillStyle = m % 2 === 0 ? skinCfg.auraColor : skinCfg.trimColor;
+        ctx.fillRect(rx - Math.ceil(s * 0.48), ry - Math.ceil(s * 0.48), Math.ceil(s * 0.96), Math.ceil(s * 0.96));
+      }
     }
     ctx.restore();
   }
@@ -3352,24 +4454,70 @@ export function drawShieldSprite(
     }
   }
 
-  // Tier 2-3 VIP Shield Wing Spikes & Orbiting Gems
-  if (shSkin && shSkin.tier >= 2) {
-    ctx.fillStyle = shSkin.glowColor;
-    for (const side of [-1, 1]) {
+  // Tier 1-3 VIP Shield Structural Upgrades (Spikes, Wing Blades, Crown Crest & Orbiting Gems)
+  if (shSkin) {
+    // Tier 1+: 4 Corner Steel Armor Spikes + Protruding Central Spiked Boss
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        ctx.fillStyle = '#080a09';
+        ctx.beginPath();
+        ctx.moveTo(sx * w * 0.46, sy * h * 0.25);
+        ctx.lineTo(sx * w * 0.72, sy * h * 0.42);
+        ctx.lineTo(sx * w * 0.36, sy * h * 0.38);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shSkin.trimColor;
+        ctx.beginPath();
+        ctx.moveTo(sx * w * 0.48, sy * h * 0.27);
+        ctx.lineTo(sx * w * 0.65, sy * h * 0.39);
+        ctx.lineTo(sx * w * 0.39, sy * h * 0.36);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Tier 2+: Twin Winged Energy Shield Blades & Top Crystal Crest
+    if (shSkin.tier >= 2) {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#080a09';
+        ctx.beginPath();
+        ctx.moveTo(side * w * 0.52, -h * 0.24);
+        ctx.lineTo(side * w * 0.92, -h * 0.44);
+        ctx.lineTo(side * w * 0.64, h * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shSkin.glowColor;
+        ctx.beginPath();
+        ctx.moveTo(side * w * 0.54, -h * 0.20);
+        ctx.lineTo(side * w * 0.84, -h * 0.38);
+        ctx.lineTo(side * w * 0.60, h * 0.08);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = shSkin.glowColor;
       ctx.beginPath();
-      ctx.moveTo(side * w * 0.54, -h * 0.18);
-      ctx.lineTo(side * w * 0.82, -h * 0.36);
-      ctx.lineTo(side * w * 0.58, h * 0.05);
+      ctx.moveTo(0, -h * 0.78);
+      ctx.lineTo(w * 0.16, -h * 0.50);
+      ctx.lineTo(-w * 0.16, -h * 0.50);
       ctx.closePath();
       ctx.fill();
     }
+
+    // Tier 3: Towering 3-Spire Royal Crown + Broad Golden Guard Wings + 4 Orbiting Imperial Gems
     if (shSkin.tier >= 3) {
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(-w * 0.26), Math.round(-h * 0.64), Math.ceil(w * 0.12), Math.ceil(h * 0.16));
+      ctx.fillRect(Math.round(-w * 0.07), Math.round(-h * 0.80), Math.ceil(w * 0.14), Math.ceil(h * 0.28));
+      ctx.fillRect(Math.round(w * 0.14), Math.round(-h * 0.64), Math.ceil(w * 0.12), Math.ceil(h * 0.16));
+
       for (let k = 0; k < 4; k++) {
         const a = animTime * 3.2 + (k * Math.PI) / 2;
-        const ox = Math.cos(a) * s * 8.4;
-        const oy = Math.sin(a) * s * 8.4;
+        const ox = Math.cos(a) * s * 8.6;
+        const oy = Math.sin(a) * s * 8.6;
+        ctx.fillStyle = '#080a09';
+        ctx.fillRect(Math.round(ox - s * 0.8), Math.round(oy - s * 0.8), Math.ceil(s * 1.6), Math.ceil(s * 1.6));
         ctx.fillStyle = k % 2 === 0 ? '#ffd43b' : shSkin.glowColor;
-        ctx.fillRect(Math.round(ox - s * 0.65), Math.round(oy - s * 0.65), Math.ceil(s * 1.3), Math.ceil(s * 1.3));
+        ctx.fillRect(Math.round(ox - s * 0.55), Math.round(oy - s * 0.55), Math.ceil(s * 1.1), Math.ceil(s * 1.1));
       }
     }
   }
@@ -4484,6 +5632,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   const bob = Math.sin(e.animPhase * 0.7) * 3.5;
   const isLife2 = (e.bossLife || 1) === 2;
   const isPhase2 = e.hp < e.maxHp * 0.5 || isLife2;
+  const flyLift = e.isFlyingBoss ? (e.bossFlightAlt || 42) + Math.sin(elapsed * 4.8 + e.id) * 8 : 0;
 
   const auraColors: Record<BossVariant, string> = {
     overlord: 'rgba(224, 49, 49, 0.48)',
@@ -4493,7 +5642,9 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     lich_king: 'rgba(102, 217, 232, 0.52)',
     venom_hydra: 'rgba(64, 192, 87, 0.52)',
     boss_fire_dragon: 'rgba(255, 77, 79, 0.55)',
+    sky_fire_dragon: 'rgba(255, 107, 0, 0.65)',
     boss_grand_knight: 'rgba(255, 212, 59, 0.55)',
+    demon_king: 'rgba(255, 20, 60, 0.72)',
   };
   const biomeAuraOverride: Record<BiomeId, string> = {
     inferno: 'rgba(255, 77, 0, 0.65)',
@@ -4504,10 +5655,27 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
 
   ctx.save();
   ctx.translate(e.x, e.y + e.radius * 0.78);
-  ctx.fillStyle = isLife2 ? 'rgba(4, 2, 8, 0.82)' : 'rgba(0, 0, 0, 0.54)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, e.radius * (isLife2 ? 1.52 : 1.25), e.radius * 0.48, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (e.isFlyingBoss) {
+    const shadowScale = Math.max(0.55, 1 - flyLift / 160);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, e.radius * 0.92 * shadowScale, e.radius * 0.32 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const windPulse = (elapsed * 3.2) % 1;
+    ctx.strokeStyle =
+      variant === 'sky_fire_dragon' || variant === 'boss_fire_dragon'
+        ? `rgba(255, 146, 43, ${0.55 * (1 - windPulse * 0.6)})`
+        : `rgba(116, 192, 252, ${0.45 * (1 - windPulse * 0.6)})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, e.radius * (0.95 + windPulse * 0.45), e.radius * (0.34 + windPulse * 0.16), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = isLife2 ? 'rgba(4, 2, 8, 0.82)' : 'rgba(0, 0, 0, 0.54)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, e.radius * (isLife2 ? 1.52 : 1.25), e.radius * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.strokeStyle = isLife2
     ? '#ff1e3c'
@@ -4540,7 +5708,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   // VÒNG TRÒN BUFF MÁU (Boss Healing Circle)
   if (e.bossHealTimer && e.bossHealTimer > 0) {
     ctx.save();
-    ctx.translate(e.x, e.y);
+    ctx.translate(e.x, e.y - flyLift);
     const healPulse = Math.sin(elapsed * 8) * 0.15 + 0.85;
     const healR = e.radius * 2.1 * healPulse;
     ctx.strokeStyle = 'rgba(81, 207, 102, 0.85)';
@@ -4588,7 +5756,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   // VÒNG TRÒN CHIÊU 10 SAO (10-Star Apocalypse Decagram)
   if (e.boss10StarTimer && e.boss10StarTimer > 0) {
     ctx.save();
-    ctx.translate(e.x, e.y);
+    ctx.translate(e.x, e.y - flyLift);
     const starR = e.radius * 2.8;
     const starAngle = (e.bossAuraAngle || elapsed * 2) * 0.6;
     ctx.strokeStyle = 'rgba(255, 42, 75, 0.8)';
@@ -4627,7 +5795,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
 
   // VÒNG TRÒN HÀO QUANG BAY QUANH NGƯỜI (Dual Rotating Orbiting Aura Rings)
   ctx.save();
-  ctx.translate(e.x, e.y);
+  ctx.translate(e.x, e.y - flyLift);
   const auraRot = e.bossAuraAngle ?? (elapsed * 2.4);
   const rx = e.radius * 1.55;
   const ry = e.radius * 0.72;
@@ -4686,7 +5854,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     for (let g = 1; g <= 3; g++) {
       ctx.save();
       ctx.globalAlpha = 0.35 / g;
-      ctx.translate(e.x - (vx * 0.04 * g), e.y - (vy * 0.04 * g));
+      ctx.translate(e.x - (vx * 0.04 * g), e.y - flyLift - (vy * 0.04 * g));
       ctx.strokeStyle = '#ff4d4f';
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -4703,14 +5871,40 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     ctx.lineWidth = 3;
     ctx.setLineDash([7, 4]);
     ctx.beginPath();
-    ctx.arc(e.x, e.y, e.radius + 16 + pct * 28, 0, Math.PI * 2);
+    ctx.arc(e.x, e.y - flyLift, e.radius + 16 + pct * 28, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.save();
-  ctx.translate(Math.round(e.x), Math.round(e.y + bob));
+  ctx.translate(Math.round(e.x), Math.round(e.y + bob - flyLift));
   if (e.facingX < 0) ctx.scale(-1, 1);
+
+  // Cánh bay trên không cho mọi Boss có trạng thái bay (trừ các boss đã tự vẽ cánh riêng)
+  if (
+    e.isFlyingBoss &&
+    !isLife2 &&
+    variant !== 'demon_king' &&
+    variant !== 'overlord' &&
+    variant !== 'boss_fire_dragon' &&
+    variant !== 'sky_fire_dragon'
+  ) {
+    const skyFlap = Math.sin(elapsed * 8.5 + e.id) * 9;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = flash ? '#ffffff' : 'rgba(51, 154, 240, 0.55)';
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(side * 10, -8);
+      ctx.lineTo(side * 54, -36 + skyFlap);
+      ctx.lineTo(side * 44, -6 + skyFlap * 0.6);
+      ctx.lineTo(side * 48, 12 + skyFlap * 0.35);
+      ctx.lineTo(side * 20, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
 
   // Mạng 2 (Lv 30+): Cánh quỷ hắc ám + Sừng địa ngục + Hào quang đen đỏ ngầu lòi!
   if (isLife2) {
@@ -4768,9 +5962,117 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     }
   }
 
-  const s = isLife2 ? 3.22 : 3.05;
+  const s = variant === 'demon_king' ? (isLife2 ? 3.65 : 3.38) : isLife2 ? 3.22 : 3.05;
 
-  if (variant === 'overlord') {
+  if (variant === 'demon_king') {
+    const flap = Math.sin(elapsed * (isLife2 ? 9.5 : 6.5)) * (isLife2 ? 10 : 6);
+    // Double-pair Abyssal Demon King Wings (4 wings in Life 2!)
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = flash ? '#ffffff' : isLife2 ? '#07040a' : '#2a050b';
+      ctx.strokeStyle = isLife2 ? '#ff1e3c' : '#e03131';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(side * 12, -12);
+      ctx.lineTo(side * 66, -44 + flap);
+      ctx.lineTo(side * 54, -10 + flap * 0.6);
+      ctx.lineTo(side * 60, 12 + flap * 0.35);
+      ctx.lineTo(side * 24, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner wing crimson veins
+      ctx.strokeStyle = isLife2 ? '#a855f7' : '#ffd43b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 16, -8);
+      ctx.lineTo(side * 58, -36 + flap);
+      ctx.moveTo(side * 18, -2);
+      ctx.lineTo(side * 50, 6 + flap * 0.4);
+      ctx.stroke();
+
+      if (isLife2) {
+        // Lower secondary demon wings
+        ctx.fillStyle = flash ? '#ffffff' : '#13020c';
+        ctx.strokeStyle = '#ff1e3c';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(side * 10, 0);
+        ctx.lineTo(side * 48, 20 - flap * 0.5);
+        ctx.lineTo(side * 34, 30 - flap * 0.3);
+        ctx.lineTo(side * 16, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Floating Crown Halo Sigil above Demon King
+    ctx.save();
+    ctx.translate(0, -34);
+    ctx.strokeStyle = isLife2 ? '#ff1e3c' : '#ffd43b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 16, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    const rows = [
+      'YY................YY',
+      'YYB....YYYYYY....BYY',
+      '.YYB..BKKKKKKB..BYY.',
+      '..YYBBRRRRRRRRBBYY..',
+      '...BKKWWWWWWWWKKB...',
+      '...BKRRKKRRKKRRKB...',
+      '...BKKKRRRRRRKKKB...',
+      '.CCBBBBBBBBBBBBBBCC.',
+      'CCCKKKKRRRRRRKKKKCCC',
+      'CCBKRRWWYYYYWWRRKBCC',
+      'CB.BKKRRRRRRRRKKB.BC',
+      '...BKKKDDDDDDKKKB...',
+      '...BKKRDDDDDDRKKB...',
+      '...BKKKB....BKKKB...',
+      '...BKKKB....BKKKB...',
+      '...BBBB......BBBB...',
+    ];
+    pxGrid(
+      ctx,
+      rows,
+      {
+        B: '#050508',
+        Y: isLife2 ? '#ff1e3c' : '#ffd43b',
+        W: isLife2 ? '#ff8787' : '#fff3bf',
+        R: '#e03131',
+        C: isLife2 ? '#701a75' : '#8a0e22',
+        K: isLife2 ? '#0b0910' : '#1c1921',
+        D: '#09090d',
+      },
+      s,
+      flash,
+      frosted
+    );
+
+    // Orbiting Abyssal Demon Scythes
+    const scytheCount = isLife2 ? 3 : 2;
+    for (let sc = 0; sc < scytheCount; sc++) {
+      const sa = elapsed * (isLife2 ? 5.8 : 3.8) + (sc * Math.PI * 2) / scytheCount;
+      const sx = Math.cos(sa) * 46;
+      const sy = Math.sin(sa) * 24 - 2;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(sa + Math.PI / 2);
+      ctx.fillStyle = '#09090d';
+      ctx.fillRect(-2, -18, 4, 34);
+      ctx.fillStyle = isLife2 ? '#ff1e3c' : '#ffd43b';
+      ctx.beginPath();
+      ctx.moveTo(0, -18);
+      ctx.quadraticCurveTo(18, -14, 14, 2);
+      ctx.quadraticCurveTo(8, -8, 0, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (variant === 'overlord') {
     const flap = Math.sin(elapsed * 6) * 5;
     for (const side of [-1, 1]) {
       ctx.fillStyle = flash ? '#ffffff' : '#5c1414';
@@ -5064,6 +6366,112 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       ctx.fillStyle = eIdx % 2 === 0 ? '#ff922b' : '#ffd43b';
       ctx.fillRect(ex - 2, ey - 2, 4, 4);
     }
+  } else if (variant === 'sky_fire_dragon') {
+    // THIÊN HỎA CỰ LONG: Boss Rồng Bay Khổng Lồ Phun Lửa!
+    const dragonFlap = Math.sin(elapsed * 7.8) * 12;
+    const tailWave = Math.sin(elapsed * 6.2) * 8;
+
+    // Swinging Fiery Dragon Tail behind body
+    ctx.strokeStyle = flash ? '#ffffff' : '#9c1414';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4, 16);
+    ctx.quadraticCurveTo(-24, 28 + tailWave * 0.5, -44, 18 + tailWave);
+    ctx.stroke();
+    ctx.fillStyle = '#ff922b';
+    ctx.beginPath();
+    ctx.arc(-46, 18 + tailWave, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff3bf';
+    ctx.beginPath();
+    ctx.arc(-46, 18 + tailWave, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Giant Dual-Layered Crimson & Gold Dragon Wings
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = flash ? '#ffffff' : '#6b0f1a';
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(side * 12, -10);
+      ctx.lineTo(side * 68, -46 + dragonFlap);
+      ctx.lineTo(side * 58, -10 + dragonFlap * 0.65);
+      ctx.lineTo(side * 64, 14 + dragonFlap * 0.35);
+      ctx.lineTo(side * 24, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner blazing flame membrane
+      ctx.fillStyle = '#ff4d4f';
+      ctx.beginPath();
+      ctx.moveTo(side * 18, -7);
+      ctx.lineTo(side * 58, -36 + dragonFlap);
+      ctx.lineTo(side * 48, 8 + dragonFlap * 0.45);
+      ctx.closePath();
+      ctx.fill();
+
+      // Molten gold wing spines
+      ctx.strokeStyle = '#ffe066';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 16, -8);
+      ctx.lineTo(side * 64, -41 + dragonFlap);
+      ctx.moveTo(side * 18, -2);
+      ctx.lineTo(side * 56, 10 + dragonFlap * 0.35);
+      ctx.stroke();
+    }
+
+    const dragonScale = isLife2 ? 3.55 : 3.35;
+    const rows = [
+      'YY................YY',
+      '.YYB...BYYYYB...BYY.',
+      '..YYBBRRRRRRRRBBYY..',
+      '...BBRRROOOORRRBB...',
+      '..BRRRWWWWWWWWRRRB..',
+      '..BRRYYWRRRRWRYYRB..',
+      '..BRROOOOOOOOOOORB..',
+      '.BBRROOYYYYYYOORRRB.',
+      'BRROOYYWWWWWWYYOORRB',
+      'BRROOYWWYYYYWWYOORRB',
+      '.BBRRROOOOOOOORRRBB.',
+      '..BMMROOYYYYOORMMB..',
+      '...BMMRRRRRRRRMMB...',
+      '....BKKKB..BKKKB....',
+      '....BBBB....BBBB....',
+    ];
+    pxGrid(
+      ctx,
+      rows,
+      {
+        B: '#0b090c',
+        Y: '#ffd43b',
+        W: '#fff3bf',
+        R: '#c92a2a',
+        O: '#ff6b00',
+        M: '#9c1414',
+        K: '#1c1821',
+      },
+      dragonScale,
+      flash,
+      frosted
+    );
+
+    // Orbiting Twin Solar Fire Spheres
+    for (let fOrb = 0; fOrb < 3; fOrb++) {
+      const oa = elapsed * 4.4 + (fOrb * Math.PI * 2) / 3;
+      const ox = Math.cos(oa) * 44;
+      const oy = Math.sin(oa) * 20;
+      ctx.fillStyle = '#ff6b00';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff3bf';
+      ctx.beginPath();
+      ctx.arc(ox, oy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (variant === 'boss_grand_knight') {
     // Grand Knight: Floating Divine Holy Swords
     for (let sw = 0; sw < 2; sw++) {
@@ -5167,7 +6575,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   // Mạng 2: Đôi mắt hắc ám đỏ rực + tia sét bóng tối bao quanh Boss!
   if (isLife2) {
     ctx.save();
-    ctx.translate(Math.round(e.x), Math.round(e.y + bob));
+    ctx.translate(Math.round(e.x), Math.round(e.y + bob - flyLift));
     ctx.fillStyle = '#ff1e3c';
     ctx.fillRect(-10, -14, 6, 4);
     ctx.fillRect(4, -14, 6, 4);
@@ -5190,6 +6598,43 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   }
   ctx.restore();
 
+  // HƠI THỞ LỬA RỒNG PHUN LIÊN HOÀN (Active Sweeping Dragon Fire Breath Cone)
+  if (e.bossBreathTimer && e.bossBreathTimer > 0) {
+    const breathAng = e.bossBreathAngle ?? (e.facingX >= 0 ? 0 : Math.PI);
+    const mouthX = e.x + Math.cos(breathAng) * 22;
+    const mouthY = e.y - flyLift + Math.sin(breathAng) * 22;
+    const coneLen = 290 + Math.sin(elapsed * 22) * 22;
+    ctx.save();
+    ctx.translate(mouthX, mouthY);
+    ctx.rotate(breathAng);
+    // Outer blazing orange flame cone
+    const coneGrad = ctx.createLinearGradient(0, 0, coneLen, 0);
+    coneGrad.addColorStop(0, 'rgba(255, 243, 191, 0.92)');
+    coneGrad.addColorStop(0.28, 'rgba(255, 107, 0, 0.78)');
+    coneGrad.addColorStop(0.7, 'rgba(255, 42, 75, 0.45)');
+    coneGrad.addColorStop(1, 'rgba(255, 77, 79, 0)');
+    ctx.fillStyle = coneGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(coneLen, -74);
+    ctx.lineTo(coneLen + 14, 0);
+    ctx.lineTo(coneLen, 74);
+    ctx.lineTo(0, 6);
+    ctx.closePath();
+    ctx.fill();
+    // Inner white-gold flame tongue
+    ctx.fillStyle = 'rgba(255, 232, 160, 0.75)';
+    ctx.beginPath();
+    ctx.moveTo(0, -3);
+    ctx.lineTo(coneLen * 0.65, -28);
+    ctx.lineTo(coneLen * 0.72, 0);
+    ctx.lineTo(coneLen * 0.65, 28);
+    ctx.lineTo(0, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   // Boss Orbiting Armor Shield Plates (tấm giáp bay xoay quanh Boss)
   const plateCount = e.bossPlates || 0;
   if (plateCount > 0) {
@@ -5198,7 +6643,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     for (let p = 0; p < plateCount; p++) {
       const pa = baseAngle + (p * Math.PI * 2) / plateCount;
       const px = e.x + Math.cos(pa) * plateDist;
-      const py = e.y + Math.sin(pa) * plateDist * 0.82;
+      const py = e.y - flyLift + Math.sin(pa) * plateDist * 0.82;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(pa + Math.PI / 2);
@@ -5215,7 +6660,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   // KHIÊN THẦN BẢO VỆ BOSS (Boss Divine Hexagonal Barrier)
   if (e.bossShieldTimer && e.bossShieldTimer > 0) {
     ctx.save();
-    ctx.translate(e.x, e.y);
+    ctx.translate(e.x, e.y - flyLift);
     const shieldR = e.radius + 18;
     const shieldPulse = Math.sin(elapsed * 10) * 2;
     ctx.fillStyle = 'rgba(34, 184, 207, 0.24)';
@@ -5255,27 +6700,27 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   if (e.bossDeathRayTimer && e.bossDeathRayTimer > 0 && e.bossDeathRayAngle !== undefined) {
     const rayLen = 680;
     const x2 = e.x + Math.cos(e.bossDeathRayAngle) * rayLen;
-    const y2 = e.y + Math.sin(e.bossDeathRayAngle) * rayLen;
+    const y2 = e.y - flyLift + Math.sin(e.bossDeathRayAngle) * rayLen;
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 30, 60, 0.35)';
     ctx.lineWidth = 26;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(e.x, e.y);
+    ctx.moveTo(e.x, e.y - flyLift);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
     ctx.strokeStyle = '#ff4d4f';
     ctx.lineWidth = 12;
     ctx.beginPath();
-    ctx.moveTo(e.x, e.y);
+    ctx.moveTo(e.x, e.y - flyLift);
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
     ctx.strokeStyle = '#fff3bf';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(e.x, e.y);
+    ctx.moveTo(e.x, e.y - flyLift);
     ctx.lineTo(x2, y2);
     ctx.stroke();
     ctx.restore();
@@ -5284,7 +6729,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   // Thanh Máu Boss Kinh Dị Hầm Hố + Đầu Lâu Ngoạm Viền + Đổi Đen Khi Sang Mạng 2!
   const bw = e.radius * 3.15;
   const bx = e.x - bw / 2;
-  const by = e.y - e.radius - 28;
+  const by = e.y - e.radius - 28 - flyLift;
   const bh = 11;
   const hpRatio = Math.max(0, Math.min(1, e.hp / e.maxHp));
 
@@ -5353,11 +6798,25 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     }
   }
 
-  // ĐẦU LÂU KINH DỊ NGOẠM LẤY CẠNH TRÁI THANH MÁU!
+  // ĐẦU LÂU QUỶ VƯƠNG CÓ SỪNG NGOẠM LẤY CẠNH TRÁI THANH MÁU!
   const skX = bx - 2;
   const skY = by + bh / 2;
+  // Cặp sừng Quỷ Vương cong vút trên đầu lâu
+  ctx.fillStyle = isLife2 ? '#ff1e3c' : '#ffd43b';
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 1.4;
+  for (const hSide of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(skX + hSide * 3, skY - 8);
+    ctx.quadraticCurveTo(skX + hSide * 14, skY - 16, skX + hSide * 11, skY - 25);
+    ctx.lineTo(skX + hSide * 7, skY - 21);
+    ctx.quadraticCurveTo(skX + hSide * 9, skY - 15, skX + hSide * 2, skY - 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
   // Sọ trên ngoạm từ trên xuống
-  ctx.fillStyle = isLife2 ? '#1f1a24' : '#e9ecef';
+  ctx.fillStyle = isLife2 ? '#16111c' : '#e9ecef';
   ctx.strokeStyle = '#09090b';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
@@ -5368,7 +6827,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   ctx.fill();
   ctx.stroke();
   // Hàm dưới ngoạm từ dưới lên
-  ctx.fillStyle = isLife2 ? '#292230' : '#ced4da';
+  ctx.fillStyle = isLife2 ? '#231b2b' : '#ced4da';
   ctx.beginPath();
   ctx.roundRect ? ctx.roundRect(skX - 7, skY + 3, 14, 7, 2) : ctx.rect(skX - 7, skY + 3, 14, 7);
   ctx.fill();
@@ -5390,11 +6849,21 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   ctx.arc(skX + 3.3, skY - 5, 2.2, 0, Math.PI * 2);
   ctx.fill();
 
-  if (e.bossHasSecondLife) {
+  if (e.bossHasSecondLife || variant === 'demon_king') {
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = isLife2 ? '#ff4d6d' : '#ffe066';
-    ctx.fillText(isLife2 ? '☠️ MẠNG 2 · HẮC ÁM' : '💀 2 MẠNG', e.x, by - 14);
+    ctx.fillText(
+      isLife2
+        ? variant === 'demon_king'
+          ? '☠️ QUỶ VƯƠNG · HẮC ÁM'
+          : '☠️ MẠNG 2 · HẮC ÁM'
+        : variant === 'demon_king'
+        ? '👑 QUỶ VƯƠNG · 2 MẠNG'
+        : '💀 2 MẠNG',
+      e.x,
+      by - 15
+    );
   }
   ctx.restore();
 }

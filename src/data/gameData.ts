@@ -271,6 +271,36 @@ export const SKILL_STAR_TIERS: Record<SkillStarTier, SkillStarTierMeta> = {
     bonusTitle: 'VÒNG TRÒN KỲ BÍ 10★',
     bonusDesc: 'Triệu hồi Vòng Ma Trận Kỳ Bí xoay quanh bản thân + Uy lực x5.4 + Hồi 50% HP!',
   },
+  11: {
+    tier: 11,
+    name: '11 SAO · SIÊU VIP',
+    dmgBonusMult: 7.2,
+    extraStacks: 5,
+    cdrBonus: 0.48,
+    critBonus: 0.42,
+    aoeMult: 2.75,
+    borderColor: '#ff1e3c',
+    accentColor: '#ffd43b',
+    bgGradient: 'linear-gradient(150deg, #591422 0%, #3a0e4a 50%, #171126 100%)',
+    glowShadow: '0 0 54px rgba(255, 30, 60, 0.92)',
+    bonusTitle: 'QUYỀN NĂNG SIÊU VIP 11★',
+    bonusDesc: 'Khuếch đại Uy lực x7.2 · Xả bão đạn thần thánh · Tăng toàn diện chỉ số!',
+  },
+  12: {
+    tier: 12,
+    name: '12 SAO · TUYỆT ĐỈNH',
+    dmgBonusMult: 10.0,
+    extraStacks: 6,
+    cdrBonus: 0.6,
+    critBonus: 0.55,
+    aoeMult: 3.4,
+    borderColor: '#ffd43b',
+    accentColor: '#ffffff',
+    bgGradient: 'linear-gradient(150deg, #6b4408 0%, #5e0c28 50%, #0d0a14 100%)',
+    glowShadow: '0 0 65px rgba(255, 212, 59, 1)',
+    bonusTitle: 'HÀO QUANG THẦN THÁNH 12★',
+    bonusDesc: 'Bất tử 50s khi kích hoạt · Uy lực x10.0 · Tự động hủy diệt mọi quái vật!',
+  },
 };
 
 export const ROLLABLE_SKILL_PERKS: RolledSkillPerk[] = [
@@ -669,9 +699,11 @@ export function getBossArmorForBossVariant(variant?: BossVariant): Exclude<BossA
     case 'venom_hydra':
       return 'frost_aegis';
     case 'boss_fire_dragon':
+    case 'sky_fire_dragon':
     case 'boss_grand_knight':
       return 'dragon_mail';
     case 'void_emperor':
+    case 'demon_king':
       return 'void_overlord';
     case 'overlord':
     default:
@@ -997,6 +1029,396 @@ export const VEHICLES: VehicleConfig[] = [
       badgeColor: '#ff2a4b',
       summary: 'Phóng sóng xung kích hắc ám khổng lồ kèm 3 Hố Đen Vực Sâu hút nát quái, miễn nhiễm 2.2s!',
     },
+  },
+  {
+    id: 'tank_iron_bastion',
+    name: 'XE TĂNG PHÁO ĐÀI THÉP',
+    tag: 'XE TĂNG #1 · 8 Ô SÚNG',
+    badgeColor: '#94d82d',
+    unlockCost: 65000,
+    upgradeBaseCost: 25000,
+    speedBonus: 42,
+    hpBonus: 280,
+    dmgMult: 1.95,
+    weaponSlotsCount: 8,
+    bodyColor: '#2f5233',
+    trimColor: '#ffd43b',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.22,
+    tankAmmoBonus: 2.6,
+    desc: 'Xe tăng hạng nặng thế hệ 1: 8 ô kéo thả súng trực tiếp, giáp thép dày +22%, tháp pháo tự động bắn Laser, Băng, Lửa & Pháo thường sát thương cực cao!',
+    specialSkill: {
+      name: 'Pháo Kích Tổng Lực',
+      keyLabel: 'SPACE',
+      cooldownSec: 9.0,
+      badgeColor: '#94d82d',
+      summary: 'Bật Khiên Thép 3s & khai hỏa đồng loạt Laser + Đạn Băng + Đạn Lửa + Pháo Xuyên Giáp 360°!',
+    },
+    tankSkills: [
+      {
+        slot: 0,
+        id: 't1_ap_salvo',
+        name: 'Pháo Đôi Xuyên Giáp',
+        keyLabel: '4',
+        cooldownSec: 5.5,
+        color: '#ffd43b',
+        iconKind: 'shell',
+        summary: 'Bắn 12 quả đạn pháo hạng nặng 360° xuyên thủng mọi quái & đẩy lùi cực mạnh.',
+      },
+      {
+        slot: 1,
+        id: 't1_laser_sweep',
+        name: 'Tia Laser Hủy Diệt',
+        keyLabel: '5',
+        cooldownSec: 7.0,
+        color: '#00f0ff',
+        iconKind: 'laser',
+        summary: 'Quét chùm 3 tia Laser công suất cao theo hướng ngắm cắt nát hàng quái.',
+      },
+      {
+        slot: 2,
+        id: 't1_cryo_blast',
+        name: 'Đạn Băng Đông Cứng',
+        keyLabel: '6',
+        cooldownSec: 8.0,
+        color: '#74c0fc',
+        iconKind: 'ice',
+        summary: 'Bắn 10 quả đạn Hàn Băng đóng băng toàn bộ quái trúng đạn trong 3.5 giây.',
+      },
+      {
+        slot: 3,
+        id: 't1_hell_mortar',
+        name: 'Mưa Pháo Lửa Địa Ngục',
+        keyLabel: '7',
+        cooldownSec: 8.5,
+        color: '#ff6b6b',
+        iconKind: 'fire',
+        summary: 'Oanh tạc 8 quả bom lửa rải thảm hồ lửa thiêu cháy mọi quái vật.',
+      },
+      {
+        slot: 4,
+        id: 't1_steel_bunker',
+        name: 'Kén Giáp Phản Kích',
+        keyLabel: '8',
+        cooldownSec: 12.0,
+        color: '#69db7c',
+        iconKind: 'armor',
+        summary: 'Đóng kín giáp bất tử 4s + tăng +60% tốc độ bắn pháo tăng & nổ sóng đẩy văng quái.',
+      },
+    ],
+  },
+  {
+    id: 'tank_inferno_siege',
+    name: 'XE TĂNG HỎA NGỤC SIÊU TRỌNG',
+    tag: 'XE TĂNG #2 · 10 Ô SÚNG',
+    badgeColor: '#ff6b6b',
+    unlockCost: 145000,
+    upgradeBaseCost: 42000,
+    speedBonus: 50,
+    hpBonus: 420,
+    dmgMult: 2.25,
+    weaponSlotsCount: 10,
+    bodyColor: '#8c1818',
+    trimColor: '#ffa94d',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.28,
+    tankAmmoBonus: 3.1,
+    desc: 'Chiến tăng công thành Nham Thạch: 10 ô gắn súng, giáp +28%, tháp pháo đôi rải lửa dung nham + laser + băng + pháo hủy diệt!',
+    specialSkill: {
+      name: 'Núi Lửa Phun Trào',
+      keyLabel: 'SPACE',
+      cooldownSec: 9.0,
+      badgeColor: '#ff6b6b',
+      summary: 'Bật Giáp Dung Nham 3.5s & phun 16 hỏa cầu rồng + 4 tia Laser Đỏ quanh xe!',
+    },
+    tankSkills: [
+      {
+        slot: 0,
+        id: 't2_magma_cannon',
+        name: 'Hỏa Ngục Liên Hoàn Pháo',
+        keyLabel: '4',
+        cooldownSec: 5.5,
+        color: '#ff922b',
+        iconKind: 'fire',
+        summary: 'Bắn 16 cầu lửa khổng lồ nổ lan & rải hồ nham thạch thiêu đốt.',
+      },
+      {
+        slot: 1,
+        id: 't2_crimson_laser',
+        name: 'Laser Dung Nham Đỏ',
+        keyLabel: '5',
+        cooldownSec: 7.0,
+        color: '#ff2a4b',
+        iconKind: 'laser',
+        summary: 'Phóng 5 tia Laser Hỏa Ngục đỏ rực thiêu cháy mọi mục tiêu trên đường thẳng.',
+      },
+      {
+        slot: 2,
+        id: 't2_frostfire_vortex',
+        name: 'Băng Hỏa Giao Tranh',
+        keyLabel: '6',
+        cooldownSec: 8.5,
+        color: '#74c0fc',
+        iconKind: 'ice',
+        summary: 'Bắn xoáy kép 10 đạn Băng đóng băng + 10 đạn Lửa gây nổ nhiệt sốc.',
+      },
+      {
+        slot: 3,
+        id: 't2_earthshaker',
+        name: 'Đại Pháo Nứt Đất',
+        keyLabel: '7',
+        cooldownSec: 8.5,
+        color: '#ffd43b',
+        iconKind: 'shell',
+        summary: 'Triệu hồi hàng Tường Gai Dung Nham dài & bắn loạt đạn pháo siêu nặng.',
+      },
+      {
+        slot: 4,
+        id: 't2_reactor_overdrive',
+        name: 'Lò Phản Ứng Hỏa Lực',
+        keyLabel: '8',
+        cooldownSec: 12.5,
+        color: '#ff4d4f',
+        iconKind: 'overdrive',
+        summary: 'Tăng +90% tốc độ bắn pháo tăng trong 6s + bật khiên bất tử 3.5s.',
+      },
+    ],
+  },
+  {
+    id: 'tank_cryo_glacier',
+    name: 'XE TĂNG HÀN BĂNG CỰC QUANG',
+    tag: 'XE TĂNG #3 · 10 Ô SÚNG',
+    badgeColor: '#3bc9db',
+    unlockCost: 225000,
+    upgradeBaseCost: 56000,
+    speedBonus: 56,
+    hpBonus: 540,
+    dmgMult: 2.5,
+    weaponSlotsCount: 10,
+    bodyColor: '#0e4a73',
+    trimColor: '#a5f3fc',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.32,
+    tankAmmoBonus: 3.5,
+    desc: 'Pháo đài băng di động: 10 ô kéo súng, giáp pha lê +32%, đóng băng cả chiến trường bằng Laser Băng & Pháo Cực Quang!',
+    specialSkill: {
+      name: 'Bão Tuyết Tuyệt Đối',
+      keyLabel: 'SPACE',
+      cooldownSec: 9.0,
+      badgeColor: '#3bc9db',
+      summary: 'Đóng băng quái 300px, hồi 18% HP & xả 16 đạn băng xuyên giáp!',
+    },
+    tankSkills: [
+      {
+        slot: 0,
+        id: 't3_blizzard_barrage',
+        name: 'Bão Đạn Băng Tối Thượng',
+        keyLabel: '4',
+        cooldownSec: 5.5,
+        color: '#74c0fc',
+        iconKind: 'ice',
+        summary: 'Xả 18 đạn Hàn Băng tỏa tròn đóng băng cả Boss và quái tinh anh.',
+      },
+      {
+        slot: 1,
+        id: 't3_cryo_beam',
+        name: 'Siêu Laser Băng Lam',
+        keyLabel: '5',
+        cooldownSec: 6.5,
+        color: '#00f0ff',
+        iconKind: 'laser',
+        summary: 'Bắn chùm Laser Băng cực rộng đóng băng & xuyên thấu toàn bộ bản đồ.',
+      },
+      {
+        slot: 2,
+        id: 't3_thermal_shock',
+        name: 'Pháo Nhiệt Hạch Phản Băng',
+        keyLabel: '6',
+        cooldownSec: 8.5,
+        color: '#ffa94d',
+        iconKind: 'fire',
+        summary: 'Kích nổ 12 đạn Lửa + 12 đạn Băng gây sát thương phản ứng liên hoàn.',
+      },
+      {
+        slot: 3,
+        id: 't3_glacier_shells',
+        name: 'Đạn Bạc Phá Giáp',
+        keyLabel: '7',
+        cooldownSec: 7.5,
+        color: '#e7f5ff',
+        iconKind: 'shell',
+        summary: 'Xả 14 viên đạn pháo Bạc tốc độ cực cao xuyên 99 mục tiêu.',
+      },
+      {
+        slot: 4,
+        id: 't3_ice_citadel',
+        name: 'Pháo Đài Băng Vĩnh Cửu',
+        keyLabel: '8',
+        cooldownSec: 13.0,
+        color: '#a5f3fc',
+        iconKind: 'armor',
+        summary: 'Hồi ngay 25% HP, bật khiên bất tử 4.5s & đóng băng 280px quanh xe.',
+      },
+    ],
+  },
+  {
+    id: 'tank_plasma_aegis',
+    name: 'XE TĂNG QUANG TỬ LASER VIP',
+    tag: 'XE TĂNG #4 · 12 Ô SÚNG',
+    badgeColor: '#cc5de8',
+    unlockCost: 340000,
+    upgradeBaseCost: 78000,
+    speedBonus: 66,
+    hpBonus: 680,
+    dmgMult: 2.85,
+    weaponSlotsCount: 12,
+    bodyColor: '#2d1657',
+    trimColor: '#00f0ff',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.36,
+    tankAmmoBonus: 4.0,
+    desc: 'Siêu tăng công nghệ tương lai: 12 ô gắn súng từ kho, giáp năng lượng +36%, bắn chùm Laser vệ tinh & đạn hỗn hợp 4 hệ siêu mạnh!',
+    specialSkill: {
+      name: 'Quang Tử Đại Pháo',
+      keyLabel: 'SPACE',
+      cooldownSec: 8.5,
+      badgeColor: '#cc5de8',
+      summary: 'Bật Aegis 4s + bắn 8 tia Laser 360° và 12 cầu Plasma nổ hủy diệt!',
+    },
+    tankSkills: [
+      {
+        slot: 0,
+        id: 't4_orbital_laser',
+        name: 'Chùm Laser Vệ Tinh 360°',
+        keyLabel: '4',
+        cooldownSec: 6.0,
+        color: '#00f0ff',
+        iconKind: 'laser',
+        summary: 'Bắn 12 tia Laser Quang Tử quét xoay 360° cắt đứt mọi đội hình quái.',
+      },
+      {
+        slot: 1,
+        id: 't4_quad_element',
+        name: 'Mưa Đạn Hỗn Hợp 4 Hệ',
+        keyLabel: '5',
+        cooldownSec: 6.5,
+        color: '#e599f7',
+        iconKind: 'barrage',
+        summary: 'Phóng đồng thời 24 viên gồm Laser + Đạn Băng + Đạn Lửa + Pháo thường!',
+      },
+      {
+        slot: 2,
+        id: 't4_cryo_tesla',
+        name: 'Lồng Băng Điện Từ',
+        keyLabel: '6',
+        cooldownSec: 8.0,
+        color: '#74c0fc',
+        iconKind: 'ice',
+        summary: 'Đóng băng diện rộng & giật 12 tia sét cao áp xuyên qua Boss.',
+      },
+      {
+        slot: 3,
+        id: 't4_plasma_nuke',
+        name: 'Siêu Pháo Plasma Hủy Diệt',
+        keyLabel: '7',
+        cooldownSec: 9.0,
+        color: '#ff6b6b',
+        iconKind: 'fire',
+        summary: 'Nã 8 quả cầu Plasma + lửa địa ngục kích nổ diện rộng sát thương cực đại.',
+      },
+      {
+        slot: 4,
+        id: 't4_aegis_protocol',
+        name: 'Khiên Năng Lượng Aegis',
+        keyLabel: '8',
+        cooldownSec: 12.5,
+        color: '#ffd43b',
+        iconKind: 'armor',
+        summary: 'Bất tử 5s + tăng +100% tốc độ bắn pháo tăng & đẩy văng toàn bộ đạn quái.',
+      },
+    ],
+  },
+  {
+    id: 'tank_apocalypse_king',
+    name: 'SIÊU XE TĂNG ĐẾ VƯƠNG TẬN THẾ',
+    tag: 'XE TĂNG #5 · 14 Ô SÚNG VIP',
+    badgeColor: '#ffd43b',
+    unlockCost: 490000,
+    upgradeBaseCost: 110000,
+    speedBonus: 76,
+    hpBonus: 920,
+    dmgMult: 3.4,
+    weaponSlotsCount: 14,
+    bodyColor: '#16121b',
+    trimColor: '#ffd43b',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.42,
+    tankAmmoBonus: 4.8,
+    desc: 'VUA CỦA MỌI CHIẾN XA: 14 ô gắn súng trực tiếp, giáp Hoàng Kim +42%, 4 nòng pháo Laser/Băng/Lửa/Pháo Thần sát thương hủy diệt tối thượng!',
+    specialSkill: {
+      name: 'Thần Uy Hoàng Gia',
+      keyLabel: 'SPACE',
+      cooldownSec: 8.0,
+      badgeColor: '#ffd43b',
+      summary: 'Bất tử 4.5s, hồi 20% HP & khai hỏa bão pháo 4 hệ 360° nghiền nát chiến trường!',
+    },
+    tankSkills: [
+      {
+        slot: 0,
+        id: 't5_royal_barrage',
+        name: 'Thiên Pháo Hoàng Gia',
+        keyLabel: '4',
+        cooldownSec: 5.0,
+        color: '#ffd43b',
+        iconKind: 'barrage',
+        summary: 'Bắn 28 đạn pháo hạng nặng + Băng + Lửa + Laser bủa vây toàn màn hình!',
+      },
+      {
+        slot: 1,
+        id: 't5_emperor_beam',
+        name: 'Tia Hủy Diệt Đế Vương',
+        keyLabel: '5',
+        cooldownSec: 6.0,
+        color: '#00f0ff',
+        iconKind: 'laser',
+        summary: 'Phóng đại chùm 7 tia Laser Vàng-Lam cực đại xuyên phá mọi Boss.',
+      },
+      {
+        slot: 2,
+        id: 't5_absolute_zero',
+        name: 'Kỷ Băng Hà Tuyệt Đối',
+        keyLabel: '6',
+        cooldownSec: 8.0,
+        color: '#a5f3fc',
+        iconKind: 'ice',
+        summary: 'Đóng băng 360px trong 4s & giáng 18 mảnh băng vĩnh cửu.',
+      },
+      {
+        slot: 3,
+        id: 't5_inferno_apocalypse',
+        name: 'Bão Lửa Địa Ngục Tận Thế',
+        keyLabel: '7',
+        cooldownSec: 8.5,
+        color: '#ff2a4b',
+        iconKind: 'fire',
+        summary: 'Rải 8 hồ dung nham & 18 hỏa cầu rồng thiêu rụi toàn bộ quái.',
+      },
+      {
+        slot: 4,
+        id: 't5_immortal_emperor',
+        name: 'Đế Vương Bất Khả Xâm Phạm',
+        keyLabel: '8',
+        cooldownSec: 13.0,
+        color: '#ffe066',
+        iconKind: 'nuke',
+        summary: 'Bất tử 6s, hồi 35% HP, tăng gấp đôi tốc độ bắn pháo tăng & nổ chấn động!',
+      },
+    ],
   },
 ];
 
@@ -1644,14 +2066,14 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#da77f2',
       summary: 'Bung 16 phi tiêu bóng đêm chí mạng 100% tỏa 360° kèm sóng tàng hình miễn sát thương 1.5s.',
     },
-    palette: { helmet: '#495057', visor: '#ffd43b', tunic: '#343a40', cape: '#1b1d22', skin: '#f2cba7' },
+    palette: { helmet: '#2d333f', visor: '#ffd43b', tunic: '#1e222a', cape: '#8a1414', skin: '#f2cba7' },
   },
   {
     id: 'wizard',
     name: 'WIZARD',
     title: 'Đại Pháp Sư Cổ Đại (Nam)',
     stars: 0,
-    unlockCost: 0,
+    unlockCost: 36000,
     upgradeCost: 28000,
     maxHp: 160,
     speed: 190,
@@ -3161,6 +3583,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: false,
     dragon_chariot: false,
     obsidian_dreadnought: false,
+    tank_iron_bastion: false,
+    tank_inferno_siege: false,
+    tank_cryo_glacier: false,
+    tank_plasma_aegis: false,
+    tank_apocalypse_king: false,
   },
   vehicleLevels: {
     buggy_scout: 1,
@@ -3173,6 +3600,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: 1,
     dragon_chariot: 1,
     obsidian_dreadnought: 1,
+    tank_iron_bastion: 1,
+    tank_inferno_siege: 1,
+    tank_cryo_glacier: 1,
+    tank_plasma_aegis: 1,
+    tank_apocalypse_king: 1,
   },
   vehicleStars: {
     buggy_scout: 0,
@@ -3185,6 +3617,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: 0,
     dragon_chariot: 0,
     obsidian_dreadnought: 0,
+    tank_iron_bastion: 0,
+    tank_inferno_siege: 0,
+    tank_cryo_glacier: 0,
+    tank_plasma_aegis: 0,
+    tank_apocalypse_king: 0,
   },
   vehicleArmorLevels: {
     buggy_scout: 1,
@@ -3197,6 +3634,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: 1,
     dragon_chariot: 1,
     obsidian_dreadnought: 1,
+    tank_iron_bastion: 1,
+    tank_inferno_siege: 1,
+    tank_cryo_glacier: 1,
+    tank_plasma_aegis: 1,
+    tank_apocalypse_king: 1,
   },
   vehicleSpeedLevels: {
     buggy_scout: 1,
@@ -3209,6 +3651,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: 1,
     dragon_chariot: 1,
     obsidian_dreadnought: 1,
+    tank_iron_bastion: 1,
+    tank_inferno_siege: 1,
+    tank_cryo_glacier: 1,
+    tank_plasma_aegis: 1,
+    tank_apocalypse_king: 1,
   },
   vehicleSkillLevels: {
     buggy_scout: 1,
@@ -3221,6 +3668,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     mecha_thunder: 1,
     dragon_chariot: 1,
     obsidian_dreadnought: 1,
+    tank_iron_bastion: 1,
+    tank_inferno_siege: 1,
+    tank_cryo_glacier: 1,
+    tank_plasma_aegis: 1,
+    tank_apocalypse_king: 1,
   },
   unlockedVehicleAuxGuns: {
     none: true,
@@ -3390,12 +3842,14 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
 
 const STORAGE_KEY = 'lands_of_blight_save_v2';
 const WARRIOR_FIX_KEY = 'lands_of_blight_warrior_fix_v1';
+export const WIZARD_LOCK_FIX_KEY = 'lands_of_blight_wizard_lock_v1';
 
 export function loadPersistentState(): PersistentState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       localStorage.setItem(WARRIOR_FIX_KEY, '1');
+      localStorage.setItem(WIZARD_LOCK_FIX_KEY, '1');
       return structuredClone(DEFAULT_PERSISTENT_STATE);
     }
     const parsedRaw = JSON.parse(raw);
@@ -3641,6 +4095,17 @@ export function loadPersistentState(): PersistentState {
       localStorage.setItem(WARRIOR_FIX_KEY, '1');
     }
 
+    if (!localStorage.getItem(WIZARD_LOCK_FIX_KEY)) {
+      if (merged.unlockedHeroes.wizard && (merged.heroStars.wizard || 0) === 0) {
+        merged.unlockedHeroes.wizard = false;
+        if (merged.selectedHeroId === 'wizard') {
+          merged.selectedHeroId = 'warrior';
+        }
+        savePersistentState(merged);
+      }
+      localStorage.setItem(WIZARD_LOCK_FIX_KEY, '1');
+    }
+
     return merged;
   } catch {
     return structuredClone(DEFAULT_PERSISTENT_STATE);
@@ -3812,9 +4277,10 @@ export function getVehicleComputedStats(st: PersistentState, vehId: VehicleId) {
   const halfMult = isHalfPower ? 0.5 : 1;
   const riskMult = Math.max(0.35, 1 + riskDelta * 0.12);
 
+  const armorCap = veh.isTank ? 0.85 : 0.72;
   const armorPct = Math.max(
     0,
-    Math.min(0.72, ((starMeta?.armorPct || 0) + (armorLv - 1) * 0.035 + forgeBonus.armorAdd + (skinCfg?.armorBonus || 0) + riskDelta * 0.018) * halfMult)
+    Math.min(armorCap, ((veh.baseArmorPct || 0) + (starMeta?.armorPct || 0) + (armorLv - 1) * 0.035 + forgeBonus.armorAdd + (skinCfg?.armorBonus || 0) + riskDelta * 0.018) * halfMult)
   );
   const cdrMult = Math.max(0.42, 1 - (starMeta?.cdrPct || 0) - (skillLv - 1) * 0.045 - forgeLv * 0.025);
   return {

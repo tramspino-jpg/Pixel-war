@@ -14,6 +14,14 @@ service cloud.firestore {
       return val is string && val.size() >= 1 && val.size() <= maxLen;
     }
 
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
     function isSignedIn() {
       return request.auth != null;
     }
@@ -24,6 +32,13 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'reacate52@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
     }
 
     function isValidUserProfile(data) {
@@ -56,6 +71,7 @@ service cloud.firestore {
         isConfigKey(dc.exhaustColor, 30) &&
         dc.unlockedSmokeColors is list &&
         dc.unlockedSmokeColors.size() <= 10 &&
+        (dc.unlockedSmokeColors.size() == 0 || dc.unlockedSmokeColors[0] is string) &&
         dc.shadowWingsUnlocked is bool &&
         dc.shadowWingsEnabled is bool &&
         dc.gunShockwaveUnlocked is bool &&
@@ -122,6 +138,10 @@ service cloud.firestore {
         data.attachmentLevels is map && data.attachmentLevels.size() <= 20 &&
         data.unlockedSkins is map && data.unlockedSkins.size() <= 60 &&
         data.equippedSkins is map && data.equippedSkins.size() <= 20 &&
+        (!('unlockedGearSkins' in data) || (data.unlockedGearSkins is map && data.unlockedGearSkins.size() <= 160)) &&
+        (!('equippedVehicleSkins' in data) || (data.equippedVehicleSkins is map && data.equippedVehicleSkins.size() <= 30)) &&
+        (!('equippedShieldSkins' in data) || (data.equippedShieldSkins is map && data.equippedShieldSkins.size() <= 30)) &&
+        (!('equippedGunSkins' in data) || (data.equippedGunSkins is map && data.equippedGunSkins.size() <= 40)) &&
         data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
         data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
         data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
@@ -129,7 +149,7 @@ service cloud.firestore {
         data.vehicleGunSlots is map;
     }
 
-    function isValidPlayerSave(data) {
+    function isValidPlayerSave(data, expectedOwnerId) {
       return data is map &&
         data.keys().hasAll([
           'ownerId', 'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
@@ -157,7 +177,9 @@ service cloud.firestore {
           'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
           'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
           'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
-          'unlockedSkins', 'equippedSkins', 'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
+          'unlockedSkins', 'equippedSkins',
+          'unlockedGearSkins', 'equippedVehicleSkins', 'equippedShieldSkins', 'equippedGunSkins',
+          'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
           'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
           'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
           'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
@@ -170,7 +192,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
-        data.ownerId == request.auth.uid &&
+        data.ownerId == expectedOwnerId &&
         isValidSaveEconomy(data) &&
         isValidSaveEquipment(data) &&
         isValidSaveMaps(data) &&
@@ -183,71 +205,165 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidCustomAccount(data) {
+      return data is map &&
+        data.keys().hasAll(['accountId', 'username', 'password', 'ownerUid', 'state', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['accountId', 'username', 'password', 'ownerUid', 'state', 'soldTo', 'salePrice', 'saleNote', 'createdAt', 'updatedAt']) &&
+        isValidId(data.accountId) &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        data.password is string && data.password.size() >= 1 && data.password.size() <= 120 &&
+        isValidId(data.ownerUid) &&
+        data.state is map &&
+        (!('soldTo' in data) || (data.soldTo is string && data.soldTo.size() <= 100)) &&
+        (!('salePrice' in data) || (data.salePrice is string && data.salePrice.size() <= 60)) &&
+        (!('saleNote' in data) || (data.saleNote is string && data.saleNote.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccountSale(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'saleId', 'targetAccountId', 'targetAccountType', 'targetDisplayName',
+          'buyerName', 'salePrice', 'handedUsername', 'note', 'soldByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'saleId', 'targetAccountId', 'targetAccountType', 'targetDisplayName',
+          'buyerName', 'salePrice', 'handedUsername', 'note', 'soldByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.saleId) &&
+        data.targetAccountId is string && data.targetAccountId.size() >= 1 && data.targetAccountId.size() <= 128 &&
+        data.targetAccountType in ['google', 'password', 'guest'] &&
+        data.targetDisplayName is string && data.targetDisplayName.size() >= 1 && data.targetDisplayName.size() <= 120 &&
+        data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120 &&
+        data.salePrice is string && data.salePrice.size() <= 80 &&
+        data.handedUsername is string && data.handedUsername.size() <= 60 &&
+        data.note is string && data.note.size() <= 400 &&
+        isValidId(data.soldByUid) &&
+        data.soldByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
       allow create: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
-        isValidUserProfile(request.resource.data) &&
-        request.resource.data.uid == userId &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.updatedAt == request.time;
+        isValidUserProfile(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
         isValidId(userId) &&
         isOwner(userId) &&
-        isValidUserProfile(request.resource.data) &&
-        request.resource.data.uid == resource.data.uid &&
-        request.resource.data.createdAt == resource.data.createdAt &&
-        request.resource.data.updatedAt == request.time &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
       allow delete: if false;
 
       match /saves/{saveId} {
-        allow get: if isValidId(userId) && isValidId(saveId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow get: if isValidId(userId) && isValidId(saveId) && ((isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin());
+        allow list: if (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin();
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
           isValidId(saveId) &&
           isOwner(userId) &&
-          isValidPlayerSave(request.resource.data) &&
-          request.resource.data.ownerId == userId &&
-          request.resource.data.createdAt == request.time &&
-          request.resource.data.updatedAt == request.time &&
+          isValidPlayerSave(incoming(), userId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/users/$(userId)) &&
           get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
         allow update: if isVerifiedUser() &&
           isValidId(userId) &&
           isValidId(saveId) &&
-          isOwner(userId) &&
-          isValidPlayerSave(request.resource.data) &&
-          request.resource.data.ownerId == resource.data.ownerId &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedAt == request.time &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidPlayerSave(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
           exists(/databases/$(database)/documents/users/$(userId)) &&
-          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
           (
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
-              'skulls', 'darkCoins', 'bestTimeSec', 'bestKills',
-              'selectedHeroId', 'equippedGunId', 'secondaryGunId', 'equippedVehicleId', 'mountedGunId', 'vehicleAuxGunId',
-              'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
-              'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
-              'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
-              'unlockedSkins', 'equippedSkins', 'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
-              'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
-              'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
-              'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
-              'unlockedVehicleAuxGuns', 'vehicleAuxGunLevels',
-              'unlockedShields', 'shieldLevels', 'shieldArmorLevels', 'shieldHpLevels', 'shieldReflectLevels',
-              'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
-              'unlockedHeroes', 'heroStars',
-              'selectedBiomeId', 'biomeMasteryLevels',
-              'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'updatedAt'
-            ])
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'coins', 'diamonds', 'gachaKeys', 'gachaDailyDate', 'gachaDailyCount',
+                'skulls', 'darkCoins', 'bestTimeSec', 'bestKills',
+                'selectedHeroId', 'equippedGunId', 'secondaryGunId', 'equippedVehicleId', 'mountedGunId', 'vehicleAuxGunId',
+                'equippedShieldId', 'equippedArmorId', 'armorFragments', 'darkSteel',
+                'activeSaveSlot', 'accountSlots', 'vehicleGunSlots',
+                'unlockedAttachments', 'equippedAttachments', 'attachmentLevels', 'mossyChestsOpened',
+                'unlockedSkins', 'equippedSkins',
+                'unlockedGearSkins', 'equippedVehicleSkins', 'equippedShieldSkins', 'equippedGunSkins',
+                'riskStatDeltas', 'riskBonusSkills', 'halfPowerItems',
+                'unlockedGuns', 'gunCounts', 'gunLevels', 'gunStars', 'gunSkillLevels',
+                'unlockedVehicles', 'vehicleLevels', 'vehicleStars',
+                'vehicleArmorLevels', 'vehicleSpeedLevels', 'vehicleSkillLevels',
+                'unlockedVehicleAuxGuns', 'vehicleAuxGunLevels',
+                'unlockedShields', 'shieldLevels', 'shieldArmorLevels', 'shieldHpLevels', 'shieldReflectLevels',
+                'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
+                'unlockedHeroes', 'heroStars',
+                'selectedBiomeId', 'biomeMasteryLevels',
+                'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'updatedAt'
+              ])
+            )
           );
         allow delete: if false;
       }
+    }
+
+    match /custom_accounts/{accountId} {
+      allow get: if isValidId(accountId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidCustomAccount(incoming()) &&
+        incoming().accountId == accountId &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidCustomAccount(incoming()) &&
+        incoming().accountId == existing().accountId &&
+        (
+          isAdmin() ||
+          (existing().ownerUid == request.auth.uid && incoming().ownerUid == existing().ownerUid)
+        ) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['username', 'password', 'state', 'soldTo', 'salePrice', 'saleNote', 'updatedAt']);
+      allow delete: if isValidId(accountId) && isAdmin();
+    }
+
+    match /account_sales/{saleId} {
+      allow get: if isValidId(saleId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(saleId) &&
+        isAdmin() &&
+        isValidAccountSale(incoming()) &&
+        incoming().saleId == saleId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(saleId) &&
+        isAdmin() &&
+        isValidAccountSale(incoming()) &&
+        incoming().saleId == existing().saleId &&
+        incoming().soldByUid == existing().soldByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['buyerName', 'salePrice', 'handedUsername', 'note', 'updatedAt']);
+      allow delete: if isValidId(saleId) && isAdmin();
     }
   }
 }

@@ -249,9 +249,9 @@ const SymbolVisual: React.FC<{ sym: SlotSymbol; compact?: boolean }> = ({ sym, c
         heroId={sym.skinCfg.heroId}
         skinId={sym.skinCfg.id}
         dir="down"
-        width={compact ? 76 : 90}
-        height={compact ? 72 : 84}
-        scale={compact ? 2.2 : 2.55}
+        width={compact ? 94 : 112}
+        height={compact ? 80 : 94}
+        scale={compact ? 2.05 : 2.4}
       />
     );
   }
@@ -564,48 +564,50 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
   void getItemHalfBadge;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
-      <div className="w-full max-w-4xl max-h-[94vh] bg-[#14171d] border-2 border-cyan-500/40 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/82 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+      <div className="w-full max-w-4xl max-h-[92vh] pixel-panel border border-cyan-400/35 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3 bg-[#1a1f28] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500/25 to-cyan-500/25 border border-amber-400/50">
+        <div className="px-4 sm:px-5 py-3.5 bg-[#10171d]/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500/20 to-cyan-500/20 border border-amber-400/45">
               <Sparkles className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <h2 className="font-display text-sm sm:text-base text-white tracking-wide">MÁY GACHA 3 Ô MAY MẮN</h2>
-              <p className="text-[11px] text-cyan-200/80">
+              <h2 className="font-arcade text-base sm:text-lg font-bold text-white tracking-wide">
+                MÁY GACHA 3 Ô MAY MẮN
+              </h2>
+              <p className="text-[11px] text-cyan-200/80 mt-0.5">
                 3 ô trùng = Nhận 100% vật phẩm/Skin · 2 ô trùng = Nhận vật phẩm (-50% sức mạnh)
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 flex items-center gap-1.5 text-xs font-bold text-amber-300">
+          <div className="flex flex-wrap items-center gap-2 font-mono-num tabular-nums">
+            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-amber-400/40 flex items-center gap-1.5 text-xs font-bold text-amber-300">
               <KeyRound className="w-3.5 h-3.5" />
-              <span>{state.gachaKeys || 0} Chìa Khóa</span>
+              <span>{state.gachaKeys || 0} Chìa</span>
             </div>
-            <div className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-cyan-400/40 flex items-center gap-1.5 text-xs font-bold text-cyan-300">
               <Diamond className="w-3.5 h-3.5" />
               <span>{(state.diamonds || 0).toLocaleString()}</span>
             </div>
-            <div className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-xs font-bold text-white">
-              Lượt hôm nay: <span className={remainingToday > 0 ? 'text-emerald-300' : 'text-red-400'}>{usedToday}/{GACHA_DAILY_LIMIT}</span>
+            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-white/15 text-xs font-bold text-white">
+              Lượt: <span className={remainingToday > 0 ? 'text-emerald-300' : 'text-red-400'}>{usedToday}/{GACHA_DAILY_LIMIT}</span>
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              title="Đóng"
+              className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center"
+              aria-label="Đóng"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto custom-scroll p-4 sm:p-5 space-y-4">
           {/* 3-Reel Slot Machine Frame */}
-          <div className="rounded-2xl bg-gradient-to-b from-[#1e2533] to-[#11141c] border-2 border-amber-400/40 p-4 shadow-inner">
+          <div className="pixel-panel-soft border border-amber-400/35 p-4 bg-gradient-to-b from-[#17202b] to-[#0e1319]">
             <div className="grid grid-cols-3 gap-3">
               {[0, 1, 2].map((idx) => {
                 const sym = reels[idx];
@@ -618,17 +620,17 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                 return (
                   <div
                     key={idx}
-                    className={`rounded-xl border-2 p-3 flex flex-col items-center justify-between min-h-[154px] transition-all ${
+                    className={`rounded-xl border p-3 flex flex-col items-center justify-between min-h-[156px] transition-all ${
                       reelSpinning[idx]
-                        ? 'border-cyan-400/70 bg-[#0d111a] animate-pulse'
+                        ? 'border-cyan-400/75 bg-[#0b1017] animate-pulse'
                         : isMatchedHighlight
                         ? lastResult?.matchCount === 3
-                          ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_24px_rgba(255,212,59,0.35)]'
-                          : 'border-cyan-400 bg-cyan-500/15 shadow-[0_0_18px_rgba(0,240,255,0.28)]'
-                        : 'border-white/15 bg-[#0e121a]'
+                          ? 'border-amber-400 bg-amber-500/15 shadow-[0_0_24px_rgba(255,212,59,0.3)]'
+                          : 'border-cyan-400 bg-cyan-500/15 shadow-[0_0_18px_rgba(0,240,255,0.24)]'
+                        : 'border-white/10 bg-[#0b1016]/90'
                     }`}
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider text-gray-400">
                       Ô SỐ {idx + 1}
                     </span>
 
@@ -661,10 +663,10 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
               <button
                 onClick={handleSpin}
                 disabled={!canSpin}
-                className={`px-6 py-3 rounded-xl font-display text-sm tracking-wide transition-all cursor-pointer shrink-0 ${
+                className={`pixel-btn min-h-[44px] px-6 py-2.5 font-arcade text-sm font-bold tracking-wide shrink-0 whitespace-nowrap ${
                   canSpin
-                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-[0_0_22px_rgba(255,146,43,0.45)] hover:brightness-110 active:scale-95'
-                    : 'bg-gray-700/60 text-gray-400 cursor-not-allowed'
+                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-[0_0_22px_rgba(255,146,43,0.4)] hover:brightness-110'
+                    : 'bg-[#2a312c] text-[#869689]'
                 }`}
               >
                 {spinning
@@ -683,7 +685,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
           {/* Result Banner */}
           {lastResult && (
             <div
-              className={`rounded-xl border-2 p-3.5 flex items-center justify-between gap-3 ${
+              className={`rounded-xl border p-3.5 flex items-center justify-between gap-3 ${
                 lastResult.matchCount === 3
                   ? 'bg-amber-500/15 border-amber-400 text-amber-100'
                   : lastResult.matchCount === 2
@@ -692,11 +694,11 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
               }`}
             >
               <div>
-                <div className="font-display text-sm tracking-wide">{lastResult.summaryText}</div>
+                <div className="font-arcade font-bold text-sm tracking-wide">{lastResult.summaryText}</div>
                 <div className="text-xs opacity-90 mt-0.5">{lastResult.detailText}</div>
               </div>
               {lastResult.matchCount > 0 && (
-                <div className="px-3 py-1 rounded-lg bg-black/40 border border-white/15 text-xs font-bold shrink-0">
+                <div className="px-3 py-1 rounded-lg bg-black/40 border border-white/15 text-xs font-mono-num font-bold shrink-0">
                   {lastResult.matchCount === 3 ? '100% SỨC MẠNH' : '-50% SỨC MẠNH'}
                 </div>
               )}
@@ -704,27 +706,27 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
           )}
 
           {/* Toggle Drop Rates & 35 Ornate Hero Skins Gallery */}
-          <div className="rounded-xl bg-black/35 border border-white/10 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div className="pixel-panel-soft p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold text-white">
-                <Info className="w-4 h-4 text-cyan-300" />
+                <Info className="w-4 h-4 text-cyan-300 shrink-0" />
                 <span>BỘ SƯU TẬP 35 SKIN VIP GACHA (5 SKIN / TƯỚNG · TƯỚNG CÀNG VIP TỶ LỆ CÀNG THẤP)</span>
               </div>
               <button
                 onClick={() => setShowRates((v) => !v)}
-                className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] font-bold text-cyan-200 cursor-pointer"
+                className="px-3 py-1.5 min-h-[34px] rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-cyan-200 cursor-pointer whitespace-nowrap"
               >
                 {showRates ? 'Ẩn Bảng Tỷ Lệ' : 'Xem Bảng Tỷ Lệ'}
               </button>
             </div>
 
             {showRates && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                 {skinRatesSummary.map(({ hero, heroTotalRate }) => (
-                  <div key={hero.id} className="rounded-lg bg-white/5 border border-white/10 px-2.5 py-1.5">
-                    <div className="font-bold text-amber-200">{hero.name}</div>
-                    <div className="text-gray-300">
-                      Tổng tỷ lệ ra Skin: <b className="text-cyan-300">{(heroTotalRate * 100).toFixed(3)}%</b>
+                  <div key={hero.id} className="rounded-lg bg-black/30 border border-white/10 px-2.5 py-2">
+                    <div className="font-bold text-amber-200 truncate">{hero.name}</div>
+                    <div className="text-gray-300 font-mono-num tabular-nums">
+                      Tỷ lệ Skin: <b className="text-cyan-300">{(heroTotalRate * 100).toFixed(3)}%</b>
                     </div>
                   </div>
                 ))}
@@ -732,17 +734,17 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
             )}
 
             {/* Hero Tabs */}
-            <div className="flex flex-wrap gap-1.5 mb-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
               {HEROES.map((h) => {
                 const ownedCnt = HERO_SKINS.filter((s) => s.heroId === h.id && state.unlockedSkins?.[s.id]).length;
                 return (
                   <button
                     key={h.id}
                     onClick={() => setInspectHeroId(h.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`px-3 py-1.5 min-h-[34px] rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                       inspectHeroId === h.id
                         ? 'bg-cyan-500/25 border-cyan-400 text-white'
-                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                        : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:border-white/25'
                     }`}
                   >
                     {h.name} ({ownedCnt}/5)
@@ -763,18 +765,18 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                     key={sk.id}
                     className={`rounded-xl border p-2.5 flex flex-col items-center text-center transition ${
                       equipped
-                        ? 'border-amber-400 bg-amber-500/15'
+                        ? 'border-amber-400 bg-amber-500/12 shadow-[0_0_16px_rgba(255,212,59,0.18)]'
                         : unlocked
-                        ? 'border-emerald-400/50 bg-emerald-500/10'
-                        : 'border-white/10 bg-[#10131a]/80'
+                        ? 'border-emerald-400/45 bg-emerald-500/10'
+                        : 'border-white/10 bg-[#0d1217]/85'
                     }`}
                   >
-                    <div className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/50 mb-1" style={{ color: sk.badgeColor }}>
+                    <div className="text-[9.5px] font-mono-num font-bold px-1.5 py-0.5 rounded bg-black/50 mb-1.5 tabular-nums" style={{ color: sk.badgeColor }}>
                       {sk.rarityLabel} · {exactPct}%
                     </div>
-                    <HeroPreviewCanvas heroId={sk.heroId} skinId={sk.id} dir="down" width={78} height={74} scale={2.2} />
-                    <div className="text-[11px] font-bold text-white mt-1 leading-tight">{sk.name}</div>
-                    <div className="text-[9px] font-mono-num text-emerald-300 font-bold mt-0.5">
+                    <HeroPreviewCanvas heroId={sk.heroId} skinId={sk.id} dir="down" width={92} height={82} scale={2.05} />
+                    <div className="text-[11px] font-bold text-white mt-1.5 leading-tight">{sk.name}</div>
+                    <div className="text-[9.5px] font-mono-num text-emerald-300 font-bold mt-0.5 tabular-nums">
                       +{sk.hpBonus} HP · +{Math.round(sk.dmgPctBonus * 100)}% ST · +{sk.speedBonus} Tốc
                     </div>
                     <div className="text-[10px] text-gray-400 mt-0.5 line-clamp-2 flex-1">{sk.desc}</div>
@@ -788,7 +790,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                             equippedSkins: { ...(prev.equippedSkins || {}), [sk.heroId]: sk.id },
                           }));
                         }}
-                        className={`mt-2 w-full py-1 rounded text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                        className={`mt-2 w-full py-1.5 rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                           equipped ? 'bg-amber-400 text-black' : 'bg-emerald-500 text-black hover:bg-emerald-400'
                         }`}
                       >
@@ -796,7 +798,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                         {equipped ? 'ĐANG MẶC' : 'TRANG BỊ'}
                       </button>
                     ) : (
-                      <div className="mt-2 w-full py-1 rounded text-[10px] font-bold bg-white/5 text-gray-400 border border-white/10">
+                      <div className="mt-2 w-full py-1.5 rounded-lg text-[10px] font-bold bg-white/5 text-gray-400 border border-white/10">
                         CHƯA MỞ (GACHA)
                       </div>
                     )}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Car, Cloud, Compass, Crosshair, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, PackageOpen, Play, RotateCw, Shield, ShieldAlert, Skull, Sparkles, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
+import { BookOpen, Car, Cloud, Compass, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, PackageOpen, Play, RotateCw, Shield, ShieldAlert, Skull, Sparkles, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import {
   BIOMES,
   DARK_COSMETIC_COSTS,
@@ -37,6 +37,7 @@ import {
   PersistentState,
   SkillStarTier,
 } from '../types/game';
+import { ActiveSessionAccountRef } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
 import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
@@ -69,6 +70,7 @@ const BESTIARY_LIST: Array<{
   { name: 'BOSS: Inferno Titan Lord', role: 'Magma Boss', desc: 'Summons widespread fire meteor strikes.', archetype: 'boss', bossVariant: 'inferno_titan', color: '#ff922b' },
   { name: 'BOSS: Immortal Lich King', role: 'Frost Boss', desc: 'Fires spiraling ice shards and protective crystal rings.', archetype: 'boss', bossVariant: 'lich_king', color: '#74c0fc' },
   { name: 'BOSS: Fire Dragon Emperor', role: 'Dragon God Boss', desc: 'Fires twin flame storms and rains magma meteors.', archetype: 'boss', bossVariant: 'boss_fire_dragon', color: '#ff4d4f' },
+  { name: 'BOSS: Thiên Hỏa Cự Long', role: 'Flying Sky Dragon Boss', desc: 'Rồng thần bay lượn trên không, phun lửa quét liên hoàn và gọi bão thiên thạch.', archetype: 'boss', bossVariant: 'sky_fire_dragon', color: '#ff6b00' },
   { name: 'BOSS: Golden Grand Knight', role: 'Divine Knight Boss', desc: 'Full golden armor, holy sword arrays and giant sweeping blade.', archetype: 'boss', bossVariant: 'boss_grand_knight', color: '#ffd43b' },
   { name: 'BOSS: Void Emperor', role: 'Void Boss', desc: 'Fires void lances and orbits 4 satellite spheres.', archetype: 'boss', bossVariant: 'void_emperor', color: '#e599f7' },
 ];
@@ -83,6 +85,9 @@ interface LobbyProps {
     email: string;
     photoURL: string;
   };
+  activeAccountSession?: ActiveSessionAccountRef | null;
+  isAdminUnlocked?: boolean;
+  onSetAdminUnlocked?: (unlocked: boolean) => void;
   syncingCloud?: boolean;
   onSignOut?: () => void;
   onLinkCloudSignIn?: () => void;
@@ -102,6 +107,9 @@ export const Lobby: React.FC<LobbyProps> = ({
   onStartGame,
   onToggleFullscreen,
   accountUser,
+  activeAccountSession = null,
+  isAdminUnlocked = false,
+  onSetAdminUnlocked,
   syncingCloud,
   onSignOut,
   onLinkCloudSignIn,
@@ -187,316 +195,363 @@ export const Lobby: React.FC<LobbyProps> = ({
 
   return (
     <div className="w-full h-full flex flex-col lobby-aurora-bg overflow-y-auto custom-scroll relative">
-      {/* Decorative Starlight & Tactical Grid Backdrop */}
-      <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-75" />
-      <div className="pointer-events-none fixed -top-24 left-1/4 w-96 h-96 rounded-full bg-[#ffd43b]/10 blur-3xl" />
-      <div className="pointer-events-none fixed -bottom-24 right-1/4 w-96 h-96 rounded-full bg-[#9c36b5]/15 blur-3xl" />
+      {/* Subtle Ambient Backdrop Glows & Grid */}
+      <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-70" />
+      <div className="pointer-events-none fixed -top-28 left-1/5 w-[26rem] h-[26rem] rounded-full bg-[#ffd43b]/8 blur-3xl" />
+      <div className="pointer-events-none fixed -bottom-28 right-1/5 w-[26rem] h-[26rem] rounded-full bg-[#9c36b5]/12 blur-3xl" />
 
-      {/* Top Bar */}
-      <header className="relative z-10 w-full border-b-2 border-[#0e120f] bg-[#141c1c]/85 backdrop-blur-md px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        <div className="flex items-center gap-4 shrink-0">
-          <span className="font-arcade text-lg sm:text-xl font-bold tracking-wide text-[#ffd43b] drop-shadow-[0_2px_8px_rgba(255,212,59,0.45)] whitespace-nowrap">
-            LANDS OF BLIGHT
-          </span>
-          {state.bestTimeSec > 0 && (
-            <span className="hidden md:inline text-xs text-[#9cb09e] font-mono-num whitespace-nowrap">
-              Kỷ lục: {formatBestTime(state.bestTimeSec)} · {state.bestKills} Hạ gục
-            </span>
-          )}
-        </div>
+      {/* Architectural Two-Tier Command Header */}
+      <header className="relative z-20 w-full bg-[#0b1113]/92 backdrop-blur-md border-b border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.45)] shrink-0">
+        {/* Tier 1: Brand, Best Record, Save Slots, Account & System Toggles */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07]">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#ffd43b] to-[#d9480f] p-[1.5px] shrink-0 shadow-[0_0_14px_rgba(255,212,59,0.28)]">
+                <div className="w-full h-full rounded-[6.5px] bg-[#0e1416] flex items-center justify-center">
+                  <Crown className="w-4 h-4 text-[#ffd43b]" />
+                </div>
+              </div>
+              <span className="font-arcade text-lg sm:text-xl font-bold tracking-wider text-white whitespace-nowrap">
+                LANDS OF <span className="text-[#ffd43b]">BLIGHT</span>
+              </span>
+            </div>
+            {state.bestTimeSec > 0 && (
+              <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-xs font-mono-num text-[#b8c9bf] whitespace-nowrap">
+                <span className="text-[#ffd43b] font-bold">KỶ LỤC</span>
+                <span>{formatBestTime(state.bestTimeSec)}</span>
+                <span className="text-white/25">·</span>
+                <span>{state.bestKills.toLocaleString()} Hạ gục</span>
+              </div>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-1.5 bg-[#141c16] border-2 border-[#2f6b47] px-2 py-1 rounded">
-            <span className="text-xs text-[#9cb09e]">Slot:</span>
-            {[1, 2, 3].map((slotNum) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Save Slot Segmented Control */}
+            <div className="flex items-center gap-1 bg-[#080c0e] border border-white/12 px-2 py-1 rounded-lg">
+              <span className="text-[11px] font-semibold text-[#8ea398] px-1">Slot</span>
+              {[1, 2, 3].map((slotNum) => (
+                <button
+                  key={slotNum}
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onUpdateState((prev) => {
+                      const curSlot = prev.activeSaveSlot || 1;
+                      if (curSlot === slotNum) return prev;
+                      const slots = { ...(prev.accountSlots || {}) };
+                      slots[curSlot] = { ...prev };
+                      const targetSlotState = slots[slotNum]
+                        ? { ...slots[slotNum], activeSaveSlot: slotNum }
+                        : { ...DEFAULT_PERSISTENT_STATE, activeSaveSlot: slotNum };
+                      return {
+                        ...targetSlotState,
+                        activeSaveSlot: slotNum,
+                        accountSlots: { ...slots, [curSlot]: { ...prev } },
+                      };
+                    });
+                  }}
+                  className={`px-2 py-0.5 text-xs font-mono-num font-bold rounded transition-colors cursor-pointer ${
+                    (state.activeSaveSlot || 1) === slotNum
+                      ? 'bg-[#ffd43b] text-[#111412]'
+                      : 'bg-white/[0.06] text-[#c2d1c8] hover:bg-white/12'
+                  }`}
+                >
+                  #{slotNum}
+                </button>
+              ))}
               <button
-                key={slotNum}
                 onClick={() => {
-                  audioEngine.uiClick();
+                  audioEngine.upgrade();
                   onUpdateState((prev) => {
                     const curSlot = prev.activeSaveSlot || 1;
-                    if (curSlot === slotNum) return prev;
                     const slots = { ...(prev.accountSlots || {}) };
                     slots[curSlot] = { ...prev };
-                    const targetSlotState = slots[slotNum] ? { ...slots[slotNum], activeSaveSlot: slotNum } : { ...DEFAULT_PERSISTENT_STATE, activeSaveSlot: slotNum };
+                    const newSlotNum = Math.max(2, Object.keys(slots).length + 2);
                     return {
-                      ...targetSlotState,
-                      activeSaveSlot: slotNum,
-                      accountSlots: { ...slots, [curSlot]: { ...prev } },
+                      ...DEFAULT_PERSISTENT_STATE,
+                      activeSaveSlot: newSlotNum,
+                      accountSlots: slots,
                     };
                   });
                 }}
-                className={`px-2 py-0.5 text-xs font-bold rounded ${
-                  (state.activeSaveSlot || 1) === slotNum ? 'bg-[#ffd43b] text-[#141c1c]' : 'bg-[#222b24] text-[#ced4da]'
-                }`}
+                className="ml-0.5 px-2 py-0.5 rounded bg-[#5f3dc4] hover:bg-[#7048e8] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                title="Tạo acc mới để cày lại (giữ nguyên acc cũ)"
               >
-                #{slotNum}
+                + Acc Mới
               </button>
-            ))}
-            <button
-              onClick={() => {
-                audioEngine.upgrade();
-                onUpdateState((prev) => {
-                  const curSlot = prev.activeSaveSlot || 1;
-                  const slots = { ...(prev.accountSlots || {}) };
-                  slots[curSlot] = { ...prev };
-                  const newSlotNum = Math.max(2, Object.keys(slots).length + 2);
-                  return {
-                    ...DEFAULT_PERSISTENT_STATE,
-                    activeSaveSlot: newSlotNum,
-                    accountSlots: slots,
-                  };
-                });
-              }}
-              className="pixel-btn px-2 py-0.5 bg-[#7048e8] text-white text-xs font-bold"
-              title="Tạo acc mới để cày lại (giữ nguyên acc cũ)"
-            >
-              + Acc Mới
-            </button>
-          </div>
-          <div className="bg-[#161c17] border-2 border-[#0e120f] px-3 py-1.5 rounded-md flex items-center gap-2 text-sm">
-            <span className="inline-block w-3.5 h-3.5 rounded-full bg-[#ffd43b] border border-[#0e120f]" />
-            <span className="font-mono-num font-bold text-[#ffd43b]">{state.coins.toLocaleString()}</span>
-          </div>
+            </div>
 
-          <div
-            className="bg-[#0e1f26] border-2 border-[#22b8cf]/70 px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm"
-            title="Kim Cương (Rơi hiếm từ quái & Boss — dùng quay Máy Gacha khi hết chìa khóa)"
-          >
-            <Diamond className="w-3.5 h-3.5 text-[#00f0ff]" />
-            <span className="font-mono-num font-bold text-[#66d9e8]">{(state.diamonds || 0).toLocaleString()}</span>
-          </div>
-
-          <div
-            className="bg-[#241e0d] border-2 border-[#fcc419]/75 px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm"
-            title="Chìa Khóa Gacha (Hạ 1 Boss nhận 1 Chìa Khóa)"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
-            <span className="font-mono-num font-bold text-[#ffe066]">{state.gachaKeys || 0}</span>
-          </div>
-
-          <div
-            className="bg-[#1b1218] border-2 border-[#4a1829] px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm"
-            title="Đầu Lâu Xương (Chỉ Abyss Sovereign nhặt được)"
-          >
-            <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
-            <span className="font-mono-num font-bold text-[#ffa8a8]">{state.skulls}</span>
-          </div>
-
-          <div
-            className="bg-[#191124] border-2 border-[#5f3dc4] px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm"
-            title="Tiền Bóng Tối mua trang bị Abyss"
-          >
-            <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
-            <span className="font-mono-num font-bold text-[#e599f7]">{state.darkCoins}</span>
-          </div>
-
-          <div
-            className="bg-[#1b122b] border-2 border-[#7048e8] px-2.5 py-1.5 rounded-md flex items-center gap-1.5 text-xs sm:text-sm"
-            title="Mảnh Thép Bóng Tối & Mảnh Rèn Giáp (Dùng trong Lò Rèn)"
-          >
-            <Hammer className="w-3.5 h-3.5 text-[#e599f7]" />
-            <span className="font-mono-num font-bold text-[#e599f7]">
-              {state.darkSteel || 0}⚡·{state.armorFragments || 0}🛡️
-            </span>
-          </div>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setDarkShopOpen(true);
-            }}
-            className="pixel-btn px-3 py-1.5 bg-[#5f1942] text-[#ffd8eb] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Skull className="w-4 h-4" />
-            <span>SHOP BÓNG TỐI</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setShopMode('hero');
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <User className="w-4 h-4" />
-            <span>NHÂN VẬT</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setShopMode('gun');
-            }}
-            className="pixel-btn px-3 py-1.5 bg-[#e67700] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Crosshair className="w-4 h-4" />
-            <span>KHO SÚNG ({GUNS.length})</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setShopMode('car');
-            }}
-            className="pixel-btn px-3 py-1.5 bg-[#1971c2] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Car className="w-4 h-4" />
-            <span>GARAGE XE ({VEHICLES.length})</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setShopMode('shield');
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#0ca678] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Shield className="w-4 h-4" />
-            <span>Khiên ({SHIELDS.length})</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setShopMode('attachments');
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#d9480f] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Wrench className="w-4 h-4" />
-            <span>Trang Bị Xe ({VEHICLE_ATTACHMENTS.length})</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setMossyChestOpen(true);
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#2b8a3e] text-[#d8f5a2] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <PackageOpen className="w-4 h-4" />
-            <span>Rương Rong Rêu</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setGachaOpen(true);
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-gradient-to-r from-[#ff922b] via-[#fcc419] to-[#22b8cf] text-[#111412] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ring-2 ring-[#ffe066]/70"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>MÁY GACHA 3 Ô</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setForgeOpen(true);
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#7048e8] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <Hammer className="w-4 h-4" />
-            <span>Lò Rèn &amp; May Rủi</span>
-          </button>
-
-          <button
-            onClick={() => {
-              audioEngine.uiClick();
-              setCodexFilter(curHero.id);
-              setCodexOpen(true);
-            }}
-            className="pixel-btn min-h-[40px] px-3 py-1.5 bg-[#2f6b47] text-[#e8f5e9] text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Sổ Kỹ Năng</span>
-          </button>
-
-          {accountUser ? (
-            <div
-              className="bg-[#121c18] border-2 border-[#2f6b47] px-2.5 py-1 rounded-md flex items-center gap-2 text-xs shrink-0"
-              title={`Tài khoản: ${accountUser.email}`}
-            >
-              {accountUser.photoURL ? (
-                <img
-                  src={accountUser.photoURL}
-                  alt={accountUser.displayName}
-                  className="w-5 h-5 rounded-full border border-[#ffd43b] object-cover"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <Cloud className="w-4 h-4 text-[#69db7c]" />
-              )}
-              <div className="hidden sm:flex flex-col leading-tight">
-                <span className="font-bold text-white max-w-[110px] truncate">{accountUser.displayName}</span>
-                <span className="text-[10px] text-[#69db7c]">
-                  {syncingCloud ? 'Đang lưu...' : 'Đã lưu Cloud'}
-                </span>
+            {accountUser ? (
+              <div
+                className="bg-[#0d1814] border border-[#2f6b47]/70 px-2.5 py-1 rounded-lg flex items-center gap-2 text-xs shrink-0"
+                title={`Tài khoản: ${accountUser.email}`}
+              >
+                {accountUser.photoURL ? (
+                  <img
+                    src={accountUser.photoURL}
+                    alt={accountUser.displayName}
+                    className="w-5 h-5 rounded-full border border-[#ffd43b]/80 object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <Cloud className="w-4 h-4 text-[#69db7c]" />
+                )}
+                <div className="hidden sm:flex flex-col leading-tight">
+                  <span className="font-bold text-white max-w-[110px] truncate">{accountUser.displayName}</span>
+                  <span className="text-[10px] text-[#69db7c]">
+                    {syncingCloud ? 'Đang lưu...' : 'Đã lưu Cloud'}
+                  </span>
+                </div>
+                {onSignOut && (
+                  <button
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      onSignOut();
+                    }}
+                    className="p-1 rounded bg-[#2b181c] hover:bg-[#492027] text-[#ffa8a8] cursor-pointer transition-colors"
+                    title="Đăng xuất tài khoản"
+                    aria-label="Đăng xuất"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-              {onSignOut && (
+            ) : (
+              onLinkCloudSignIn && (
                 <button
                   onClick={() => {
                     audioEngine.uiClick();
-                    onSignOut();
+                    onLinkCloudSignIn();
                   }}
-                  className="p-1 rounded bg-[#2b181c] hover:bg-[#492027] text-[#ffa8a8] cursor-pointer"
-                  title="Đăng xuất tài khoản"
-                  aria-label="Đăng xuất"
+                  className="pixel-btn min-h-[36px] px-2.5 py-1 bg-[#143040] text-[#a5f3fc] border border-[#3bc9db]/50 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  title="Đang lưu trên máy. Nhấn để đăng nhập Google đồng bộ Cloud!"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Lưu Cloud</span>
                 </button>
-              )}
+              )
+            )}
+
+            <button
+              onClick={handleToggleSound}
+              className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2529] text-white flex items-center justify-center shrink-0"
+              aria-label="Âm thanh"
+              title={state.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            >
+              {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#ff8787]" />}
+            </button>
+
+            <button
+              onClick={onToggleFullscreen}
+              className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#362666] text-white flex items-center justify-center shrink-0"
+              aria-label="Toàn màn hình"
+              title="Toàn màn hình"
+            >
+              <Maximize2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tier 2: Unified Resource Ledger & Armory Navigation Dock */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          {/* Resource Ledger */}
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="bg-[#151a14] border border-[#ffd43b]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm" title="Xu Vàng">
+              <span className="inline-block w-3 h-3 rounded-full bg-[#ffd43b] shadow-[0_0_8px_rgba(255,212,59,0.5)]" />
+              <span className="font-mono-num font-bold text-[#ffd43b]">{state.coins.toLocaleString()}</span>
             </div>
-          ) : (
-            onLinkCloudSignIn && (
-              <button
-                onClick={() => {
-                  audioEngine.uiClick();
-                  onLinkCloudSignIn();
-                }}
-                className="pixel-btn px-2.5 py-1.5 bg-[#1b3a4b] text-[#a5f3fc] border border-[#3bc9db]/60 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title="Đang lưu trên máy. Nhấn để đăng nhập Google đồng bộ Cloud!"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>LƯU CLOUD</span>
-              </button>
-            )
-          )}
 
-          <button
-            onClick={handleToggleSound}
-            className="pixel-btn p-2 bg-[#37414e] text-white flex items-center justify-center shrink-0"
-            aria-label="Âm thanh"
-            title={state.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-          >
-            {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#ff8787]" />}
-          </button>
+            <div
+              className="bg-[#0c1d24] border border-[#22b8cf]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              title="Kim Cương (Rơi hiếm từ quái & Boss — dùng quay Máy Gacha khi hết chìa khóa)"
+            >
+              <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
+              <span className="font-mono-num font-bold text-[#66d9e8]">{(state.diamonds || 0).toLocaleString()}</span>
+            </div>
 
-          <button
-            onClick={onToggleFullscreen}
-            className="pixel-btn p-2 bg-[#5f3dc4] text-white flex items-center justify-center shrink-0"
-            aria-label="Toàn màn hình"
-            title="Toàn màn hình"
-          >
-            <Maximize2 className="w-4 h-4" />
-          </button>
+            <div
+              className="bg-[#1f190c] border border-[#fcc419]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              title="Chìa Khóa Gacha (Hạ 1 Boss nhận 1 Chìa Khóa)"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
+              <span className="font-mono-num font-bold text-[#ffe066]">{state.gachaKeys || 0}</span>
+            </div>
+
+            <div
+              className="bg-[#1d1118] border border-[#ff6b6b]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              title="Đầu Lâu Xương (Chỉ Abyss Sovereign nhặt được)"
+            >
+              <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
+              <span className="font-mono-num font-bold text-[#ffa8a8]">{state.skulls}</span>
+            </div>
+
+            <div
+              className="bg-[#181024] border border-[#cc5de8]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              title="Tiền Bóng Tối mua trang bị Abyss"
+            >
+              <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
+              <span className="font-mono-num font-bold text-[#e599f7]">{state.darkCoins}</span>
+            </div>
+
+            <div
+              className="bg-[#191329] border border-[#7048e8]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              title="Mảnh Thép Bóng Tối & Mảnh Rèn Giáp (Dùng trong Lò Rèn)"
+            >
+              <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
+              <span className="font-mono-num font-bold text-[#e599f7]">
+                {state.darkSteel || 0} Thép · {state.armorFragments || 0} Giáp
+              </span>
+            </div>
+          </div>
+
+          {/* Armory & Feature Navigation Dock */}
+          <nav aria-label="Kho Trang Bị & Tính Năng" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 xl:pb-0">
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('hero');
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Nhân Vật</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('gun');
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#1b272a] hover:bg-[#233236] border-[#ff922b]/50 text-[#ffe8cc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Crosshair className="w-3.5 h-3.5 text-[#ffa94d]" />
+              <span>Kho Súng ({GUNS.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('car');
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#152536] hover:bg-[#1c324a] border-[#339af0]/50 text-[#d0ebff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Car className="w-3.5 h-3.5 text-[#74c0fc]" />
+              <span>Garage Xe ({VEHICLES.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('shield');
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#112c27] hover:bg-[#163a33] border-[#20c997]/45 text-[#c3fae8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Shield className="w-3.5 h-3.5 text-[#38d9a9]" />
+              <span>Khiên ({SHIELDS.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('attachments');
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#2d1c15] hover:bg-[#3b251c] border-[#ff922b]/45 text-[#ffd8a8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Wrench className="w-3.5 h-3.5 text-[#ffa94d]" />
+              <span>Trang Bị Xe ({VEHICLE_ATTACHMENTS.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setForgeOpen(true);
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#251a3b] hover:bg-[#31224d] border-[#9775fa]/50 text-[#e5dbff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
+              <span>Lò Rèn</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setGachaOpen(true);
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#ffd43b] via-[#fcc419] to-[#3bc9db] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Gacha 3 Ô</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setMossyChestOpen(true);
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#152d1d] hover:bg-[#1c3d27] border-[#51cf66]/45 text-[#d3f9d8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <PackageOpen className="w-3.5 h-3.5 text-[#69db7c]" />
+              <span>Rương Rêu</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setDarkShopOpen(true);
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#331325] hover:bg-[#421830] border-[#f06595]/45 text-[#ffdeeb] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
+              <span>Shop Bóng Tối</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setCodexFilter(curHero.id);
+                setCodexOpen(true);
+              }}
+              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#192822] hover:bg-[#22362e] border-white/15 text-[#dcebe2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#8ce99a]" />
+              <span>Sổ Kỹ Năng</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setShopMode('admin');
+              }}
+              className={`pixel-btn min-h-[38px] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                isAdminUnlocked
+                  ? 'bg-gradient-to-r from-[#ff4d6d] to-[#f59f00] text-white'
+                  : 'bg-[#2a121b] hover:bg-[#381724] border-[#ff4d6d]/50 text-[#ffa8a8]'
+              }`}
+              title="Nhập mã Admin trong Shop để xem tất cả tài khoản, tặng tiền, tặng đồ & bán tài khoản"
+            >
+              <Crown className="w-3.5 h-3.5 text-[#ffd43b]" />
+              <span>{isAdminUnlocked ? 'ADMIN (MỞ)' : 'Admin'}</span>
+            </button>
+          </nav>
         </div>
       </header>
 
-      {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-6xl mx-auto p-4 sm:p-5 flex flex-col justify-between gap-4">
-        {/* Hero Roster */}
-        <section aria-label="Danh sách Tướng">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <h1 className="font-arcade text-sm sm:text-base font-bold text-[#d8e6da] tracking-wide">
-              01. CHỌN NHÂN VẬT RA TRẬN
-            </h1>
+      {/* Main Command Stage */}
+      <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 flex flex-col justify-between gap-6">
+        {/* 01. Hero Roster */}
+        <section aria-label="Danh sách Tướng" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h1 className="font-arcade text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2">
+                <span className="text-[#ffd43b]">01.</span>
+                <span>CHỌN CHIẾN THẦN RA TRẬN</span>
+              </h1>
+            </div>
             <span className="text-xs text-[#9cb09e]">
-              Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp trên tướng
+              Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             {HEROES.map((hero) => {
               const selected = state.selectedHeroId === hero.id;
               const unlocked = !!state.unlockedHeroes?.[hero.id];
@@ -531,34 +586,38 @@ export const Lobby: React.FC<LobbyProps> = ({
                       };
                     });
                   }}
-                  className={`pixel-panel p-2 flex flex-col items-center text-left transition-transform cursor-pointer ${
+                  className={`pixel-panel p-2.5 flex flex-col items-center text-left transition-all duration-150 cursor-pointer relative overflow-hidden ${
                     selected
                       ? isHeroAbyss
-                        ? 'ring-2 ring-[#ff2a4b] bg-[#2c1520] -translate-y-0.5'
-                        : 'ring-2 ring-[#ffd43b] bg-[#334337] -translate-y-0.5'
+                        ? 'border-[#ff2a4b] ring-2 ring-[#ff2a4b]/70 bg-[#251019] -translate-y-1 shadow-[0_12px_28px_rgba(255,42,75,0.28)]'
+                        : 'border-[#ffd43b] ring-2 ring-[#ffd43b]/70 bg-[#1a2624] -translate-y-1 shadow-[0_12px_28px_rgba(255,212,59,0.2)]'
                       : isHeroAbyss
-                      ? 'bg-[#211319] hover:bg-[#2a1720] ring-1 ring-[#ff2a4b]/50'
-                      : 'bg-[#263029] hover:bg-[#2d3930]'
+                      ? 'bg-[#1a0f15]/90 hover:bg-[#23131b] border-[#ff2a4b]/35 hover:-translate-y-0.5'
+                      : 'bg-[#131b1d]/90 hover:bg-[#192427] hover:-translate-y-0.5'
                   }`}
                 >
                   <div
-                    className={`w-full text-center py-1 px-1.5 text-[11px] sm:text-xs font-arcade font-bold border-2 border-[#0e120f] rounded mb-1 truncate ${
+                    className={`w-full text-center py-1 px-1.5 text-[11px] sm:text-xs font-arcade font-bold rounded-md mb-1 truncate ${
                       selected
                         ? isHeroAbyss
                           ? 'bg-[#ff2a4b] text-white'
                           : 'bg-[#ffd43b] text-[#111412]'
                         : isHeroAbyss
-                        ? 'bg-[#36111c] text-[#ff8787]'
-                        : 'bg-[#3c4a5e] text-white'
+                        ? 'bg-[#33101a] text-[#ff8787]'
+                        : 'bg-white/[0.07] text-white'
                     }`}
                   >
                     {hero.name}
                   </div>
-                  <div className="text-[10px] text-[#b2c4b4] mb-1 truncate w-full text-center">
+                  <div className="text-[10px] text-[#9eb2a7] mb-1.5 truncate w-full text-center">
                     {getHeroSkinById(state.equippedSkins?.[hero.id])?.name || hero.title}
                   </div>
 
-                  <div className="w-full h-22 bg-[#59647f] border-2 border-[#0e120f] rounded flex items-center justify-center relative overflow-hidden">
+                  <div className="w-full h-24 rounded-lg bg-gradient-to-b from-[#2b3446] to-[#171d26] border border-white/10 flex items-center justify-center relative overflow-hidden">
+                    <div
+                      className="pointer-events-none absolute inset-x-4 bottom-2 h-4 rounded-full blur-md opacity-45"
+                      style={{ backgroundColor: isHeroAbyss ? '#ff2a4b' : selected ? '#ffd43b' : '#74c0fc' }}
+                    />
                     <HeroPreviewCanvas
                       heroId={hero.id}
                       stars={hStars}
@@ -569,28 +628,28 @@ export const Lobby: React.FC<LobbyProps> = ({
                       forgeLv={state.forgedHeroes?.[hero.id] || 0}
                     />
                     {!unlocked && (
-                      <div className="absolute inset-0 bg-black/65 flex flex-col items-center justify-center text-[11px] font-mono-num text-[#ffd43b] font-bold">
-                        <span>CHƯA MỞ</span>
-                        <span>{hero.unlockCost} XU</span>
+                      <div className="absolute inset-0 bg-[#080b0d]/78 backdrop-blur-[1px] flex flex-col items-center justify-center text-[11px] font-mono-num text-[#ffd43b] font-bold">
+                        <span className="text-[10px] tracking-wider text-white/75">CHƯA MỞ</span>
+                        <span>{hero.unlockCost.toLocaleString()} XU</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="w-full mt-2 pt-1.5 border-t border-white/10 flex items-center justify-between text-xs">
+                  <div className="w-full mt-2 pt-1.5 border-t border-white/[0.07] flex items-center justify-center text-xs">
                     {unlocked ? (
-                      <div className="w-full flex items-center justify-center gap-0.5">
+                      <div className="flex items-center justify-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((i) => (
                           <span
                             key={i}
-                            className={`text-sm ${i <= hStars ? 'text-[#ffd43b]' : 'text-[#525e54]'}`}
+                            className={`text-sm ${i <= hStars ? 'text-[#ffd43b]' : 'text-white/15'}`}
                           >
                             ★
                           </span>
                         ))}
                       </div>
                     ) : (
-                      <span className="w-full text-center font-mono-num text-[#ffd43b] font-bold">
-                        {hero.unlockCost} XU
+                      <span className="font-mono-num text-[#ffd43b] font-bold">
+                        {hero.unlockCost.toLocaleString()} XU
                       </span>
                     )}
                   </div>
@@ -601,18 +660,18 @@ export const Lobby: React.FC<LobbyProps> = ({
         </section>
 
         {/* 02. Selectable 4 Biomes & Terrain Mastery Stats */}
-        <section aria-label="Chọn Nền Bản Đồ">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-            <h2 className="font-arcade text-sm sm:text-base font-bold text-[#ffe066] flex items-center gap-2 tracking-wide">
-              <Compass className="w-4 h-4 text-[#74c0fc]" />
-              <span>02. CHỌN NỀN CHIẾN ĐẤU &amp; CHỈ SỐ ĐỊA HÌNH (4 VÙNG ĐẤT)</span>
+        <section aria-label="Chọn Nền Bản Đồ" className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-arcade text-base sm:text-lg font-bold text-white flex items-center gap-2 tracking-wide">
+              <span className="text-[#74c0fc]">02.</span>
+              <span>CHỌN VÙNG ĐẤT &amp; CHỈ SỐ THÍCH NGHI (4 BẢN ĐỒ)</span>
             </h2>
-            <span className="text-xs text-[#b7c7b9]">
-              Mỗi nền có cảnh quan, màu giáp quái, vật phẩm đặc biệt &amp; chỉ số thích nghi riêng (hoặc học trong trận khi lên cấp)
+            <span className="text-xs text-[#9cb09e]">
+              Mỗi nền có cảnh quan, giáp quái &amp; chỉ số thích nghi riêng (có thể học thêm khi lên cấp trong trận)
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {BIOMES.map((biome) => {
               const selected = (state.selectedBiomeId || 'inferno') === biome.id;
               const masteryLv = state.biomeMasteryLevels?.[biome.id] || 0;
@@ -635,39 +694,37 @@ export const Lobby: React.FC<LobbyProps> = ({
                       onUpdateState((prev) => ({ ...prev, selectedBiomeId: biome.id as BiomeId }));
                     }
                   }}
-                  className={`pixel-panel p-2.5 flex flex-col justify-between gap-2 cursor-pointer transition-all ${
+                  className={`pixel-panel p-3 flex flex-col justify-between gap-2.5 cursor-pointer transition-all duration-150 ${
                     selected
-                      ? 'ring-2 ring-[#ffd43b] bg-[#2a3830] -translate-y-0.5 shadow-lg'
-                      : 'bg-[#1f2823]/95 hover:bg-[#27332c]'
+                      ? 'border-[#ffd43b] ring-2 ring-[#ffd43b]/65 bg-[#182422] -translate-y-0.5 shadow-[0_12px_28px_rgba(255,212,59,0.16)]'
+                      : 'bg-[#12191b]/90 hover:bg-[#172124] hover:-translate-y-0.5'
                   }`}
                 >
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-1.5">
                       <span
-                        className="px-2 py-0.5 rounded text-xs font-arcade font-bold text-[#111412] border border-black/60"
+                        className="px-2.5 py-0.5 rounded-md text-xs font-arcade font-bold text-[#111412]"
                         style={{ backgroundColor: biome.badgeColor }}
                       >
                         {biome.name}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                          selected ? 'bg-[#ffd43b] text-[#111412]' : 'bg-black/40 text-[#9cb09e]'
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                          selected ? 'bg-[#ffd43b] text-[#111412]' : 'bg-white/[0.06] text-[#9cb09e]'
                         }`}
                       >
                         {selected ? 'ĐANG CHỌN' : 'CHỌN NỀN'}
                       </span>
                     </div>
 
-                    <div className="w-full h-22 rounded overflow-hidden relative border border-[#0e120f]">
-                      <BiomePreviewCanvas biomeId={biome.id} width={256} height={88} />
-                      <div className="absolute bottom-1 left-1.5 right-1.5 flex items-center justify-between text-[10px] font-bold drop-shadow">
-                        <span className="px-1.5 py-0.5 rounded bg-black/70 text-white truncate">
-                          {biome.monsterArmorName}
-                        </span>
+                    <div className="w-full h-24 rounded-lg overflow-hidden relative border border-white/10">
+                      <BiomePreviewCanvas biomeId={biome.id} width={280} height={96} />
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2 py-1.5 flex items-center justify-between text-[10px] font-bold">
+                        <span className="text-white/95 truncate">{biome.monsterArmorName}</span>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-[#d8e6da] leading-snug">
+                    <div className="text-[11px] text-[#d4e3d8] leading-snug">
                       <span className="font-bold" style={{ color: biome.accentColor }}>
                         Đặc biệt:
                       </span>{' '}
@@ -675,20 +732,20 @@ export const Lobby: React.FC<LobbyProps> = ({
                     </div>
 
                     <div
-                      className={`rounded p-2 border text-[11px] leading-snug ${
+                      className={`rounded-lg p-2.5 border text-[11px] leading-snug ${
                         masteryLv === 0
-                          ? 'bg-[#2b1719]/90 border-[#ff6b6b]/45 text-[#ffc9c9]'
-                          : 'bg-[#142a21]/90 border-[#38d9a9]/45 text-[#c3fae8]'
+                          ? 'bg-[#291317]/80 border-[#ff6b6b]/35 text-[#ffd2d2]'
+                          : 'bg-[#10261d]/80 border-[#38d9a9]/35 text-[#c3fae8]'
                       }`}
                     >
                       <div className="flex items-center justify-between font-bold mb-0.5">
                         <span className="flex items-center gap-1">
-                          {masteryLv === 0 && <ShieldAlert className="w-3 h-3 text-[#ff8787]" />}
-                          <span>Chỉ số: {biome.statName}</span>
+                          {masteryLv === 0 && <ShieldAlert className="w-3.5 h-3.5 text-[#ff8787]" />}
+                          <span>{biome.statName}</span>
                         </span>
                         <span className="font-mono-num text-[#ffd43b]">LV.{masteryLv}/5</span>
                       </div>
-                      <div>{masteryLv === 0 ? biome.statWithoutPenalty : biome.statWithBonus}</div>
+                      <div className="opacity-95">{masteryLv === 0 ? biome.statWithoutPenalty : biome.statWithBonus}</div>
                     </div>
                   </div>
 
@@ -708,19 +765,19 @@ export const Lobby: React.FC<LobbyProps> = ({
                         },
                       }));
                     }}
-                    className={`pixel-btn w-full py-1.5 px-2 text-xs font-bold font-mono-num ${
+                    className={`pixel-btn w-full min-h-[38px] py-1.5 px-2 text-xs font-bold font-mono-num ${
                       masteryLv >= 5
-                        ? 'bg-[#2f6b47] text-[#d8f5a2]'
+                        ? 'bg-[#24593c] text-[#d8f5a2]'
                         : canUpgrade
                         ? 'bg-[#fab005] text-[#111412]'
-                        : 'bg-[#343a40] text-[#adb5bd]'
+                        : 'bg-[#252c2f] text-[#909ea5]'
                     }`}
                   >
                     {masteryLv >= 5
                       ? 'ĐÃ TỐI ĐA LV.5 ★'
                       : masteryLv === 0
-                      ? `MỞ CHỈ SỐ (${statCost} XU)`
-                      : `NÂNG LV.${masteryLv + 1} (${statCost} XU)`}
+                      ? `MỞ CHỈ SỐ (${statCost.toLocaleString()} XU)`
+                      : `NÂNG LV.${masteryLv + 1} (${statCost.toLocaleString()} XU)`}
                   </button>
                 </div>
               );
@@ -728,28 +785,28 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </section>
 
-        {/* Two-column Command Deck */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* Left: Selected Hero Details, Star Visual Evolution, Ultimate & 4 Exclusive Skills */}
-          <div className="lg:col-span-7 pixel-panel p-4 flex flex-col justify-between gap-3.5 bg-[#263029]">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        {/* 03. Two-Column Tactical Command Deck */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left 7 Cols: Hero Telemetry, Evolution, Ultimates & Skill Simulator */}
+          <div className="lg:col-span-7 pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-[#9cb09e]">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9cb09e]">
                     {curSkin ? curSkin.title : curHero.title}
                   </span>
-                  <h2 className="font-arcade text-xl sm:text-2xl font-bold text-white flex flex-wrap items-center gap-2">
+                  <h2 className="font-arcade text-xl sm:text-2xl font-bold text-white flex flex-wrap items-center gap-2 mt-0.5">
                     <span>{curHero.name}</span>
                     {curSkin ? (
                       <span
-                        className="text-[11px] font-mono-num px-2 py-0.5 rounded border border-white/25 text-[#111412] font-bold"
+                        className="text-[11px] font-mono-num px-2 py-0.5 rounded-md text-[#111412] font-bold"
                         style={{ backgroundColor: curSkin.badgeColor }}
                       >
-                        Chiến Thần VIP (Nam) · +{curSkin.hpBonus} HP · +{Math.round(curSkin.dmgPctBonus * 100)}% ST · +{curSkin.speedBonus} Tốc
+                        VIP +{curSkin.hpBonus} HP · +{Math.round(curSkin.dmgPctBonus * 100)}% ST · +{curSkin.speedBonus} Tốc
                       </span>
                     ) : (
-                      <span className="text-[10px] font-mono-num px-2 py-0.5 rounded bg-[#1a221d] border border-white/15 text-[#9cb09e]">
-                        Chiến Thần Nam · Mở Skin VIP để buff toàn diện
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[#9cb09e]">
+                        Chiến Thần Nam
                       </span>
                     )}
                   </h2>
@@ -760,33 +817,34 @@ export const Lobby: React.FC<LobbyProps> = ({
                       audioEngine.uiClick();
                       setShopMode('hero');
                     }}
-                    className="pixel-btn px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
+                    className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <User className="w-3.5 h-3.5" />
                     <span>Trang Bị Cận Cảnh</span>
                   </button>
-                  <div className="font-mono-num text-xs sm:text-sm font-bold px-3 py-1 bg-[#161c17] border border-white/10 rounded text-[#ffd43b]">
-                    ★ {stars} / 5 SAO
+                  <div className="font-mono-num text-xs sm:text-sm font-bold px-3 py-1.5 bg-[#0b1012] border border-[#ffd43b]/35 rounded-lg text-[#ffd43b]">
+                    ★ {stars} / 5
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2">
+              {/* 4-Column Stat Telemetry Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="pixel-panel-soft p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Máu Tối Đa</div>
-                  <div className="font-mono-num text-base font-bold text-[#ff8787]">{computed.maxHp}</div>
+                  <div className="font-mono-num text-lg font-bold text-[#ff8787] mt-0.5">{computed.maxHp}</div>
                 </div>
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2">
+                <div className="pixel-panel-soft p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Tốc Chạy</div>
-                  <div className="font-mono-num text-base font-bold text-[#74c0fc]">{computed.speed}</div>
+                  <div className="font-mono-num text-lg font-bold text-[#74c0fc] mt-0.5">{computed.speed}</div>
                 </div>
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2">
+                <div className="pixel-panel-soft p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Sát Thương</div>
-                  <div className="font-mono-num text-base font-bold text-[#ffd43b]">{computed.baseDmg}</div>
+                  <div className="font-mono-num text-lg font-bold text-[#ffd43b] mt-0.5">{computed.baseDmg}</div>
                 </div>
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2">
+                <div className="pixel-panel-soft p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Giáp Tổng</div>
-                  <div className="font-mono-num text-base font-bold text-[#69db7c]">
+                  <div className="font-mono-num text-lg font-bold text-[#69db7c] mt-0.5">
                     {Math.round(computed.armorPct * 100)}%
                   </div>
                 </div>
@@ -795,9 +853,10 @@ export const Lobby: React.FC<LobbyProps> = ({
               <p className="text-sm text-[#d4e2d6] leading-relaxed">{curHero.desc}</p>
 
               {/* Star Visual Evolution Strip (1★ -> 5★) */}
-              <div className="bg-[#19221b] border border-white/10 rounded p-2.5 space-y-1.5">
-                <div className="text-[11px] font-bold text-[#ffe066]">
-                  TIẾN HÓA NGOẠI HÌNH THEO SAO ({stars}/5 ĐÃ MỞ)
+              <div className="pixel-panel-soft p-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-[#ffe066]">TIẾN HÓA NGOẠI HÌNH THEO SAO</span>
+                  <span className="font-mono-num text-[#9cb09e]">{stars}/5 ĐÃ MỞ</span>
                 </div>
                 <div className="grid grid-cols-5 gap-1.5">
                   {HERO_STAR_EVOLUTIONS.map((evo) => {
@@ -806,15 +865,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                       <div
                         key={evo.star}
                         title={evo.detail}
-                        className={`rounded p-1.5 border text-center ${
+                        className={`rounded-lg p-1.5 border text-center transition-colors ${
                           active
-                            ? 'bg-[#352f16] border-[#ffd43b] text-[#fff3bf]'
-                            : 'bg-[#131915] border-white/10 text-[#6e7e70]'
+                            ? 'bg-[#2c2511] border-[#ffd43b]/70 text-[#fff3bf]'
+                            : 'bg-[#0b1012] border-white/[0.08] text-[#6d7e77]'
                         }`}
                       >
-                        <div className="font-mono-num text-[11px] font-bold">
-                          {evo.star}★
-                        </div>
+                        <div className="font-mono-num text-[11px] font-bold">{evo.star}★</div>
                         <div className="text-[10px] font-semibold leading-tight mt-0.5 line-clamp-2">
                           {evo.title}
                         </div>
@@ -825,33 +882,41 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
 
               {/* Hero [Q] & optional [F] Ultimates */}
-              <div className="bg-[#1d2820] border border-white/10 rounded p-3 space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold gap-2">
-                  <span className="text-[#ffd43b]">TUYỆT CHIÊU [Q]: {curHero.specialSkill.name}</span>
-                  <span className="font-mono-num text-[#9cb09e] shrink-0">Hồi {curHero.specialSkill.cooldownSec}s</span>
+              <div className="grid grid-cols-1 gap-2.5">
+                <div className="pixel-panel-soft p-3 space-y-1 border-white/10">
+                  <div className="flex items-center justify-between text-xs font-bold gap-2">
+                    <span className="text-[#ffd43b] flex items-center gap-1.5">
+                      <span className="tactical-kbd text-[#ffd43b]">Q</span>
+                      <span>TUYỆT CHIÊU: {curHero.specialSkill.name}</span>
+                    </span>
+                    <span className="font-mono-num text-[#9cb09e] shrink-0">Hồi {curHero.specialSkill.cooldownSec}s</span>
+                  </div>
+                  <p className="text-xs text-[#d6e3d7] leading-snug">{curHero.specialSkill.summary}</p>
                 </div>
-                <p className="text-xs text-[#d6e3d7] leading-snug">{curHero.specialSkill.summary}</p>
+
+                {curHero.secondSpecialSkill && (
+                  <div className="rounded-xl bg-[#27111c]/85 border border-[#ff2a4b]/45 p-3 space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold gap-2">
+                      <span className="text-[#ff6b8b] flex items-center gap-1.5">
+                        <span className="tactical-kbd text-[#ff8787]">F</span>
+                        <span>TUYỆT CHIÊU 2: {curHero.secondSpecialSkill.name}</span>
+                      </span>
+                      <span className="font-mono-num text-[#ffa8a8] shrink-0">
+                        Hồi {curHero.secondSpecialSkill.cooldownSec}s
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#f3d9e2] leading-snug">{curHero.secondSpecialSkill.summary}</p>
+                  </div>
+                )}
               </div>
 
-              {curHero.secondSpecialSkill && (
-                <div className="bg-[#2a1521] border border-[#ff2a4b]/50 rounded p-3 space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold gap-2">
-                    <span className="text-[#ff6b8b]">TUYỆT CHIÊU 2 [F]: {curHero.secondSpecialSkill.name}</span>
-                    <span className="font-mono-num text-[#ffa8a8] shrink-0">
-                      Hồi {curHero.secondSpecialSkill.cooldownSec}s
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#f3d9e2] leading-snug">{curHero.secondSpecialSkill.summary}</p>
-                </div>
-              )}
-
-              {/* Exclusive Level-Up Skills for Selected Hero + Live Skill Simulator */}
-              <div className="space-y-2">
+              {/* Exclusive Level-Up Skills + Live Skill Simulator */}
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#8ce99a] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>
-                      {heroExclusiveSkills.length} Kỹ Năng Độc Quyền của {curHero.name} (Nhấn để mô phỏng)
+                      {heroExclusiveSkills.length} Kỹ Năng Độc Quyền · Nhấn để mô phỏng
                     </span>
                   </span>
                   <button
@@ -859,9 +924,9 @@ export const Lobby: React.FC<LobbyProps> = ({
                       setCodexFilter(curHero.id);
                       setCodexOpen(true);
                     }}
-                    className="text-[#74c0fc] hover:underline font-semibold cursor-pointer"
+                    className="text-[#74c0fc] hover:text-white hover:underline font-semibold cursor-pointer"
                   >
-                    Xem toàn bộ ({SKILL_POOL.length})
+                    Xem tất cả ({SKILL_POOL.length})
                   </button>
                 </div>
                 <div
@@ -880,22 +945,22 @@ export const Lobby: React.FC<LobbyProps> = ({
                           audioEngine.uiClick();
                           setSelectedLobbySkillId(sk.id);
                         }}
-                        className={`text-left rounded p-2 border transition-colors cursor-pointer ${
+                        className={`text-left rounded-lg p-2.5 border transition-all cursor-pointer ${
                           activeSim
-                            ? 'bg-[#243328] border-[#ffd43b]'
-                            : 'bg-[#1a221c] border-white/10 hover:border-white/30'
+                            ? 'bg-[#1a2923] border-[#ffd43b] shadow-[0_0_16px_rgba(255,212,59,0.12)]'
+                            : 'bg-[#0c1214] border-white/10 hover:border-white/25'
                         }`}
                       >
                         <div className="text-xs font-bold" style={{ color: sk.color }}>
                           {sk.name}
                         </div>
-                        <div className="text-[11px] text-[#c2d1c4] mt-0.5 leading-snug">{sk.desc}</div>
+                        <div className="text-[11px] text-[#bfd0c6] mt-0.5 leading-snug">{sk.desc}</div>
                       </button>
                     );
                   })}
                 </div>
                 {heroExclusiveSkills.length > 0 && (
-                  <div className="pt-1 space-y-1">
+                  <div className="pt-1 space-y-1.5">
                     <div className="text-[11px] text-[#ffe066] font-bold">
                       Mô phỏng thực chiến:{' '}
                       {(heroExclusiveSkills.find((x) => x.id === selectedLobbySkillId) || heroExclusiveSkills[0]).name}
@@ -911,42 +976,46 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/10">
               <div className="text-xs text-[#8ce99a] font-semibold whitespace-pre-line">
                 {curHero.bonusText}
               </div>
               <button
                 onClick={handleUpgradeOrUnlockHero}
                 disabled={isUnlocked ? stars >= 5 || state.coins < upgradeCost : state.coins < curHero.unlockCost}
-                className="pixel-btn px-5 py-2.5 bg-[#fab005] text-[#141714] font-bold text-sm font-mono-num whitespace-nowrap shrink-0"
+                className="pixel-btn min-h-[42px] px-5 py-2.5 bg-[#fab005] text-[#141714] font-bold text-sm font-mono-num whitespace-nowrap shrink-0"
               >
                 {!isUnlocked
-                  ? `MỞ KHÓA (${curHero.unlockCost} XU)`
+                  ? `MỞ KHÓA (${curHero.unlockCost.toLocaleString()} XU)`
                   : stars >= 5
                   ? 'ĐÃ TỐI ĐA ★'
-                  : `NÂNG SAO (${upgradeCost} XU)`}
+                  : `NÂNG SAO (${upgradeCost.toLocaleString()} XU)`}
               </button>
             </div>
           </div>
 
-          {/* Right: Live Loadout Combo (Hero + Car + Gun) & PLAY CTA */}
-          <div className="lg:col-span-5 pixel-panel p-4 flex flex-col justify-between gap-3 bg-[#2a362d]">
-            <div>
-              <div className="flex items-center justify-between mb-2 gap-2">
-                <span className="font-arcade text-sm font-bold text-[#ffd43b]">03. TỔ HỢP RA TRẬN</span>
+          {/* Right 5 Cols: Spotlight Loadout Combo & PLAY CTA */}
+          <div className="lg:col-span-5 pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-arcade text-base font-bold text-[#ffd43b] tracking-wide flex items-center gap-2">
+                  <span>03.</span>
+                  <span>TỔ HỢP RA TRẬN</span>
+                </h2>
                 <button
                   onClick={() => {
                     audioEngine.uiClick();
                     setComboDir((cur) => PREVIEW_DIRS[(PREVIEW_DIRS.indexOf(cur) + 1) % PREVIEW_DIRS.length]);
                   }}
-                  className="px-2 py-0.5 rounded bg-[#1b261e] border border-white/15 text-[11px] font-bold text-[#d8f5a2] flex items-center gap-1 cursor-pointer hover:bg-[#25352a] whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-[11px] font-bold text-[#d8f5a2] flex items-center gap-1.5 cursor-pointer hover:bg-white/12 whitespace-nowrap"
                 >
                   <RotateCw className="w-3 h-3" />
                   <span>Hướng: {PREVIEW_DIR_NAMES[comboDir]}</span>
                 </button>
               </div>
 
-              <div className="w-full h-32 bg-[#18201a] border-2 border-[#0e120f] rounded flex items-center justify-center">
+              <div className="w-full h-36 rounded-xl bg-gradient-to-b from-[#131d21] to-[#0a0e10] border border-white/12 flex items-center justify-center relative overflow-hidden">
+                <div className="pointer-events-none absolute inset-x-10 bottom-3 h-6 rounded-full bg-[#ffd43b]/15 blur-xl" />
                 <LoadoutComboPreview
                   heroId={curHero.id}
                   stars={stars}
@@ -968,7 +1037,11 @@ export const Lobby: React.FC<LobbyProps> = ({
                   secondaryGunStars={secondaryGun ? state.gunStars?.[secondaryGun.id] || 0 : 0}
                   auxGunId={state.vehicleAuxGunId}
                   shieldId={state.equippedShieldId}
-                  shieldSkinId={state.equippedShieldId && state.equippedShieldId !== 'none' ? state.equippedShieldSkins?.[state.equippedShieldId] || 'default' : 'default'}
+                  shieldSkinId={
+                    state.equippedShieldId && state.equippedShieldId !== 'none'
+                      ? state.equippedShieldSkins?.[state.equippedShieldId] || 'default'
+                      : 'default'
+                  }
                   armorId={state.equippedArmorId}
                   heroForgeLv={heroForgeLv}
                   gunForgeLv={gunForgeLv}
@@ -980,105 +1053,110 @@ export const Lobby: React.FC<LobbyProps> = ({
                 />
               </div>
 
-              <div className="mt-3 space-y-2.5 text-xs">
+              <div className="space-y-2.5 text-xs">
                 {/* Vehicle & [SPACE] Skill */}
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2.5">
+                <div className="pixel-panel-soft p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#74c0fc] truncate">
-                      XE [SPACE]: {equippedVeh.veh.name} LV.{equippedVeh.lv}{' '}
-                      <span className="text-[#ffd43b]">{'★'.repeat(equippedVeh.stars)}</span>
+                    <span className="font-bold text-[#74c0fc] truncate flex items-center gap-1.5">
+                      <span className="tactical-kbd text-[#74c0fc]">SPACE</span>
+                      <span className="truncate">
+                        {equippedVeh.veh.name} LV.{equippedVeh.lv}{' '}
+                        <span className="text-[#ffd43b]">{'★'.repeat(equippedVeh.stars)}</span>
+                      </span>
                     </span>
                     <button
                       onClick={() => setShopMode('car')}
-                      className="px-2 py-0.5 rounded bg-[#1971c2] text-white text-[11px] font-bold cursor-pointer hover:brightness-110 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#1971c2] hover:bg-[#1c7ed6] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Đổi / Nâng Xe
                     </button>
                   </div>
-                  <div className="flex items-center justify-between text-[#ffd43b] font-semibold mt-1">
+                  <div className="flex items-center justify-between text-[#ffd43b] font-semibold">
                     <span>{equippedVeh.veh.specialSkill.name}</span>
                     <span className="font-mono-num text-[#9cb09e]">
-                      Giáp {Math.round(equippedVeh.armorPct * 100)}% · Hồi {((equippedVeh.veh.specialSkill.cooldownSec ?? 8) * equippedVeh.cdrMult).toFixed(1)}s
+                      Giáp {Math.round(equippedVeh.armorPct * 100)}% · Hồi{' '}
+                      {((equippedVeh.veh.specialSkill.cooldownSec ?? 8) * equippedVeh.cdrMult).toFixed(1)}s
                     </span>
                   </div>
-                  <div className="text-[11px] text-[#66d9e8] font-semibold mt-0.5">
-                    Súng phụ gắn xe:{' '}
-                    <span className="text-white">
+                  <div className="text-[11px] text-[#66d9e8]">
+                    Súng phụ xe:{' '}
+                    <span className="text-white font-semibold">
                       {state.vehicleAuxGunId && state.vehicleAuxGunId !== 'none'
                         ? `${getVehicleAuxGunById(state.vehicleAuxGunId)?.name} LV.${state.vehicleAuxGunLevels?.[state.vehicleAuxGunId] || 1}`
-                        : 'Chưa gắn (Vào Đổi/Nâng Xe để lắp Laser/Lửa/Điện)'}
+                        : 'Chưa gắn'}
                     </span>
                   </div>
-                  <div className="text-[#c6d4c7] mt-0.5 leading-snug">{equippedVeh.veh.specialSkill.summary}</div>
+                  <div className="text-[#b8c9bf] leading-snug">{equippedVeh.veh.specialSkill.summary}</div>
                 </div>
 
                 {/* Dual Gun [R] Active Skill + Secondary Gun */}
-                <div className="bg-[#1c241e] border border-white/10 rounded p-2.5 space-y-1.5">
+                <div className="pixel-panel-soft p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#ffa94d] truncate">
-                      SÚNG 1:{' '}
-                      {equippedGun.isEmpty
-                        ? 'Chưa gắn (Nhấn Súng Đôi để chọn)'
-                        : `${equippedGun.gun.name} LV.${equippedGun.lv} `}
-                      {!equippedGun.isEmpty && <span className="text-[#ffd43b]">{'★'.repeat(equippedGun.stars)}</span>}
+                    <span className="font-bold text-[#ffa94d] truncate flex items-center gap-1.5">
+                      <span className="tactical-kbd text-[#ffa94d]">R</span>
+                      <span className="truncate">
+                        {equippedGun.isEmpty ? 'Chưa gắn Súng 1' : `${equippedGun.gun.name} LV.${equippedGun.lv}`}{' '}
+                        {!equippedGun.isEmpty && <span className="text-[#ffd43b]">{'★'.repeat(equippedGun.stars)}</span>}
+                      </span>
                     </span>
                     <button
                       onClick={() => setShopMode('gun')}
-                      className="px-2 py-0.5 rounded bg-[#e67700] text-white text-[11px] font-bold cursor-pointer hover:brightness-110 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#e67700] hover:bg-[#f08c00] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Súng Đôi / Nâng
                     </button>
                   </div>
-                  <div className="text-[11px] text-[#a5d8ff] font-semibold">
-                    SÚNG 2 (Bắn song song):{' '}
-                    <span className="text-white">
-                      {secondaryGun ? `${secondaryGun.name} LV.${state.gunLevels?.[secondaryGun.id] || 1}` : 'Chưa gắn (Nhấn Súng Đôi để chọn)'}
+                  <div className="text-[11px] text-[#a5d8ff]">
+                    Súng 2 song song:{' '}
+                    <span className="text-white font-semibold">
+                      {secondaryGun ? `${secondaryGun.name} LV.${state.gunLevels?.[secondaryGun.id] || 1}` : 'Chưa gắn'}
                     </span>
                   </div>
                   {!equippedGun.isEmpty && (
                     <div>
                       <div className="flex items-center justify-between text-[#fff3bf] font-semibold">
-                        <span>KỸ NĂNG SÚNG [R]: {equippedGun.gun.activeSkill.name}</span>
+                        <span>{equippedGun.gun.activeSkill.name}</span>
                         <span className="font-mono-num text-[#9cb09e]">
-                          Xuyên {equippedGun.pierce} · Hồi {((equippedGun.gun.activeSkill.cooldownSec ?? 7.5) * equippedGun.cdrMult).toFixed(1)}s
+                          Xuyên {equippedGun.pierce} · Hồi{' '}
+                          {((equippedGun.gun.activeSkill.cooldownSec ?? 7.5) * equippedGun.cdrMult).toFixed(1)}s
                         </span>
                       </div>
-                      <div className="text-[#d6e3d7] mt-0.5 leading-snug">{equippedGun.gun.activeSkill.summary}</div>
+                      <div className="text-[#c5d6cc] mt-0.5 leading-snug">{equippedGun.gun.activeSkill.summary}</div>
                     </div>
                   )}
                 </div>
 
                 {/* Shield, Melee & Boss Armor Quick Bar */}
-                <div className="bg-[#192320] border border-[#38d9a9]/35 rounded p-2.5 space-y-1.5">
+                <div className="pixel-panel-soft p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-[#ff8787] truncate">
                       CẬN CHIẾN [2]: {equippedMeleeLabel}
                     </span>
                     <button
                       onClick={() => setShopMode('hero')}
-                      className="px-2 py-0.5 rounded bg-[#f59f00] text-[#111412] text-[11px] font-bold cursor-pointer hover:brightness-110 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#f59f00] hover:bg-[#fcc419] text-[#111412] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Đổi Trang Bị Tướng
+                      Trang Bị Tướng
                     </button>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
                     <span className="font-bold text-[#38d9a9] truncate">
                       KHIÊN: {equippedShield ? `${equippedShield.sh.name} LV.${equippedShield.lv}` : 'Chưa trang bị'}
                     </span>
                     <button
                       onClick={() => setShopMode('shield')}
-                      className="px-2 py-0.5 rounded bg-[#0ca678] text-white text-[11px] font-bold cursor-pointer hover:brightness-110 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#0ca678] hover:bg-[#12b886] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Kho Khiên (10)
+                      Kho Khiên
                     </button>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
                     <span className="font-bold text-[#e599f7] truncate">
-                      GIÁP BOSS: {equippedArmor ? equippedArmor.name : 'Chưa mặc (Hạ Boss để loot)'}
+                      GIÁP BOSS: {equippedArmor ? equippedArmor.name : 'Chưa mặc'}
                     </span>
                     <button
                       onClick={() => setForgeOpen(true)}
-                      className="px-2 py-0.5 rounded bg-[#7048e8] text-white text-[11px] font-bold cursor-pointer hover:brightness-110 whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#7048e8] hover:bg-[#7950f2] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Lò Rèn &amp; Giáp
                     </button>
@@ -1093,7 +1171,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 onStartGame();
               }}
               disabled={!isUnlocked}
-              className="pixel-btn play-cta w-full py-3.5 px-6 font-arcade font-bold text-2xl tracking-wider flex items-center justify-center gap-3 whitespace-nowrap"
+              className="pixel-btn play-cta w-full min-h-[56px] py-3.5 px-6 font-arcade font-bold text-2xl tracking-wider flex items-center justify-center gap-3 whitespace-nowrap"
             >
               <Play className="w-6 h-6 fill-[#141714]" />
               <span>{isUnlocked ? 'VÀO TRẬN' : 'MỞ KHÓA TƯỚNG ĐỂ CHƠI'}</span>
@@ -1102,41 +1180,42 @@ export const Lobby: React.FC<LobbyProps> = ({
         </section>
 
         {/* Controls Footer Legend */}
-        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs text-[#9cb09e] pb-1">
-          <span>
-            <strong className="text-[#ffd43b]">WASD</strong> Di chuyển
+        <footer className="pixel-panel-soft px-4 py-2.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-[#a9bdb2]">
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#ffd43b]">WASD</span>
+            <span>Di chuyển</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#38d9a9]">TAB / 1-2-3</strong> Đổi Súng·Kiếm·Khiên
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#38d9a9]">TAB / 1-3</span>
+            <span>Đổi Súng · Kiếm · Khiên</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#74c0fc]">E</strong> Lướt né
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#74c0fc]">E</span>
+            <span>Lướt né</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#69db7c]">SPACE</strong> Chiêu Xe
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#69db7c]">SPACE</span>
+            <span>Chiêu Xe</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#ffa94d]">R</strong> Chiêu Súng
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#ffa94d]">R</span>
+            <span>Chiêu Súng</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#da77f2]">Q</strong> Chiêu Tướng
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#da77f2]">Q</span>
+            <span>Chiêu Tướng</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#ff6b8b]">F / O</strong> Chiêu 2 &amp; Triệu hồi Đầu lâu
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#ff6b8b]">F / O</span>
+            <span>Chiêu 2 &amp; Đầu lâu</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#00f0ff]">T / X</strong> Góc nhìn POV &amp; Ngừng bắn
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#22d3ee]">T / X</span>
+            <span>Góc nhìn &amp; Ngừng bắn</span>
           </span>
-          <span>·</span>
-          <span>
-            <strong className="text-[#ffe066]">Chuột</strong> Xoay xe 4 hướng &amp; Bắn theo chuột
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#ffe066]">Chuột</span>
+            <span>Xoay xe &amp; Bắn</span>
           </span>
         </footer>
       </main>
@@ -1147,6 +1226,9 @@ export const Lobby: React.FC<LobbyProps> = ({
         onUpdateState={onUpdateState}
         onChangeMode={(next) => setShopMode(next)}
         onClose={() => setShopMode(null)}
+        isAdminUnlocked={isAdminUnlocked}
+        onSetAdminUnlocked={onSetAdminUnlocked}
+        activeAccountSession={activeAccountSession}
       />
 
       {mossyChestOpen && (
@@ -1174,20 +1256,20 @@ export const Lobby: React.FC<LobbyProps> = ({
 
       {/* Skill Codex Modal */}
       {codexOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-4xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
+          <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-6 flex flex-col gap-4 overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h2 className="font-arcade text-lg sm:text-xl font-bold text-[#ffd43b]">
                   SỔ TAY KỸ NĂNG &amp; HỆ THỐNG 1★–10★ ({SKILL_POOL.length} KỸ NĂNG)
                 </h2>
                 <p className="text-xs text-[#b7c7b9] mt-0.5">
-                  Đầu trận chỉ mở 1★–2★; càng về sau mở 5★–10★ với 50 kỹ năng siêu cấp &amp; 20 kỹ năng Chúa Tể Hắc Ám.
+                  Đầu trận mở 1★–2★; càng về sau mở 5★–10★ với 50 kỹ năng siêu cấp &amp; 20 kỹ năng Chúa Tể Hắc Ám.
                 </p>
               </div>
               <button
                 onClick={() => setCodexOpen(false)}
-                className="pixel-btn p-2 bg-[#c92a2a] text-white shrink-0"
+                className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white shrink-0 flex items-center justify-center"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
@@ -1201,7 +1283,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                 return (
                   <div
                     key={t}
-                    className="rounded p-2 border-2 text-left"
+                    className="rounded-lg p-2 border text-left"
                     style={{
                       background: tm.bgGradient,
                       borderColor: tm.borderColor,
@@ -1216,15 +1298,15 @@ export const Lobby: React.FC<LobbyProps> = ({
               })}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 shrink-0">
               {HEROES.map((h) => {
                 const count = SKILL_POOL.filter((s) => s.heroExclusive === h.id).length;
                 return (
                   <button
                     key={h.id}
                     onClick={() => setCodexFilter(h.id)}
-                    className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
-                      codexFilter === h.id ? 'bg-[#ffd43b] text-[#111412]' : 'bg-[#2a342c] text-white'
+                    className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+                      codexFilter === h.id ? 'bg-[#ffd43b] text-[#111412]' : 'bg-[#192224] text-white'
                     }`}
                   >
                     {h.name} ({count})
@@ -1233,16 +1315,16 @@ export const Lobby: React.FC<LobbyProps> = ({
               })}
               <button
                 onClick={() => setCodexFilter('shared')}
-                className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
-                  codexFilter === 'shared' ? 'bg-[#69db7c] text-[#111412]' : 'bg-[#2a342c] text-white'
+                className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+                  codexFilter === 'shared' ? 'bg-[#69db7c] text-[#111412]' : 'bg-[#192224] text-white'
                 }`}
               >
                 Kỹ Năng Chung ({sharedSkills.length})
               </button>
               <button
                 onClick={() => setCodexFilter('bestiary')}
-                className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
-                  codexFilter === 'bestiary' ? 'bg-[#ff8787] text-[#111412]' : 'bg-[#2a342c] text-white'
+                className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
+                  codexFilter === 'bestiary' ? 'bg-[#ff8787] text-[#111412]' : 'bg-[#192224] text-white'
                 }`}
               >
                 Quái Vật &amp; Boss ({BESTIARY_LIST.length})
@@ -1254,11 +1336,11 @@ export const Lobby: React.FC<LobbyProps> = ({
                 {BESTIARY_LIST.map((mob) => (
                   <div
                     key={`${mob.archetype}-${mob.bossVariant || 'base'}`}
-                    className={`bg-[#1b221d] border-2 rounded p-3 flex items-center gap-3 ${
-                      mob.archetype === 'boss' ? 'border-[#ff6b6b]/60 bg-[#251b1d]' : 'border-[#0e120f]'
+                    className={`pixel-panel-soft p-3 flex items-center gap-3 ${
+                      mob.archetype === 'boss' ? 'border-[#ff6b6b]/45 bg-[#221417]' : ''
                     }`}
                   >
-                    <div className="w-24 h-22 bg-[#131814] border border-white/10 rounded flex items-center justify-center shrink-0">
+                    <div className="w-24 h-22 bg-[#0b1012] border border-white/10 rounded-lg flex items-center justify-center shrink-0">
                       <EnemyPreviewCanvas archetype={mob.archetype} bossVariant={mob.bossVariant} />
                     </div>
                     <div className="min-w-0">
@@ -1295,10 +1377,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                               audioEngine.uiClick();
                               setSelectedCodexSkillId(sk.id);
                             }}
-                            className={`text-left border-2 rounded p-3 flex flex-col gap-1.5 cursor-pointer transition-colors ${
+                            className={`text-left border rounded-xl p-3 flex flex-col gap-1.5 cursor-pointer transition-colors ${
                               isSelected
-                                ? 'bg-[#243228] border-[#ffd43b]'
-                                : 'bg-[#1b221d] border-[#0e120f] hover:border-white/25'
+                                ? 'bg-[#1c2b25] border-[#ffd43b]'
+                                : 'bg-[#0c1214] border-white/10 hover:border-white/25'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2 text-xs">
@@ -1315,7 +1397,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     </div>
 
                     {activeSimSkill && (
-                      <div className="border-t border-white/15 pt-2.5 space-y-1.5 shrink-0">
+                      <div className="border-t border-white/10 pt-2.5 space-y-1.5 shrink-0">
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-bold text-[#ffe066]">
                             Mô phỏng thực chiến: {activeSimSkill.name}
@@ -1342,29 +1424,29 @@ export const Lobby: React.FC<LobbyProps> = ({
 
       {/* Dark Shop Modal: Convert Skulls -> Dark Coins & Unlock Abyss Cosmetics */}
       {darkShopOpen && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-xs z-40 flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-4xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden bg-[#1b141c] border-[#ff2a4b]/60">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
+          <div className="w-full max-w-4xl max-h-[90vh] pixel-panel p-4 sm:p-6 flex flex-col gap-4 overflow-hidden bg-[#161018] border-[#ff2a4b]/50">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h2 className="font-arcade text-lg sm:text-xl font-bold text-[#ff4d6d]">
-                  CỬA HÀNG BÓNG TỐI · TRANG BỊ ABYSS SOVEREIGN
+                  CỬA HÀNG BÓNG TỐI · ABYSS SOVEREIGN
                 </h2>
                 <p className="text-xs text-[#d4b8c7] mt-0.5">
-                  Chỉ Chúa Tể Hắc Ám mới nhặt được Đầu Lâu Xương từ quái &amp; Boss để đổi Tiền Bóng Tối mua hiệu ứng tối thượng!
+                  Chỉ Chúa Tể Hắc Ám nhặt được Đầu Lâu Xương từ quái &amp; Boss để đổi Tiền Bóng Tối mở khóa hiệu ứng tối thượng.
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <div className="bg-[#23151d] border border-[#ff4d6d]/50 px-3 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+                <div className="bg-[#23151d] border border-[#ff4d6d]/45 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-mono-num">
                   <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
                   <span className="text-[#ffa8a8] font-bold">{state.skulls} Đầu lâu</span>
                 </div>
-                <div className="bg-[#1f142e] border border-[#cc5de8]/60 px-3 py-1.5 rounded flex items-center gap-1.5 text-xs font-mono-num">
+                <div className="bg-[#1f142e] border border-[#cc5de8]/55 px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-mono-num">
                   <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
                   <span className="text-[#e599f7] font-bold">{state.darkCoins} Tiền Bóng Tối</span>
                 </div>
                 <button
                   onClick={() => setDarkShopOpen(false)}
-                  className="pixel-btn p-2 bg-[#c92a2a] text-white"
+                  className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center"
                   aria-label="Đóng"
                 >
                   <X className="w-4 h-4" />
@@ -1374,7 +1456,7 @@ export const Lobby: React.FC<LobbyProps> = ({
 
             <div className="overflow-y-auto custom-scroll pr-1 space-y-4">
               {/* Skull -> Dark Coin Converter */}
-              <div className="bg-[#251821] border-2 border-[#ff2a4b]/40 rounded p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="pixel-panel-soft bg-[#21151d] border-[#ff2a4b]/40 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="font-arcade text-sm font-bold text-[#ffd43b]">
                     LÒ LUYỆN ĐẦU LÂU XƯƠNG → TIỀN BÓNG TỐI
@@ -1397,9 +1479,9 @@ export const Lobby: React.FC<LobbyProps> = ({
                       }));
                     }}
                     disabled={state.skulls < SKULL_TO_DARK_COIN_RATE}
-                    className="pixel-btn px-3 py-2 bg-[#ae3ec9] text-white text-xs font-bold font-mono-num"
+                    className="pixel-btn min-h-[38px] px-3 py-2 bg-[#ae3ec9] text-white text-xs font-bold font-mono-num"
                   >
-                    ĐỔI +1 ({SKULL_TO_DARK_COIN_RATE} 💀)
+                    ĐỔI +1 ({SKULL_TO_DARK_COIN_RATE} Đầu Lâu)
                   </button>
                   <button
                     onClick={() => {
@@ -1413,7 +1495,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       }));
                     }}
                     disabled={state.skulls < SKULL_TO_DARK_COIN_RATE}
-                    className="pixel-btn px-3 py-2 bg-[#ff2a4b] text-white text-xs font-bold font-mono-num"
+                    className="pixel-btn min-h-[38px] px-3 py-2 bg-[#ff2a4b] text-white text-xs font-bold font-mono-num"
                   >
                     ĐỔI TẤT CẢ (+{Math.floor(state.skulls / SKULL_TO_DARK_COIN_RATE)})
                   </button>
@@ -1448,7 +1530,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     enabled: state.darkCosmetics.gunShockwaveEnabled,
                   },
                 ].map((item) => (
-                  <div key={item.key} className="bg-[#211824] border border-white/15 rounded p-3 flex flex-col justify-between gap-3">
+                  <div key={item.key} className="pixel-panel-soft p-3.5 flex flex-col justify-between gap-3">
                     <div>
                       <div className="font-arcade text-sm font-bold text-[#ff8787]">{item.title}</div>
                       <p className="text-xs text-[#d7cadb] mt-1 leading-relaxed">{item.desc}</p>
@@ -1469,7 +1551,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                           }));
                         }}
                         disabled={state.darkCoins < item.cost}
-                        className="pixel-btn w-full py-2 bg-[#ffd43b] text-[#111412] text-xs font-bold font-mono-num"
+                        className="pixel-btn min-h-[38px] w-full py-2 bg-[#ffd43b] text-[#111412] text-xs font-bold font-mono-num"
                       >
                         MUA ({item.cost} TIỀN BÓNG TỐI)
                       </button>
@@ -1485,8 +1567,8 @@ export const Lobby: React.FC<LobbyProps> = ({
                             },
                           }));
                         }}
-                        className={`pixel-btn w-full py-2 text-xs font-bold ${
-                          item.enabled ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#495057] text-white'
+                        className={`pixel-btn min-h-[38px] w-full py-2 text-xs font-bold ${
+                          item.enabled ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#343a40] text-white'
                         }`}
                       >
                         {item.enabled ? 'ĐANG BẬT (NHẤN ĐỂ TẮT)' : 'ĐANG TẮT (NHẤN ĐỂ BẬT)'}
@@ -1497,7 +1579,7 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
 
               {/* Exhaust Smoke Colors */}
-              <div className="bg-[#211824] border border-white/15 rounded p-3.5 space-y-2.5">
+              <div className="pixel-panel-soft p-4 space-y-2.5">
                 <div className="font-arcade text-sm font-bold text-[#e599f7]">
                   KHÓI XE ĐA SẮC KHI LÁI (TỰ CHỌN MÀU)
                 </div>
