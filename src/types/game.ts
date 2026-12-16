@@ -407,6 +407,27 @@ export interface SkillOffer {
   perk: RolledSkillPerk;
 }
 
+export type SkinSkillEffectKind =
+  | 'blaze_meteor_storm'
+  | 'frost_glacial_nova'
+  | 'divine_holy_judgment'
+  | 'cyber_rail_matrix'
+  | 'void_abyss_vortex'
+  | 'cosmic_dragon_apocalypse';
+
+export interface HeroSkinSkillConfig {
+  id: string;
+  name: string;
+  keyLabel: string;
+  cooldownSec: number;
+  dmgMult: number;
+  badgeColor: string;
+  effectKind: SkinSkillEffectKind;
+  activeSummary: string;
+  passiveName: string;
+  passiveSummary: string;
+}
+
 export interface HeroSkinConfig {
   id: string;
   heroId: HeroId;
@@ -415,7 +436,7 @@ export interface HeroSkinConfig {
   rarityLabel: string;
   badgeColor: string;
   dropWeight: number;
-  motif: 'blaze' | 'frost' | 'void' | 'cyber' | 'divine';
+  motif: 'blaze' | 'frost' | 'void' | 'cyber' | 'divine' | 'cosmic';
   capeColor: string;
   capeDarkColor: string;
   auraColor: string;
@@ -431,6 +452,7 @@ export interface HeroSkinConfig {
   unlockCostCoins: number;
   unlockCostDiamonds: number;
   desc: string;
+  skinSkill: HeroSkinSkillConfig;
 }
 
 export type GearSkinKind = 'vehicle' | 'shield' | 'gun';
@@ -1024,6 +1046,8 @@ export interface PlayerRuntime {
   heroSkillMaxCooldown: number;
   heroSkill2Cooldown: number;
   heroSkill2MaxCooldown: number;
+  skinSkillCooldown: number;
+  skinSkillMaxCooldown: number;
   gunSkillCooldown: number;
   gunSkillMaxCooldown: number;
   whirlwindTimer: number;
@@ -1185,6 +1209,7 @@ export interface GameSession {
     abLaserDomeTimer: number;
     vehicleAuxCd: number;
     riskSkillTick: number;
+    skinSkillTick: number;
   };
   player: PlayerRuntime;
   enemies: EnemyEntity[];
@@ -1234,6 +1259,15 @@ export interface HudSnapshot {
   hero2Cd: number;
   hero2MaxCd: number;
   hasSecondHeroSkill: boolean;
+  skinSkill?: {
+    id: string;
+    name: string;
+    color: string;
+    cd: number;
+    maxCd: number;
+    passiveName: string;
+    summary: string;
+  } | null;
   gunSkillCd: number;
   gunSkillMaxCd: number;
   gunCharge: number;

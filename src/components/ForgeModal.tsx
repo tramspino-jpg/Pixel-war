@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Coins, Dices, Flame, Hammer, Shield, Skull, Sparkles, X } from 'lucide-react';
 import {
   BOSS_ARMORS,
@@ -57,6 +57,17 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
   const [riskFilter, setRiskFilter] = useState<'all' | RiskForgeItemKind>('all');
   const [forgingRisk, setForgingRisk] = useState(false);
   const [riskResult, setRiskResult] = useState<RiskForgeOutcome | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !forgingRisk) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, forgingRisk, onClose]);
 
   const curHero = getHeroById(state.selectedHeroId);
   const heroSkinId = state.equippedSkins?.[curHero.id] || 'default';
@@ -126,7 +137,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
 
   const handleRiskForge = (item: RiskItemEntry) => {
     if (forgingRisk || state.coins < RISK_FORGE_COST) {
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       return;
     }
     if (item.kind === 'vehicle' && unlockedVehicleCount <= 1) {
@@ -136,7 +147,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
         detail: 'Bạn cần sở hữu ít nhất 2 chiếc xe để phòng trường hợp 25% mất xe!',
         itemName: item.name,
       });
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       return;
     }
 
@@ -324,7 +335,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
           detail: `${item.name} đã nổ tung trong lò rèn và biến mất vĩnh viễn khỏi kho đồ.`,
         });
       } else if (outcomeKind === 'stat_down') {
-        audioEngine.playerHurt();
+        audioEngine.forgeCrash();
         setRiskResult({
           kind: 'stat_down',
           itemName: item.name,
@@ -365,7 +376,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
   };
 
   const handleEquipArmor = (armorId: BossArmorId) => {
-    audioEngine.pickupExp();
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       equippedArmorId: armorId,
@@ -374,7 +385,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
 
   return (
     <div className="fixed inset-0 bg-black/82 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-5 flex flex-col gap-4 overflow-hidden border border-[#b15cff]/45">
+      <div className="w-full max-w-5xl max-h-[90vh] vip-glass-card p-4 sm:p-5 flex flex-col gap-4 overflow-hidden border border-[#b15cff]/45">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
           <div>
@@ -648,9 +659,11 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     }));
                   }}
                   disabled={state.skulls < SKULLS_PER_DARK_STEEL}
-                  className="pixel-btn px-3 py-2 bg-[#7048e8] text-white text-xs font-bold font-mono-num"
+                  className="pixel-btn px-3 py-2 bg-[#7048e8] text-white text-xs font-bold font-mono-num inline-flex items-center gap-1"
                 >
-                  ĐÚC +1 ({SKULLS_PER_DARK_STEEL} 💀)
+                  <span>ĐÚC +1 ({SKULLS_PER_DARK_STEEL}</span>
+                  <Skull className="w-3.5 h-3.5 text-[#ffa8a8]" />
+                  <span>)</span>
                 </button>
                 <button
                   onClick={() => {

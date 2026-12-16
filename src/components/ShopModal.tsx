@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Crown, Diamond, KeyRound, Lock, RotateCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, Car, Crosshair, Crown, Diamond, KeyRound, Lightbulb, Lock, Package, RotateCw, Search, Shield, User, Wrench, Zap } from 'lucide-react';
 import {
   BOSS_ARMORS,
   getAttachmentComputedStats,
@@ -113,8 +113,26 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     idx: 0,
   });
   const [garageFilter, setGarageFilter] = useState<'all' | 'tanks' | 'cars'>('all');
+  const [shopSearch, setShopSearch] = useState('');
+  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'locked'>('all');
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [headerAdminCode, setHeaderAdminCode] = useState('');
+
+  useEffect(() => {
+    setShopSearch('');
+    setOwnershipFilter('all');
+  }, [mode]);
+
+  useEffect(() => {
+    if (!mode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, onClose]);
 
   if (!mode) return null;
 
@@ -127,7 +145,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       onSetAdminUnlocked?.(true);
       onChangeMode?.('admin');
     } else {
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       setNoticeMsg('Mã Admin không đúng! Phải nhập chính xác mã bí mật mới chuyển sang quyền Admin.');
     }
   };
@@ -197,7 +215,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
           if (idx !== slotIdx && sg === gunId) usedElsewhere += 1;
         });
         if (usedElsewhere >= owned) {
-          audioEngine.playerHurt();
+          audioEngine.uiError();
           showNotice(
             `Bạn chỉ có ${owned} khẩu ${getGunById(gunId).name}! Hãy gỡ khỏi ô khác hoặc bấm MUA THÊM +1 để lắp thêm.`
           );
@@ -206,7 +224,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       }
     }
     setNoticeMsg(null);
-    audioEngine.pickupSkill(2);
+    audioEngine.equip();
     onUpdateState((prev) => {
       const vehCfg = getVehicleByIdHelper(vehId);
       const curList = [...getVehicleGunSlots(prev, vehId)];
@@ -265,7 +283,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
     if (filled === 0) {
       showNotice('Không còn bản sao súng trống nào trong kho để lắp thêm! Bạn có thể bấm "+ MUA THÊM KHẨU NỮA" trong Kho Súng.');
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       return;
     }
 
@@ -318,14 +336,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         if (sg === gunId) usedOther += 1;
       });
       if (usedOther >= owned) {
-        audioEngine.playerHurt();
+        audioEngine.uiError();
         showNotice(
           `Khẩu ${getGunById(gunId).name} đã được lắp hết (${owned}/${owned})! Hãy gỡ ở Súng 2 / Xe hoặc MUA THÊM +1.`
         );
         return;
       }
       setNoticeMsg(null);
-      audioEngine.pickupExp();
+      audioEngine.equip();
       onUpdateState((prev) => ({
         ...prev,
         equippedGunId: gunId,
@@ -368,14 +386,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       if (sg === gunId) usedOther += 1;
     });
     if (usedOther >= owned) {
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       showNotice(
         `Không đủ bản sao ${getGunById(gunId).name} cho Súng 2 (${owned} khẩu đang dùng hết)! Hãy bấm MUA THÊM +1 hoặc gỡ khỏi ô khác.`
       );
       return;
     }
     setNoticeMsg(null);
-    audioEngine.pickupExp();
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       secondaryGunId: gunId,
@@ -424,7 +442,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   };
 
   const equipVehicle = (vehId: VehicleId) => {
-    audioEngine.pickupExp();
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       equippedVehicleId: vehId,
@@ -483,7 +501,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   };
 
   const mountCurrentGunOnVehicle = (vehId: VehicleId) => {
-    audioEngine.pickupSkill(2);
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       equippedVehicleId: vehId,
@@ -503,7 +521,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         vehicleAuxGunId: auxId,
       }));
     } else {
-      audioEngine.pickupExp();
+      audioEngine.equip();
       onUpdateState((prev) => ({
         ...prev,
         vehicleAuxGunId: prev.vehicleAuxGunId === auxId ? 'none' : auxId,
@@ -536,7 +554,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         equippedShieldId: shieldId,
       }));
     } else {
-      audioEngine.pickupExp();
+      audioEngine.equip();
       onUpdateState((prev) => ({
         ...prev,
         equippedShieldId: shieldId,
@@ -643,13 +661,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         if (sg === meleeId) usedOther += 1;
       });
       if (usedOther >= owned) {
-        audioEngine.playerHurt();
+        audioEngine.uiError();
         showNotice(`Bạn đã dùng hết bản sao ${getGunById(meleeId).name}! Hãy gỡ ở ô khác hoặc MUA THÊM +1.`);
         return;
       }
     }
     setNoticeMsg(null);
-    audioEngine.pickupSkill(2);
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       vehicleGunSlots: setEquippedMeleeInVehicleSlots(prev.vehicleGunSlots, meleeId),
@@ -658,7 +676,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const equipBossArmor = (armorId: BossArmorId) => {
     if (armorId !== 'none' && !state.unlockedArmors?.[armorId]) return;
-    audioEngine.pickupExp();
+    audioEngine.equip();
     onUpdateState((prev) => ({
       ...prev,
       equippedArmorId: armorId,
@@ -683,7 +701,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const equipOrUnlockHeroSkin = (sk: HeroSkinConfig, payWith?: 'coins' | 'diamonds') => {
     const unlocked = !!state.unlockedSkins?.[sk.id];
     if (unlocked) {
-      audioEngine.pickupExp();
+      audioEngine.equip();
       onUpdateState((prev) => ({
         ...prev,
         equippedSkins: { ...(prev.equippedSkins || {}), [sk.heroId]: sk.id },
@@ -732,7 +750,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const handleGearSkinAction = (sk: GearSkinConfig, payWith?: 'coins' | 'diamonds') => {
     const unlocked = !!state.unlockedGearSkins?.[sk.id];
     if (unlocked) {
-      audioEngine.pickupExp();
+      audioEngine.equip();
       onUpdateState((prev) => setEquippedGearSkinInPrev(prev, sk.kind, sk.itemId, sk.id));
       return;
     }
@@ -867,7 +885,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-40 flex items-center justify-center p-2.5 sm:p-5">
-      <div className="w-full max-w-6xl max-h-[92vh] hud-glass border border-white/10 shadow-[0_25px_70px_rgba(0,0,0,0.85)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 overflow-hidden">
+      <div className="w-full max-w-6xl max-h-[92vh] vip-glass-card border border-white/15 shadow-[0_25px_75px_rgba(0,0,0,0.88)] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="min-w-0 max-w-2xl">
             <h2 className="font-arcade text-lg sm:text-2xl font-black text-[#ffd43b] tracking-wider flex items-center gap-2">
@@ -902,16 +920,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 {(
                   [
-                    { id: 'hero', label: 'Nhân Vật', icon: '👤' },
-                    { id: 'gun', label: 'Kho Súng', icon: '🔫' },
-                    { id: 'car', label: 'Garage Xe', icon: '🚙' },
-                    { id: 'attachments', label: 'Trang Bị Xe', icon: '⚙️' },
-                    { id: 'shield', label: 'Kho Khiên', icon: '🛡️' },
-                    { id: 'admin', label: isAdminUnlocked ? 'ADMIN [MỞ]' : 'ADMIN', icon: isAdminUnlocked ? '👑' : '🔐' },
-                  ] as Array<{ id: Exclude<ShopMode, null>; label: string; icon: string }>
+                    { id: 'hero', label: 'Nhân Vật', Icon: User },
+                    { id: 'gun', label: 'Kho Súng', Icon: Crosshair },
+                    { id: 'car', label: 'Garage Xe', Icon: Car },
+                    { id: 'attachments', label: 'Trang Bị Xe', Icon: Wrench },
+                    { id: 'shield', label: 'Kho Khiên', Icon: Shield },
+                    { id: 'admin', label: isAdminUnlocked ? 'ADMIN [MỞ]' : 'ADMIN', Icon: isAdminUnlocked ? Crown : Lock },
+                  ] as Array<{ id: Exclude<ShopMode, null>; label: string; Icon: React.ComponentType<{ className?: string }> }>
                 ).map((t) => {
                   const isActive = mode === t.id;
                   const isAdmin = t.id === 'admin';
+                  const TabIcon = t.Icon;
                   return (
                     <button
                       key={t.id}
@@ -929,7 +948,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           : 'bg-black/35 text-[#c7d6c8] border-white/10 hover:bg-white/5 hover:text-white'
                       }`}
                     >
-                      <span className="text-[11px]">{t.icon}</span>
+                      <TabIcon className="w-3.5 h-3.5 shrink-0" />
                       <span>{t.label}</span>
                     </button>
                   );
@@ -1014,7 +1033,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
         {noticeMsg && (
           <div className="bg-[#3d171c] border border-[#ff6b6b] text-[#ffe3e3] px-3 py-2 rounded text-xs font-bold flex items-center justify-between gap-2 shrink-0">
-            <span>⚠️ {noticeMsg}</span>
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-[#ff8787] shrink-0" />
+              <span>{noticeMsg}</span>
+            </span>
             <button onClick={() => setNoticeMsg(null)} className="text-[11px] underline cursor-pointer">
               Ẩn
             </button>
@@ -1154,14 +1176,23 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   {/* Hero Skin VIP Upgrade Switcher (Male Base -> VIP Female + Stat Buffs) */}
                   <div className="bg-[#141c17] border border-[#e599f7]/45 rounded p-2.5 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#e599f7]">
-                      <span>SKIN CHIẾN THẦN NAM VIP ({getHeroSkins(curHero.id).filter((s) => !!state.unlockedSkins?.[s.id]).length}/5)</span>
+                      <span>SKIN CHIẾN THẦN NAM VIP ({getHeroSkins(curHero.id).filter((s) => !!state.unlockedSkins?.[s.id]).length}/{getHeroSkins(curHero.id).length})</span>
                       <span className="text-[10px] text-[#ffd43b]">
                         {curHeroSkin ? curHeroSkin.name : 'Chiến Thần Nam (Mặc Định)'}
                       </span>
                     </div>
                     <div className="text-[10px] text-[#c8d8ca]">
-                      Mọi skin mới đều là <strong className="text-[#ffd43b]">Chiến Thần Nam VIP</strong> siêu ngầu, giáp trụ tối thượng kèm buff chỉ số cực mạnh!
+                      Mọi skin mới đều mở khóa <strong className="text-[#ffd43b]">Chiêu Chủ Động [G] + Nội Tại Riêng</strong> cực bá đạo cùng giáp trụ VIP tăng chỉ số toàn diện!
                     </div>
+                    {curHeroSkin && (
+                      <div className="rounded border border-[#ffd43b]/40 bg-[#1e1529] px-2 py-1.5 text-[10px] space-y-0.5">
+                        <div className="font-bold text-[#ffd43b]">
+                          ⚡ Chiêu Skin [G]: {curHeroSkin.skinSkill.name} (Hồi {curHeroSkin.skinSkill.cooldownSec}s · x{curHeroSkin.skinSkill.dmgMult} ST)
+                        </div>
+                        <div className="text-[#e9ecef]">{curHeroSkin.skinSkill.activeSummary}</div>
+                        <div className="text-[#69db7c]">✦ Nội tại ({curHeroSkin.skinSkill.passiveName}): {curHeroSkin.skinSkill.passiveSummary}</div>
+                      </div>
+                    )}
 
                     <button
                       onClick={() => {
@@ -1198,7 +1229,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-[11px] font-bold truncate" style={{ color: sk.badgeColor }}>
-                                ♂ {sk.name}
+                                {sk.name}
                               </span>
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/50 text-[#ffe066] shrink-0">
                                 {sk.rarityLabel}
@@ -1207,6 +1238,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
                               +{sk.hpBonus} HP · +{Math.round(sk.dmgPctBonus * 100)}% ST · +{sk.speedBonus} Tốc · +
                               {Math.round(sk.critBonus * 100)}% CM · +{Math.round(sk.armorBonus * 100)}% Giáp
+                            </div>
+                            <div className="rounded bg-black/35 border border-white/10 px-1.5 py-1 text-[9.5px] space-y-0.5">
+                              <div className="font-bold text-[#ffd43b] truncate">
+                                ⚡ Chiêu Mới [G]: {sk.skinSkill.name}
+                              </div>
+                              <div className="text-[#d8e6da] leading-snug">{sk.skinSkill.activeSummary}</div>
+                              <div className="text-[#74c0fc] leading-snug">✦ {sk.skinSkill.passiveName}: {sk.skinSkill.passiveSummary}</div>
                             </div>
                             {skUnl ? (
                               <button
@@ -1231,9 +1269,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                                 <button
                                   disabled={(state.diamonds || 0) < sk.unlockCostDiamonds}
                                   onClick={() => equipOrUnlockHeroSkin(sk, 'diamonds')}
-                                  className="py-1 px-1.5 rounded bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
+                                  className="py-1 px-1.5 rounded bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate inline-flex items-center justify-center gap-1"
                                 >
-                                  Nâng {sk.unlockCostDiamonds} 💎
+                                  <span>Nâng {sk.unlockCostDiamonds}</span>
+                                  <Diamond className="w-3 h-3" />
                                 </button>
                               </div>
                             )}
@@ -1604,10 +1643,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
                 {/* Side Inventory of All Purchased Guns for Direct Drag-and-Drop / Quick Mounting */}
                 <div className="bg-[#121914] border border-[#51cf66]/30 rounded p-3 space-y-2 mt-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-[#8ce99a]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#8ce99a]">
                     <span>KHO SÚNG ĐÃ MUA (Mỗi khẩu không tự nhân bản · kéo hoặc bấm gắn):</span>
-                    <span className="text-[10px] text-[#ffd43b] bg-[#121c18] px-2 py-0.5 rounded border border-[#2f6b47]">
-                      💡 Hết bản sao? Bấm MUA THÊM +1 bên dưới!
+                    <span className="text-[10px] text-[#ffd43b] bg-[#121c18] px-2 py-0.5 rounded border border-[#2f6b47] inline-flex items-center gap-1">
+                      <Lightbulb className="w-3 h-3 text-[#ffd43b] shrink-0" />
+                      <span>Hết bản sao? Bấm MUA THÊM +1 bên dưới!</span>
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -1658,7 +1698,63 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   </div>
                 </div>
               </div>
-              {GUNS.map((gun) => {
+
+              {/* Search & Ownership Filter Bar for Guns */}
+              <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: `Tất cả (${GUNS.length})` },
+                      { id: 'owned', label: `Đã sở hữu (${GUNS.filter((g) => !!state.unlockedGuns?.[g.id]).length})` },
+                      { id: 'locked', label: `Chưa mở (${GUNS.filter((g) => !state.unlockedGuns?.[g.id]).length})` },
+                    ] as Array<{ id: 'all' | 'owned' | 'locked'; label: string }>
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setOwnershipFilter(f.id);
+                      }}
+                      className={`px-3 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors ${
+                        ownershipFilter === f.id
+                          ? 'bg-[#ffd43b] text-[#111412]'
+                          : 'bg-[#212d28] text-[#c7d6c8] hover:bg-[#2c3b35]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-[#9cb09e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={shopSearch}
+                    onChange={(e) => setShopSearch(e.target.value)}
+                    placeholder="Tìm súng theo tên, loại..."
+                    className="w-full min-h-[34px] pl-8 pr-3 py-1 rounded bg-[#0f1613] border border-white/15 focus:border-[#ffd43b] outline-none text-xs text-white placeholder:text-[#7c9080]"
+                  />
+                </div>
+              </div>
+
+              {(() => {
+                const q = shopSearch.trim().toLowerCase();
+                const filteredGuns = GUNS.filter((gun) => {
+                  const unl = !!state.unlockedGuns?.[gun.id];
+                  if (ownershipFilter === 'owned' && !unl) return false;
+                  if (ownershipFilter === 'locked' && unl) return false;
+                  if (!q) return true;
+                  return `${gun.name} ${gun.tag} ${gun.desc}`.toLowerCase().includes(q);
+                });
+                if (filteredGuns.length === 0) {
+                  return (
+                    <div className="col-span-full pixel-panel p-6 text-center text-xs text-[#9cb09e]">
+                      Không tìm thấy khẩu súng nào phù hợp với bộ lọc hiện tại.
+                    </div>
+                  );
+                }
+                return filteredGuns.map((gun) => {
                 const unlocked = !!state.unlockedGuns?.[gun.id];
                 const ownedCount = getGunOwnedCount(state, gun.id);
                 const remainingCount = getGunRemainingCount(state, gun.id);
@@ -1930,7 +2026,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                   </div>
                 );
-              })}
+              });
+              })()}
             </>
           ) : mode === 'car' ? (
             <>
@@ -2044,9 +2141,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         <button
                           type="button"
                           onClick={() => quickFillVehicleSlots()}
-                          className="px-2.5 py-1 rounded bg-[#2f9e44] hover:bg-[#37b24d] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                          className="px-2.5 py-1 rounded bg-[#2f9e44] hover:bg-[#37b24d] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1"
                         >
-                          ⚡ LẮP NHANH ĐẦY Ô TRỐNG
+                          <Zap className="w-3 h-3" />
+                          <span>LẮP NHANH ĐẦY Ô TRỐNG</span>
                         </button>
                       </div>
                       <div
@@ -2139,8 +2237,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     {/* Direct Draggable Gun Inventory Shelf */}
                     <div className="bg-[#111916] border-2 border-[#ffd43b]/40 rounded-lg p-2.5 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-[#ffd43b]">
-                          📦 KHO SÚNG ĐÃ MUA — KÉO TRỰC TIẾP THẢ VÀO Ô SÚNG XE (HOẶC BẤM ĐỂ LẮP)
+                        <span className="font-bold text-[#ffd43b] inline-flex items-center gap-1.5">
+                          <Package className="w-3.5 h-3.5 shrink-0" />
+                          <span>KHO SÚNG ĐÃ MUA — KÉO TRỰC TIẾP THẢ VÀO Ô SÚNG XE (HOẶC BẤM ĐỂ LẮP)</span>
                         </span>
                         <span className="text-[10px] text-[#9cb09e] font-mono-num">
                           Đang chọn: {activeGarageSlot?.kind === 'gun' ? `Ô #${activeGarageSlot.idx + 1}` : 'Tự tìm ô trống'}
@@ -2336,14 +2435,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               </div>
 
-              {/* Garage Filter Bar: All / 5 Heavy Tanks / Regular Vehicles */}
+              {/* Garage Filter & Search Bar: All / 5 Heavy Tanks / Regular Vehicles + Ownership + Search */}
               <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {(
                     [
                       { id: 'all', label: `Tất cả (${VEHICLES.length})` },
-                      { id: 'tanks', label: `🛡️ 5 Xe Tăng Chiến Đấu (${VEHICLES.filter((v) => v.isTank).length})` },
-                      { id: 'cars', label: `🏎️ Xe Thường (${VEHICLES.filter((v) => !v.isTank).length})` },
+                      { id: 'tanks', label: `5 Xe Tăng (${VEHICLES.filter((v) => v.isTank).length})` },
+                      { id: 'cars', label: `Xe Thường (${VEHICLES.filter((v) => !v.isTank).length})` },
                     ] as Array<{ id: 'all' | 'tanks' | 'cars'; label: string }>
                   ).map((f) => (
                     <button
@@ -2353,7 +2452,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                         audioEngine.uiClick();
                         setGarageFilter(f.id);
                       }}
-                      className={`px-3 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors ${
+                      className={`px-3 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1 ${
                         garageFilter === f.id
                           ? f.id === 'tanks'
                             ? 'bg-[#ff922b] text-[#111412]'
@@ -2361,12 +2460,43 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           : 'bg-[#212d28] text-[#c7d6c8] hover:bg-[#2c3b35]'
                       }`}
                     >
-                      {f.label}
+                      {f.id === 'tanks' ? <Shield className="w-3.5 h-3.5" /> : f.id === 'cars' ? <Car className="w-3.5 h-3.5" /> : null}
+                      <span>{f.label}</span>
+                    </button>
+                  ))}
+                  <span className="w-px h-5 bg-white/10 mx-1 hidden sm:inline-block" />
+                  {(
+                    [
+                      { id: 'owned', label: 'Đã có' },
+                      { id: 'locked', label: 'Chưa mở' },
+                    ] as Array<{ id: 'owned' | 'locked'; label: string }>
+                  ).map((of) => (
+                    <button
+                      key={of.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setOwnershipFilter((cur) => (cur === of.id ? 'all' : of.id));
+                      }}
+                      className={`px-2.5 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors ${
+                        ownershipFilter === of.id
+                          ? 'bg-[#38d9a9] text-[#111412]'
+                          : 'bg-[#212d28] text-[#9cb09e] hover:bg-[#2c3b35]'
+                      }`}
+                    >
+                      {of.label}
                     </button>
                   ))}
                 </div>
-                <div className="text-[11px] text-[#ffe066] font-semibold">
-                  Mẹo: Kéo súng từ kho trên đầu thả trực tiếp vào ô súng của xe tăng!
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-[#9cb09e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={shopSearch}
+                    onChange={(e) => setShopSearch(e.target.value)}
+                    placeholder="Tìm xe hoặc xe tăng..."
+                    className="w-full min-h-[34px] pl-8 pr-3 py-1 rounded bg-[#0f1613] border border-white/15 focus:border-[#74c0fc] outline-none text-xs text-white placeholder:text-[#7c9080]"
+                  />
                 </div>
               </div>
 
@@ -2456,9 +2586,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     })}
                   </div>
                 </div>
-                {VEHICLES.filter((v) =>
-                  garageFilter === 'tanks' ? !!v.isTank : garageFilter === 'cars' ? !v.isTank : true
-                ).map((veh) => {
+                {(() => {
+                  const q = shopSearch.trim().toLowerCase();
+                  const filteredVehs = VEHICLES.filter((v) => {
+                    if (garageFilter === 'tanks' && !v.isTank) return false;
+                    if (garageFilter === 'cars' && v.isTank) return false;
+                    const unl = !!state.unlockedVehicles?.[v.id];
+                    if (ownershipFilter === 'owned' && !unl) return false;
+                    if (ownershipFilter === 'locked' && unl) return false;
+                    if (!q) return true;
+                    return `${v.name} ${v.tag} ${v.desc}`.toLowerCase().includes(q);
+                  });
+                  if (filteredVehs.length === 0) {
+                    return (
+                      <div className="col-span-full pixel-panel p-6 text-center text-xs text-[#9cb09e]">
+                        Không tìm thấy chiến xa nào phù hợp với bộ lọc hiện tại.
+                      </div>
+                    );
+                  }
+                  return filteredVehs.map((veh) => {
                 const unlocked = !!state.unlockedVehicles?.[veh.id];
                 const equipped = state.equippedVehicleId === veh.id;
                 const vStats = getVehicleComputedStats(state, veh.id);
@@ -2510,7 +2656,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           }}
                         >
                           {veh.isTank
-                            ? `🛡️ XE TĂNG VIP · ${veh.weaponSlotsCount} Ô SÚNG`
+                            ? `XE TĂNG VIP · ${veh.weaponSlotsCount} Ô SÚNG`
                             : veh.heroRestricted
                             ? 'ĐỘC QUYỀN · ABYSS'
                             : veh.isNew
@@ -2677,9 +2823,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             <button
                               type="button"
                               onClick={() => quickFillVehicleSlots(veh.id)}
-                              className="px-1.5 py-0.5 rounded bg-[#2f9e44] text-white text-[9px] font-bold cursor-pointer"
+                              className="px-1.5 py-0.5 rounded bg-[#2f9e44] text-white text-[9px] font-bold cursor-pointer inline-flex items-center gap-0.5"
                             >
-                              ⚡ Lắp nhanh
+                              <Zap className="w-2.5 h-2.5" />
+                              <span>Lắp nhanh</span>
                             </button>
                           </div>
                           <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto custom-scroll pr-1">
@@ -2826,7 +2973,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                   </div>
                 );
-              })}
+              });
+              })()}
               </>
           ) : mode === 'attachments' ? (
             <>
@@ -2921,7 +3069,63 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               })}
             </>
           ) : (
-            SHIELDS.map((sh) => {
+            <>
+              {/* Search & Ownership Filter Bar for Shields */}
+              <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: `Tất cả (${SHIELDS.length})` },
+                      { id: 'owned', label: `Đã sở hữu (${SHIELDS.filter((s) => !!state.unlockedShields?.[s.id]).length})` },
+                      { id: 'locked', label: `Chưa mở (${SHIELDS.filter((s) => !state.unlockedShields?.[s.id]).length})` },
+                    ] as Array<{ id: 'all' | 'owned' | 'locked'; label: string }>
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setOwnershipFilter(f.id);
+                      }}
+                      className={`px-3 py-1.5 rounded text-xs font-bold cursor-pointer transition-colors ${
+                        ownershipFilter === f.id
+                          ? 'bg-[#38d9a9] text-[#111412]'
+                          : 'bg-[#212d28] text-[#c7d6c8] hover:bg-[#2c3b35]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative flex-1 min-w-[200px] max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-[#9cb09e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={shopSearch}
+                    onChange={(e) => setShopSearch(e.target.value)}
+                    placeholder="Tìm khiên theo tên, hiệu ứng..."
+                    className="w-full min-h-[34px] pl-8 pr-3 py-1 rounded bg-[#0f1613] border border-white/15 focus:border-[#38d9a9] outline-none text-xs text-white placeholder:text-[#7c9080]"
+                  />
+                </div>
+              </div>
+
+              {(() => {
+                const q = shopSearch.trim().toLowerCase();
+                const filteredShields = SHIELDS.filter((sh) => {
+                  const unl = !!state.unlockedShields?.[sh.id];
+                  if (ownershipFilter === 'owned' && !unl) return false;
+                  if (ownershipFilter === 'locked' && unl) return false;
+                  if (!q) return true;
+                  return `${sh.name} ${sh.tag} ${sh.desc}`.toLowerCase().includes(q);
+                });
+                if (filteredShields.length === 0) {
+                  return (
+                    <div className="col-span-full pixel-panel p-6 text-center text-xs text-[#9cb09e]">
+                      Không tìm thấy khiên nào phù hợp với bộ lọc hiện tại.
+                    </div>
+                  );
+                }
+                return filteredShields.map((sh) => {
                 const unlocked = !!state.unlockedShields?.[sh.id];
                 const equipped = state.equippedShieldId === sh.id;
                 const isAssDark = sh.id === 'ass_dark';
@@ -3075,7 +3279,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                   </div>
                 );
-              })
+              });
+              })()}
+            </>
           )}
         </div>
       </div>

@@ -5,6 +5,7 @@ import { GameView } from './components/GameView';
 import { Lobby } from './components/Lobby';
 import { savePersistentState, WIZARD_LOCK_FIX_KEY } from './data/gameData';
 import {
+  formatGoogleAuthError,
   saveCustomAccountToCloud,
   savePlayerCloudState,
   signInWithGoogle,
@@ -33,6 +34,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
   });
   const [screen, setScreen] = useState<'lobby' | 'game'>('lobby');
   const [syncingCloud, setSyncingCloud] = useState(false);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem(ADMIN_UNLOCKED_SESSION_KEY) === '1';
@@ -59,11 +61,6 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
 
   const syncTimerRef = useRef<number | null>(null);
   const lastSavedJsonRef = useRef<string>(JSON.stringify(initialCloudState));
-  const [cloudError, setCloudError] = useState<Error | null>(null);
-
-  if (cloudError) {
-    throw cloudError;
-  }
 
   const userKey = user?.uid || accountSession.registryId;
 
@@ -93,6 +90,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
     const normalized = normalizeWizardLock(initialCloudState, userKey);
     setPersistState(normalized);
     lastSavedJsonRef.current = JSON.stringify(normalized);
+    setCloudSyncError(null);
     audioEngine.enabled = normalized.soundEnabled;
     setScreen('lobby');
     if (normalized !== initialCloudState) {
@@ -121,16 +119,18 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
   }, [userKey, initialCloudState, normalizeWizardLock, accountSession, user]);
 
   const flushCloudSave = useCallback(
-    async (stateToSave: PersistentState) => {
+    async (stateToSave: PersistentState, force = false) => {
       if (!user) return;
       const nextJson = JSON.stringify(stateToSave);
-      if (nextJson === lastSavedJsonRef.current) return;
+      if (!force && nextJson === lastSavedJsonRef.current) return;
       setSyncingCloud(true);
       try {
         await savePlayerCloudState(user.uid, stateToSave);
         lastSavedJsonRef.current = nextJson;
+        setCloudSyncError(null);
       } catch (err) {
-        setCloudError(err instanceof Error ? err : new Error(String(err)));
+        const formatted = formatGoogleAuthError(err);
+        setCloudSyncError(formatted.message);
       } finally {
         setSyncingCloud(false);
       }
@@ -291,9 +291,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
   const handleToggleSound = useCallback(() => {
     updatePersistState((prev) => {
       const next = !prev.soundEnabled;
-      audioEngine.enabled = next;
-      if (!next) audioEngine.stopBgm();
-      else audioEngine.uiClick();
+      audioEngine.setEnabled(next);
+      if (next) audioEngine.uiClick();
       return { ...prev, soundEnabled: next };
     });
   }, [updatePersistState]);
@@ -307,12 +306,19 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
 
   const handleLinkCloudSignIn = useCallback(async () => {
     savePersistentState(latestStateRef.current);
+    setCloudSyncError(null);
     try {
       await signInWithGoogle();
-    } catch {
-      // User closed popup or blocked; stay in guest mode seamlessly
+    } catch (err) {
+      const formatted = formatGoogleAuthError(err);
+      setCloudSyncError(`${formatted.message}${formatted.hint ? ` (${formatted.hint})` : ''}`);
     }
   }, []);
+
+  const handleRetryCloudSync = useCallback(() => {
+    if (!user) return;
+    void flushCloudSave(latestStateRef.current, true);
+  }, [user, flushCloudSave]);
 
   return (
     <div className="w-full h-full">
@@ -335,6 +341,9 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
           isAdminUnlocked={isAdminUnlocked}
           onSetAdminUnlocked={handleSetAdminUnlocked}
           syncingCloud={syncingCloud}
+          cloudSyncError={cloudSyncError}
+          onRetryCloudSync={user ? handleRetryCloudSync : undefined}
+          onDismissCloudError={() => setCloudSyncError(null)}
           onSignOut={user ? handleSignOut : undefined}
           onLinkCloudSignIn={!user ? handleLinkCloudSignIn : undefined}
         />

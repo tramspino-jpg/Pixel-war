@@ -1,96 +1,305 @@
 import { GunId } from '../types/game';
 
+type BusKind = 'fx' | 'clean' | 'bgm';
+export type BgmMode = 'normal' | 'boss' | 'phase2';
+
+const AUDIO_PREFS_KEY = 'lob_audio_prefs_v1';
+
+interface AudioPrefs {
+  enabled: boolean;
+  sfxVolume: number;
+  bgmVolume: number;
+}
+
+function loadAudioPrefs(): AudioPrefs {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(AUDIO_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<AudioPrefs>;
+        return {
+          enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+          sfxVolume:
+            typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
+              ? Math.min(1, Math.max(0, parsed.sfxVolume))
+              : 0.9,
+          bgmVolume:
+            typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)
+              ? Math.min(1, Math.max(0, parsed.bgmVolume))
+              : 0.6,
+        };
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return { enabled: true, sfxVolume: 0.9, bgmVolume: 0.6 };
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
   private saturation: WaveShaperNode | null = null;
+
+  private sfxMasterGain: GainNode | null = null;
+  private fxBus: GainNode | null = null;
+  private cleanBus: GainNode | null = null;
+  private bgmBus: GainNode | null = null;
+  private bgmDuckGain: GainNode | null = null;
+
   private noiseBuffer: AudioBuffer | null = null;
+
   private delayNodeL: DelayNode | null = null;
   private delayNodeR: DelayNode | null = null;
+  private delayPanL: StereoPannerNode | null = null;
+  private delayPanR: StereoPannerNode | null = null;
   private delayFeedbackGain: GainNode | null = null;
-  private delayFilter: BiquadFilterNode | null = null;
+  private reverbHpf: BiquadFilterNode | null = null;
+  private reverbLpf: BiquadFilterNode | null = null;
   private reverbSendGain: GainNode | null = null;
+
   private bgmTimer: number | null = null;
+  private nextBgmNoteTime = 0;
   private bgmStep = 0;
+  private bgmMode: BgmMode = 'normal';
+  private visibilityBound = false;
+
+  private activeVoices = 0;
+  private readonly maxRegularVoices = 34;
+  private readonly maxCriticalVoices = 48;
+
   private lastShotAt = 0;
   private lastHitAt = 0;
   private lastSpikeAt = 0;
   private lastExpAt = 0;
   private lastRoarAt = 0;
   private lastHurtAt = 0;
-  public enabled = true;
+  private lastExplosionAt = 0;
+  private lastNukeAt = 0;
+  private lastBeamAt = 0;
+  private lastWaveAt = 0;
+  private lastHeavySkillAt = 0;
+  private lastLaserFxAt = 0;
 
-  private makeDistortionCurve(amount = 24): Float32Array {
+  public enabled = true;
+  private sfxVolume = 0.9;
+  private bgmVolume = 0.6;
+
+  constructor() {
+    const prefs = loadAudioPrefs();
+    this.enabled = prefs.enabled;
+    this.sfxVolume = prefs.sfxVolume;
+    this.bgmVolume = prefs.bgmVolume;
+    this.bindVisibilityHandler();
+  }
+
+  private savePrefs() {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(
+          AUDIO_PREFS_KEY,
+          JSON.stringify({
+            enabled: this.enabled,
+            sfxVolume: this.sfxVolume,
+            bgmVolume: this.bgmVolume,
+          })
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private bindVisibilityHandler() {
+    if (this.visibilityBound || typeof document === 'undefined') return;
+    this.visibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) {
+        if (this.ctx.state === 'running') {
+          this.ctx.suspend().catch(() => {});
+        }
+      } else if (this.enabled && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+        this.nextBgmNoteTime = this.ctx.currentTime + 0.05;
+      }
+    });
+  }
+
+  public getEnabled(): boolean {
+    return this.enabled;
+  }
+
+  public setEnabled(next: boolean) {
+    this.enabled = Boolean(next);
+    this.savePrefs();
+    if (!this.enabled) {
+      this.stopBgm();
+      if (this.masterGain && this.ctx) {
+        this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.03);
+      }
+    } else {
+      const ac = this.ensureCtx();
+      if (ac && this.masterGain) {
+        this.masterGain.gain.setTargetAtTime(0.95, ac.currentTime, 0.03);
+      }
+    }
+  }
+
+  public getSfxVolume(): number {
+    return this.sfxVolume;
+  }
+
+  public setSfxVolume(val: number) {
+    this.sfxVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.9));
+    this.savePrefs();
+    if (this.ctx && this.sfxMasterGain) {
+      this.sfxMasterGain.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.025);
+    }
+  }
+
+  public getBgmVolume(): number {
+    return this.bgmVolume;
+  }
+
+  public setBgmVolume(val: number) {
+    this.bgmVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.6));
+    this.savePrefs();
+    if (this.ctx && this.bgmBus) {
+      this.bgmBus.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  public setBgmMode(mode: BgmMode) {
+    if (this.bgmMode === mode) return;
+    this.bgmMode = mode;
+  }
+
+  public getBgmMode(): BgmMode {
+    return this.bgmMode;
+  }
+
+  private makeWarmSaturationCurve(amount = 5.2): Float32Array {
     const k = amount;
-    const n = 44100;
+    const n = 16384;
     const curve = new Float32Array(n);
-    const deg = Math.PI / 180;
+    const norm = Math.tanh(k * 0.5) || 1;
     for (let i = 0; i < n; ++i) {
       const x = (i * 2) / n - 1;
-      curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+      curve[i] = Math.tanh(k * 0.5 * x) / norm;
     }
     return curve;
   }
 
   private ensureCtx(): AudioContext | null {
     if (!this.enabled) return null;
+    if (typeof document !== 'undefined' && document.hidden) return null;
+
     if (!this.ctx) {
       const AC =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
+      const now = this.ctx.currentTime;
 
-      // Master Saturation WaveShaper for punchy tube overdrive and rich sub-bass harmonics
+      // Dual-SFX + Dedicated BGM Mixing Architecture:
+      // fxBus -> subtle warm analog saturation -> sfxMasterGain -> compressor -> limiter -> master
+      // cleanBus ------------------------------> sfxMasterGain -> compressor -> limiter -> master
+      // bgmBus -> bgmDuckGain (sidechain) ----------------------> compressor -> limiter -> master
+      this.sfxMasterGain = this.ctx.createGain();
+      this.sfxMasterGain.gain.setValueAtTime(this.sfxVolume, now);
+
+      this.fxBus = this.ctx.createGain();
+      this.fxBus.gain.setValueAtTime(0.95, now);
+
+      this.cleanBus = this.ctx.createGain();
+      this.cleanBus.gain.setValueAtTime(0.94, now);
+
+      this.bgmBus = this.ctx.createGain();
+      this.bgmBus.gain.setValueAtTime(this.bgmVolume, now);
+
+      this.bgmDuckGain = this.ctx.createGain();
+      this.bgmDuckGain.gain.setValueAtTime(1.0, now);
+
       this.saturation = this.ctx.createWaveShaper();
-      this.saturation.curve = this.makeDistortionCurve(16) as any;
+      this.saturation.curve = this.makeWarmSaturationCurve(5.2) as unknown as Float32Array<ArrayBuffer>;
       this.saturation.oversample = '2x';
 
-      // Master Compressor for maximum punch, loud punchy attack and zero clipping
       this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.setValueAtTime(-14, this.ctx.currentTime);
-      this.compressor.knee.setValueAtTime(12, this.ctx.currentTime);
-      this.compressor.ratio.setValueAtTime(10, this.ctx.currentTime);
-      this.compressor.attack.setValueAtTime(0.002, this.ctx.currentTime);
-      this.compressor.release.setValueAtTime(0.16, this.ctx.currentTime);
+      this.compressor.threshold.setValueAtTime(-15, now);
+      this.compressor.knee.setValueAtTime(14, now);
+      this.compressor.ratio.setValueAtTime(5.5, now);
+      this.compressor.attack.setValueAtTime(0.003, now);
+      this.compressor.release.setValueAtTime(0.14, now);
+
+      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter.threshold.setValueAtTime(-1.2, now);
+      this.limiter.knee.setValueAtTime(0, now);
+      this.limiter.ratio.setValueAtTime(20, now);
+      this.limiter.attack.setValueAtTime(0.001, now);
+      this.limiter.release.setValueAtTime(0.06, now);
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(1.15, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(0.95, now);
 
-      // Battlefield Stereo Reverb / Echo Delay Loop (creates huge cavernous boom tail)
+      // True Stereo Ping-Pong Spatial Delay (220Hz HPF + 2600Hz LPF keeps low-end punch centered)
+      this.reverbSendGain = this.ctx.createGain();
+      this.reverbSendGain.gain.setValueAtTime(0.3, now);
+
+      this.reverbHpf = this.ctx.createBiquadFilter();
+      this.reverbHpf.type = 'highpass';
+      this.reverbHpf.frequency.setValueAtTime(220, now);
+
+      this.reverbLpf = this.ctx.createBiquadFilter();
+      this.reverbLpf.type = 'lowpass';
+      this.reverbLpf.frequency.setValueAtTime(2600, now);
+
       this.delayNodeL = this.ctx.createDelay();
-      this.delayNodeL.delayTime.setValueAtTime(0.088, this.ctx.currentTime);
+      this.delayNodeL.delayTime.setValueAtTime(0.082, now);
+
       this.delayNodeR = this.ctx.createDelay();
-      this.delayNodeR.delayTime.setValueAtTime(0.142, this.ctx.currentTime);
+      this.delayNodeR.delayTime.setValueAtTime(0.128, now);
 
       this.delayFeedbackGain = this.ctx.createGain();
-      this.delayFeedbackGain.gain.setValueAtTime(0.38, this.ctx.currentTime);
+      this.delayFeedbackGain.gain.setValueAtTime(0.27, now);
 
-      this.delayFilter = this.ctx.createBiquadFilter();
-      this.delayFilter.type = 'lowpass';
-      this.delayFilter.frequency.setValueAtTime(1750, this.ctx.currentTime);
-
-      this.reverbSendGain = this.ctx.createGain();
-      this.reverbSendGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
-
-      // Route delay loop: send -> delayL -> filter -> delayR -> feedback -> delayL
-      this.reverbSendGain.connect(this.delayNodeL);
-      this.delayNodeL.connect(this.delayFilter);
-      this.delayFilter.connect(this.delayNodeR);
+      this.reverbSendGain.connect(this.reverbHpf);
+      this.reverbHpf.connect(this.delayNodeL);
+      this.delayNodeL.connect(this.reverbLpf);
+      this.reverbLpf.connect(this.delayNodeR);
       this.delayNodeR.connect(this.delayFeedbackGain);
       this.delayFeedbackGain.connect(this.delayNodeL);
 
-      // Connect reverb out to compressor
-      this.delayNodeL.connect(this.compressor);
-      this.delayNodeR.connect(this.compressor);
+      if (typeof this.ctx.createStereoPanner === 'function') {
+        this.delayPanL = this.ctx.createStereoPanner();
+        this.delayPanL.pan.setValueAtTime(-0.68, now);
+        this.delayPanR = this.ctx.createStereoPanner();
+        this.delayPanR.pan.setValueAtTime(0.68, now);
+        this.delayNodeL.connect(this.delayPanL);
+        this.delayNodeR.connect(this.delayPanR);
+        this.delayPanL.connect(this.compressor);
+        this.delayPanR.connect(this.compressor);
+      } else {
+        this.delayNodeL.connect(this.compressor);
+        this.delayNodeR.connect(this.compressor);
+      }
 
-      // Master pipeline: dry inputs -> saturation -> compressor -> masterGain -> destination
-      this.saturation.connect(this.compressor);
-      this.compressor.connect(this.masterGain);
+      this.fxBus.connect(this.saturation);
+      this.saturation.connect(this.sfxMasterGain);
+      this.cleanBus.connect(this.sfxMasterGain);
+      this.sfxMasterGain.connect(this.compressor);
+
+      this.bgmBus.connect(this.bgmDuckGain);
+      this.bgmDuckGain.connect(this.compressor);
+
+      this.compressor.connect(this.limiter);
+      this.limiter.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      // Build reusable white noise buffer (1.2s for long rolling explosions)
+      // Reusable 1.2s white noise buffer
       const sampleRate = this.ctx.sampleRate;
       const len = Math.floor(sampleRate * 1.2);
       this.noiseBuffer = this.ctx.createBuffer(1, len, sampleRate);
@@ -99,16 +308,55 @@ class SoundEngine {
         data[i] = Math.random() * 2 - 1;
       }
     }
+
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
-  private getBus(): AudioNode | null {
+  private sidechainDuck(dipGain = 0.38, holdSec = 0.45) {
+    const ac = this.ctx;
+    if (!ac || !this.bgmDuckGain) return;
+    try {
+      const now = ac.currentTime;
+      const g = this.bgmDuckGain.gain;
+      g.cancelScheduledValues(now);
+      g.setTargetAtTime(Math.max(0.15, Math.min(1, dipGain)), now, 0.025);
+      g.setTargetAtTime(1.0, now + holdSec, 0.22);
+    } catch {
+      // ignore
+    }
+  }
+
+  private canAllocateVoice(critical = false): boolean {
+    const cap = critical ? this.maxCriticalVoices : this.maxRegularVoices;
+    return this.activeVoices < cap;
+  }
+
+  private trackVoice(node: AudioScheduledSourceNode) {
+    this.activeVoices += 1;
+    node.onended = () => {
+      this.activeVoices = Math.max(0, this.activeVoices - 1);
+    };
+  }
+
+  private getTargetBus(bus: BusKind): AudioNode | null {
     const ac = this.ensureCtx();
-    if (!ac || !this.saturation) return null;
-    return this.saturation;
+    if (!ac) return null;
+    if (bus === 'bgm') return this.bgmBus;
+    return bus === 'clean' ? this.cleanBus : this.fxBus;
+  }
+
+  private connectWithOptionalPan(ac: AudioContext, srcGain: AudioNode, out: AudioNode, pan = 0) {
+    if (Math.abs(pan) > 0.03 && typeof ac.createStereoPanner === 'function') {
+      const panner = ac.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.88, Math.min(0.88, pan)), ac.currentTime);
+      srcGain.connect(panner);
+      panner.connect(out);
+    } else {
+      srcGain.connect(out);
+    }
   }
 
   private sendToReverb(node: AudioNode) {
@@ -121,9 +369,6 @@ class SoundEngine {
     }
   }
 
-  /**
-   * Powerful tone generator with steep pitch envelope and sub-bass harmonics
-   */
   private tone(
     freq: number,
     type: OscillatorType,
@@ -131,11 +376,14 @@ class SoundEngine {
     gainVal: number,
     slideTo?: number,
     delay = 0,
-    withReverb = false
+    withReverb = false,
+    bus: BusKind = 'fx',
+    critical = false,
+    pan = 0
   ) {
     const ac = this.ensureCtx();
-    const bus = this.getBus();
-    if (!ac || !bus) return;
+    const out = this.getTargetBus(bus);
+    if (!ac || !out || !this.canAllocateVoice(critical)) return;
     try {
       const t0 = ac.currentTime + delay;
       const osc = ac.createOscillator();
@@ -146,11 +394,12 @@ class SoundEngine {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + duration);
       }
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(gainVal * 1.35, t0 + Math.min(0.008, duration * 0.15));
-      gain.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+      gain.gain.linearRampToValueAtTime(gainVal, t0 + Math.min(0.008, duration * 0.15));
+      gain.gain.exponentialRampToValueAtTime(0.0004, t0 + duration);
       osc.connect(gain);
-      gain.connect(bus);
+      this.connectWithOptionalPan(ac, gain, out, pan);
       if (withReverb) this.sendToReverb(gain);
+      this.trackVoice(osc);
       osc.start(t0);
       osc.stop(t0 + duration + 0.02);
     } catch {
@@ -158,13 +407,64 @@ class SoundEngine {
     }
   }
 
-  /**
-   * Seismic Sub-Bass Thump Generator (25Hz - 70Hz) for deep chest vibrations
-   */
-  private subBassPunch(startFreq = 65, endFreq = 24, duration = 0.22, gainVal = 0.35, delay = 0) {
+  private filteredTone(
+    freq: number,
+    type: OscillatorType,
+    duration: number,
+    gainVal: number,
+    cutoffStart: number,
+    cutoffEnd: number,
+    delay = 0,
+    bus: BusKind = 'clean',
+    withReverb = true,
+    critical = false,
+    pan = 0
+  ) {
     const ac = this.ensureCtx();
-    const bus = this.getBus();
-    if (!ac || !bus) return;
+    const out = this.getTargetBus(bus);
+    if (!ac || !out || !this.canAllocateVoice(critical)) return;
+    try {
+      const t0 = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const lp = ac.createBiquadFilter();
+      const gain = ac.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq), t0);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.max(60, cutoffStart), t0);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(60, cutoffEnd), t0 + duration);
+      lp.Q.setValueAtTime(1.4, t0);
+
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.linearRampToValueAtTime(gainVal, t0 + Math.min(0.014, duration * 0.2));
+      gain.gain.exponentialRampToValueAtTime(0.0004, t0 + duration);
+
+      osc.connect(lp);
+      lp.connect(gain);
+      this.connectWithOptionalPan(ac, gain, out, pan);
+      if (withReverb) this.sendToReverb(gain);
+      this.trackVoice(osc);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.025);
+    } catch {
+      // ignore
+    }
+  }
+
+  private subBassPunch(
+    startFreq = 66,
+    endFreq = 26,
+    duration = 0.2,
+    gainVal = 0.34,
+    delay = 0,
+    critical = false,
+    bus: BusKind = 'fx'
+  ) {
+    const ac = this.ensureCtx();
+    const out = this.getTargetBus(bus);
+    if (!ac || !out || !this.canAllocateVoice(critical)) return;
     try {
       const t0 = ac.currentTime + delay;
       const osc = ac.createOscillator();
@@ -172,12 +472,12 @@ class SoundEngine {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(startFreq, t0);
       osc.frequency.exponentialRampToValueAtTime(Math.max(18, endFreq), t0 + duration);
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(gainVal * 1.45, t0 + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0006, t0 + duration);
+      gain.gain.setValueAtTime(0.0005, t0);
+      gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t0 + duration);
       osc.connect(gain);
-      gain.connect(bus);
-      this.sendToReverb(gain);
+      gain.connect(out);
+      this.trackVoice(osc);
       osc.start(t0);
       osc.stop(t0 + duration + 0.02);
     } catch {
@@ -185,9 +485,6 @@ class SoundEngine {
     }
   }
 
-  /**
-   * Realistic Muzzle Crack / Noise Burst Generator
-   */
   private noise(
     duration: number,
     gainVal: number,
@@ -195,32 +492,37 @@ class SoundEngine {
     filterType: BiquadFilterType = 'bandpass',
     slideFreq?: number,
     delay = 0,
-    withReverb = true
+    withReverb = true,
+    bus: BusKind = 'fx',
+    critical = false,
+    pan = 0
   ) {
     const ac = this.ensureCtx();
-    const bus = this.getBus();
-    if (!ac || !bus || !this.noiseBuffer) return;
+    const out = this.getTargetBus(bus);
+    if (!ac || !out || !this.noiseBuffer || !this.canAllocateVoice(critical)) return;
     try {
       const t0 = ac.currentTime + delay;
       const src = ac.createBufferSource();
       src.buffer = this.noiseBuffer;
+
       const filter = ac.createBiquadFilter();
       filter.type = filterType;
       filter.frequency.setValueAtTime(filterFreq, t0);
       if (slideFreq) {
         filter.frequency.exponentialRampToValueAtTime(Math.max(40, slideFreq), t0 + duration);
       }
-      filter.Q.setValueAtTime(filterType === 'bandpass' ? 2.6 : 1.2, t0);
+      filter.Q.setValueAtTime(filterType === 'bandpass' ? 2.1 : 1.0, t0);
 
       const gain = ac.createGain();
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.linearRampToValueAtTime(gainVal * 1.35, t0 + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.0005, t0 + duration);
+      gain.gain.linearRampToValueAtTime(gainVal, t0 + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t0 + duration);
 
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(bus);
+      this.connectWithOptionalPan(ac, gain, out, pan);
       if (withReverb) this.sendToReverb(gain);
+      this.trackVoice(src);
       src.start(t0);
       src.stop(t0 + Math.min(1.18, duration));
     } catch {
@@ -228,315 +530,382 @@ class SoundEngine {
     }
   }
 
-  uiClick() {
-    this.tone(620, 'triangle', 0.045, 0.06, 920);
+  private jitter(base: number, spread = 0.03): number {
+    return base * (1 + (Math.random() * 2 - 1) * spread);
   }
 
-  /**
-   * REALISTIC AUTHENTIC GUNFIRE:
-   * Multi-layered physical acoustic profile:
-   * 1. Supersonic mechanical transient crack (high-pass snap)
-   * 2. Propellant explosive burst (resonant low-pass sweep)
-   * 3. Heavy Sub-Bass thump (sub 30Hz-70Hz sine)
-   * 4. Cavernous reverberation echo tail across the battlefield
-   */
-  gunShot(gunId: GunId) {
-    const now = performance.now();
-    if (now - this.lastShotAt < 34) return;
-    this.lastShotAt = now;
+  private stereoSpread(spread = 0.16): number {
+    return (Math.random() * 2 - 1) * spread;
+  }
 
-    // Foundation: Heavy Sub-Bass Punch on EVERY shot
-    this.subBassPunch(68, 26, 0.2, 0.28);
-    // Foundation: Supersonic Muzzle Crack
-    this.noise(0.04, 0.16, 4200, 'highpass', 1200, 0, false);
-    // Foundation: Main chamber explosion with echo
-    this.noise(0.18, 0.22, 1400, 'lowpass', 140, 0.003, true);
+  // ==================== UI & MENU FEEDBACK ====================
+
+  uiClick() {
+    this.tone(760, 'sine', 0.036, 0.068, 1140, 0, false, 'clean', true, -0.1);
+    this.tone(1520, 'triangle', 0.025, 0.024, 1880, 0.005, false, 'clean', true, 0.14);
+  }
+
+  equip() {
+    this.subBassPunch(95, 38, 0.09, 0.15, 0, true);
+    this.tone(523.25, 'triangle', 0.085, 0.095, 659.25, 0, true, 'clean', true, -0.25);
+    this.tone(1046.5, 'sine', 0.17, 0.1, 1318.5, 0.045, true, 'clean', true, 0.28);
+  }
+
+  uiError() {
+    this.tone(210, 'triangle', 0.08, 0.11, 165, 0, false, 'clean', true, -0.18);
+    this.tone(160, 'triangle', 0.12, 0.11, 118, 0.075, false, 'clean', true, 0.18);
+  }
+
+  forgeCrash() {
+    this.subBassPunch(84, 24, 0.22, 0.26, 0, true);
+    this.tone(260, 'sawtooth', 0.16, 0.14, 72, 0, true, 'fx', true, -0.22);
+    this.noise(0.18, 0.16, 1650, 'bandpass', 420, 0.01, true, 'fx', true, 0.22);
+  }
+
+  gachaTick() {
+    this.tone(this.jitter(980, 0.02), 'triangle', 0.026, 0.06, 1340, 0, false, 'clean', true, this.stereoSpread(0.24));
+  }
+
+  gachaWin(rare = false) {
+    this.sidechainDuck(0.32, 0.75);
+    this.subBassPunch(88, 28, 0.3, rare ? 0.36 : 0.24, 0, true);
+    const notes = rare ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [440, 554.37, 659.25, 880];
+    notes.forEach((n, idx) => {
+      const pan = -0.45 + (idx / Math.max(1, notes.length - 1)) * 0.9;
+      this.tone(n, 'triangle', 0.24, 0.115, n * 1.01, idx * 0.062, true, 'clean', true, pan);
+    });
+    if (rare) {
+      this.noise(0.3, 0.13, 4200, 'highpass', 1800, 0.05, true, 'clean', true, 0.15);
+    }
+  }
+
+  // ==================== WEAPONS (ALL 16 GUNS) ====================
+
+  gunShot(gunId: GunId, pan = 0) {
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastShotAt < 44) return;
+    this.lastShotAt = now;
+    const p = pan !== 0 ? Math.max(-0.75, Math.min(0.75, pan)) : this.stereoSpread(0.12);
 
     switch (gunId) {
       case 'pistol_silver':
-        // High caliber silver magnum: crisp supersonic crack + heavy chamber recoil
-        this.tone(420, 'sawtooth', 0.11, 0.16, 85, 0, true);
-        this.tone(190, 'square', 0.08, 0.12, 50, 0.005);
-        this.noise(0.12, 0.16, 2600, 'bandpass', 400, 0, true);
+        this.subBassPunch(76, 28, 0.16, 0.24);
+        this.tone(this.jitter(390), 'sawtooth', 0.09, 0.14, 88, 0, true, 'fx', false, p);
+        this.noise(0.08, 0.18, 2900, 'bandpass', 520, 0, true, 'fx', false, -p);
         break;
 
       case 'shotgun_storm':
-        // Colossal 5-barrel tactical shotgun: double-barrel cannon blast + earthquake sub-bass
-        this.subBassPunch(85, 20, 0.32, 0.42);
-        this.tone(135, 'sawtooth', 0.24, 0.26, 22, 0, true);
-        this.noise(0.28, 0.32, 950, 'lowpass', 85, 0, true);
-        this.noise(0.12, 0.22, 3800, 'highpass', 900, 0);
+        this.subBassPunch(90, 20, 0.28, 0.4);
+        this.tone(this.jitter(142), 'sawtooth', 0.2, 0.22, 24, 0, true, 'fx', false, p);
+        this.noise(0.24, 0.28, 1050, 'lowpass', 95, 0, true, 'fx', false, -0.2);
+        this.noise(0.09, 0.18, 4000, 'highpass', 1100, 0, false, 'fx', false, 0.25);
         break;
 
       case 'smg_viper':
-        // Rapid 9mm armor-piercing SMG: snappy military crack with sharp echo
-        this.tone(310, 'square', 0.07, 0.11, 110, 0);
-        this.noise(0.06, 0.12, 3200, 'bandpass', 600, 0, true);
+        this.subBassPunch(64, 30, 0.09, 0.16);
+        this.tone(this.jitter(325), 'square', 0.06, 0.095, 115, 0, false, 'fx', false, p);
+        this.noise(0.05, 0.13, 3400, 'bandpass', 700, 0, true, 'fx', false, -p);
         break;
 
       case 'gatling_vulcan':
-        // Heavy 6-barrel rotary minigun: terrifying military chaingun thumping staccato
-        this.subBassPunch(75, 28, 0.14, 0.3);
-        this.tone(220, 'sawtooth', 0.1, 0.18, 55, 0, true);
-        this.tone(140, 'square', 0.08, 0.14, 42, 0.003);
-        this.noise(0.08, 0.16, 1800, 'lowpass', 240, 0, true);
+        this.subBassPunch(78, 28, 0.11, 0.24);
+        this.tone(this.jitter(228), 'sawtooth', 0.08, 0.15, 62, 0, true, 'fx', false, p);
+        this.noise(0.065, 0.15, 2100, 'lowpass', 300, 0, true, 'fx', false, -p);
         break;
 
       case 'flame_blaster':
       case 'flamethrower_continuous':
-        // Pressurized napalm jet flame: massive combustive roaring whoosh
-        this.subBassPunch(55, 22, 0.25, 0.25);
-        this.noise(0.26, 0.24, 850, 'lowpass', 180, 0, true);
-        this.tone(120, 'sawtooth', 0.18, 0.14, 45, 0, true);
+        this.subBassPunch(58, 24, 0.2, 0.2);
+        this.noise(0.22, 0.2, 920, 'lowpass', 210, 0, true, 'fx', false, p);
+        this.tone(this.jitter(130), 'sawtooth', 0.15, 0.11, 48, 0, true, 'fx', false, -p);
         break;
 
       case 'plasma_cannon':
-        // High-voltage electromagnetic plasma blast: sci-fi charge crack + heavy thunder thud
-        this.subBassPunch(90, 24, 0.28, 0.38);
-        this.tone(960, 'sawtooth', 0.2, 0.18, 160, 0, true);
-        this.tone(1400, 'sine', 0.16, 0.14, 280, 0.005);
-        this.noise(0.2, 0.22, 3600, 'bandpass', 750, 0, true);
+        this.subBassPunch(94, 24, 0.25, 0.34);
+        this.tone(this.jitter(920), 'sawtooth', 0.18, 0.16, 170, 0, true, 'clean', false, -0.22);
+        this.tone(this.jitter(1440), 'sine', 0.14, 0.13, 320, 0.004, true, 'clean', false, 0.24);
+        this.noise(0.16, 0.18, 3600, 'bandpass', 780, 0, true, 'fx', false, p);
         break;
 
       case 'laser_cannon_super':
-        // Super Hyper Destruction Laser: blinding optical photon crackle + colossal quantum boom
-        this.subBassPunch(110, 20, 0.35, 0.45);
-        this.tone(1680, 'sawtooth', 0.24, 0.22, 180, 0, true);
-        this.tone(2400, 'sine', 0.18, 0.18, 360, 0.004);
-        this.noise(0.24, 0.25, 4800, 'bandpass', 1100, 0, true);
+        this.subBassPunch(108, 22, 0.3, 0.38);
+        this.tone(this.jitter(1720), 'sawtooth', 0.2, 0.18, 210, 0, true, 'clean', false, -0.25);
+        this.tone(this.jitter(2480), 'sine', 0.15, 0.15, 420, 0.004, true, 'clean', false, 0.25);
+        this.noise(0.19, 0.2, 4800, 'bandpass', 1200, 0, true, 'fx', false, p);
         break;
 
       case 'railgun_hyper':
-        // Hypersonic Railgun: Mach-7 sonic boom crack followed by deep seismic reverberation
-        this.subBassPunch(120, 22, 0.32, 0.42);
-        this.tone(1950, 'sawtooth', 0.22, 0.24, 140, 0, true);
-        this.noise(0.18, 0.26, 5200, 'highpass', 950, 0, true);
-        this.noise(0.26, 0.22, 1200, 'lowpass', 120, 0.02, true);
+        this.subBassPunch(122, 22, 0.28, 0.38);
+        this.tone(this.jitter(2020), 'sawtooth', 0.18, 0.2, 150, 0, true, 'clean', false, 0.2);
+        this.noise(0.14, 0.22, 5400, 'highpass', 1100, 0, true, 'fx', false, -0.28);
+        this.noise(0.22, 0.18, 1300, 'lowpass', 130, 0.015, true, 'fx', false, 0.28);
         break;
 
       case 'cryo_launcher':
-        // Permafrost Crystal Cannon: sub-zero shatter impact + deep air compression
-        this.subBassPunch(70, 24, 0.22, 0.3);
-        this.tone(1180, 'sine', 0.18, 0.14, 1800, 0, true);
-        this.noise(0.16, 0.18, 3800, 'bandpass', 1400, 0, true);
+        this.subBassPunch(72, 25, 0.2, 0.26);
+        this.tone(this.jitter(1240), 'sine', 0.16, 0.13, 1880, 0, true, 'clean', false, p);
+        this.noise(0.14, 0.15, 4000, 'bandpass', 1500, 0, true, 'fx', false, -p);
+        break;
+
+      case 'cryo_laser_beam':
+        this.subBassPunch(78, 24, 0.22, 0.26);
+        this.tone(this.jitter(1460), 'triangle', 0.18, 0.14, 2180, 0, true, 'clean', false, -0.26);
+        this.tone(this.jitter(720), 'sine', 0.16, 0.11, 480, 0.01, true, 'clean', false, 0.26);
+        this.noise(0.15, 0.14, 4600, 'bandpass', 1900, 0, true, 'fx', false, p);
         break;
 
       case 'homing_missile':
-        // Anti-armor guided rocket: rocket propellant roar + catastrophic launch tube slam
-        this.subBassPunch(95, 20, 0.34, 0.4);
-        this.noise(0.3, 0.25, 620, 'lowpass', 2400, 0, true);
-        this.tone(160, 'triangle', 0.2, 0.18, 480, 0.01, true);
+        this.subBassPunch(98, 20, 0.3, 0.36);
+        this.noise(0.26, 0.22, 680, 'lowpass', 2400, 0, true, 'fx', false, p);
+        this.tone(this.jitter(175), 'triangle', 0.18, 0.16, 480, 0.01, true, 'fx', false, -p);
         break;
 
       case 'tesla_coil':
-        // Megavolt Tesla Discharge: high-energy ion spark crack + electric humming thunder
-        this.subBassPunch(80, 24, 0.22, 0.3);
-        this.tone(1250, 'square', 0.16, 0.16, 2200, 0, true);
-        this.tone(620, 'sawtooth', 0.18, 0.14, 180, 0.008);
-        this.noise(0.12, 0.18, 5600, 'highpass', 2100, 0, true);
+        this.subBassPunch(80, 24, 0.2, 0.28);
+        this.tone(this.jitter(1280), 'square', 0.14, 0.12, 2240, 0, true, 'clean', false, -0.35);
+        this.tone(this.jitter(640), 'sawtooth', 0.15, 0.12, 190, 0.006, true, 'fx', false, 0.35);
+        this.noise(0.1, 0.16, 5600, 'highpass', 2200, 0, true, 'fx', false, p);
+        break;
+
+      case 'shock_baton':
+        this.subBassPunch(84, 28, 0.14, 0.22);
+        this.tone(this.jitter(820), 'square', 0.09, 0.11, 1520, 0, true, 'clean', false, -0.24);
+        this.noise(0.08, 0.14, 4200, 'highpass', 1800, 0, true, 'fx', false, 0.24);
+        break;
+
+      case 'void_katana':
+        this.subBassPunch(74, 22, 0.18, 0.26);
+        this.noise(0.14, 0.2, 4600, 'bandpass', 950, 0, true, 'fx', false, -0.35);
+        this.tone(this.jitter(620), 'sawtooth', 0.12, 0.14, 180, 0, true, 'fx', false, 0.3);
+        this.tone(this.jitter(1180), 'sine', 0.12, 0.1, 780, 0.01, true, 'clean', false, -0.15);
         break;
 
       case 'abyss_reaper_cannon':
-        // Cursed Dread Cannon of the Abyss Sovereign: apocalyptic 20Hz hell rumble + skull-shattering boom
-        this.subBassPunch(75, 18, 0.42, 0.52);
-        this.tone(62, 'sawtooth', 0.34, 0.32, 18, 0, true);
-        this.tone(260, 'square', 0.22, 0.22, 42, 0.005, true);
-        this.noise(0.32, 0.28, 1100, 'bandpass', 160, 0, true);
+        this.subBassPunch(78, 18, 0.38, 0.46);
+        this.tone(this.jitter(66), 'sawtooth', 0.3, 0.26, 19, 0, true, 'fx', false, -0.25);
+        this.tone(this.jitter(275), 'square', 0.18, 0.16, 45, 0.005, true, 'fx', false, 0.25);
+        this.noise(0.28, 0.24, 1150, 'bandpass', 175, 0, true, 'fx', false, p);
         break;
     }
   }
 
+  // ==================== COMBAT & SKILLS ====================
+
   spikeCrack() {
-    this.subBassPunch(60, 22, 0.14, 0.18);
-    this.tone(110, 'triangle', 0.09, 0.09, 42);
-    this.noise(0.09, 0.08, 620, 'lowpass');
+    this.subBassPunch(62, 22, 0.13, 0.18);
+    this.tone(115, 'triangle', 0.08, 0.09, 44, 0, false, 'fx', false, this.stereoSpread(0.3));
+    this.noise(0.08, 0.08, 660, 'lowpass', undefined, 0, true, 'fx', false, this.stereoSpread(0.3));
   }
 
   spikeWall() {
+    if (!this.enabled) return;
     const now = performance.now();
-    if (now - this.lastSpikeAt < 80) return;
+    if (now - this.lastSpikeAt < 95) return;
     this.lastSpikeAt = now;
-    this.subBassPunch(75, 20, 0.28, 0.32);
-    this.tone(130, 'sawtooth', 0.26, 0.18, 34, 0, true);
-    this.noise(0.28, 0.2, 920, 'bandpass', 2400, 0, true);
-    this.tone(360, 'triangle', 0.14, 0.1, 720, 0.02);
+    this.subBassPunch(75, 20, 0.26, 0.3);
+    this.tone(132, 'sawtooth', 0.24, 0.16, 36, 0, true, 'fx', false, -0.24);
+    this.noise(0.24, 0.18, 960, 'bandpass', 2400, 0, true, 'fx', false, 0.24);
+    this.tone(360, 'triangle', 0.13, 0.1, 720, 0.02, false, 'clean');
   }
 
   dash() {
-    this.subBassPunch(70, 30, 0.16, 0.22);
-    this.noise(0.16, 0.14, 2200, 'bandpass', 360, 0, true);
-    this.tone(420, 'sine', 0.14, 0.12, 880);
+    if (!this.enabled) return;
+    this.subBassPunch(72, 30, 0.15, 0.22);
+    this.noise(0.14, 0.14, 2400, 'bandpass', 380, 0, true, 'fx', false, -0.28);
+    this.tone(440, 'sine', 0.12, 0.12, 920, 0, false, 'clean', false, 0.28);
   }
 
   pickupExp() {
+    if (!this.enabled) return;
     const now = performance.now();
-    if (now - this.lastExpAt < 40) return;
+    if (now - this.lastExpAt < 55) return;
     this.lastExpAt = now;
-    this.tone(680, 'sine', 0.065, 0.05, 1100);
+    this.tone(this.jitter(760, 0.05), 'sine', 0.06, 0.048, 1180, 0, false, 'clean', false, this.stereoSpread(0.32));
   }
 
-  /**
-   * 5★ - 10★ High-Tier Skill Acquisition Fanfare (Heavy bass, majestic roaring brass chord)
-   */
   heavyTierSkill(starTier = 5) {
-    const scale = Math.min(2.0, 1 + (Math.max(5, starTier) - 5) * 0.15);
-    this.subBassPunch(80, 18, 0.6, 0.45 * scale);
-    this.tone(110, 'sawtooth', 0.45, 0.28 * scale, 24, 0, true);
-    this.tone(55, 'sine', 0.6, 0.32 * scale, 18, 0.01, true);
-    this.noise(0.42, 0.26 * scale, 1800, 'lowpass', 140, 0, true);
-    this.tone(220, 'sawtooth', 0.32, 0.16 * scale, 440, 0.03, true);
-    this.tone(329.6, 'square', 0.28, 0.12 * scale, 659.2, 0.07, true);
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastHeavySkillAt < 100) return;
+    this.lastHeavySkillAt = now;
+    const scale = Math.min(1.5, 1 + (Math.max(5, starTier) - 5) * 0.1);
+    this.sidechainDuck(0.45, 0.55);
+    this.subBassPunch(82, 18, 0.55, 0.4 * scale, 0, true);
+    this.tone(110, 'sawtooth', 0.4, 0.22 * scale, 26, 0, true, 'fx', true);
+    this.noise(0.36, 0.22 * scale, 1800, 'lowpass', 150, 0, true, 'fx', true);
+    this.tone(261.63, 'triangle', 0.28, 0.14 * scale, 523.25, 0.03, true, 'clean', true, -0.32);
+    this.tone(392.0, 'triangle', 0.28, 0.12 * scale, 783.99, 0.07, true, 'clean', true, 0.32);
     if (starTier >= 8) {
-      this.tone(523.25, 'triangle', 0.35, 0.16, 1046.5, 0.11, true);
-      this.noise(0.3, 0.18, 4200, 'bandpass', 850, 0.08, true);
+      this.tone(523.25, 'sine', 0.34, 0.15, 1046.5, 0.11, true, 'clean', true, -0.18);
+      this.noise(0.28, 0.15, 4400, 'bandpass', 900, 0.08, true, 'clean', true, 0.18);
     }
     if (starTier >= 10) {
-      this.tone(1318.5, 'sine', 0.52, 0.2, 1760, 0.16, true);
-      this.tone(65.4, 'sawtooth', 0.7, 0.35, 20, 0.2, true);
+      this.tone(1318.5, 'sine', 0.48, 0.18, 1760, 0.16, true, 'clean', true, 0);
     }
   }
 
-  /**
-   * CATASTROPHIC NUCLEAR DETONATION / GIGANTIC EXPLOSION:
-   * Super heavy, earth-shaking, reverberating explosion with sub-bass drop and rolling shockwave
-   */
   nukeBlast() {
-    this.subBassPunch(110, 16, 1.1, 0.65);
-    this.tone(85, 'sawtooth', 0.95, 0.42, 18, 0, true);
-    this.tone(42, 'sine', 1.2, 0.48, 16, 0.02, true);
-    this.noise(0.85, 0.45, 1800, 'lowpass', 70, 0, true);
-    this.noise(0.55, 0.32, 4500, 'bandpass', 320, 0.05, true);
-    this.tone(240, 'square', 0.4, 0.18, 35, 0.07, true);
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastNukeAt < 115) return;
+    this.lastNukeAt = now;
+    this.sidechainDuck(0.25, 0.9);
+    this.subBassPunch(112, 16, 1.0, 0.58, 0, true);
+    this.tone(86, 'sawtooth', 0.85, 0.34, 18, 0, true, 'fx', true);
+    this.noise(0.75, 0.38, 1700, 'lowpass', 72, 0, true, 'fx', true, -0.25);
+    this.noise(0.45, 0.24, 4200, 'bandpass', 320, 0.05, true, 'fx', true, 0.28);
+    this.tone(220, 'square', 0.34, 0.14, 36, 0.07, true, 'fx', true);
   }
 
-  explosion(scale = 1.0) {
-    this.subBassPunch(80, 20, 0.38 * scale, 0.38 * scale);
-    this.tone(115, 'sawtooth', 0.32 * scale, 0.25 * scale, 24, 0, true);
-    this.noise(0.35 * scale, 0.28 * scale, 1200, 'lowpass', 95, 0, true);
+  explosion(scale = 1.0, pan = 0) {
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastExplosionAt < 55 && scale <= 1.2) return;
+    this.lastExplosionAt = now;
+    const s = Math.min(1.6, Math.max(0.5, scale));
+    const p = pan !== 0 ? pan : this.stereoSpread(0.22);
+    this.subBassPunch(82, 20, 0.34 * s, 0.34 * s);
+    this.tone(this.jitter(115), 'sawtooth', 0.28 * s, 0.2 * s, 25, 0, true, 'fx', false, p);
+    this.noise(0.3 * s, 0.24 * s, 1250, 'lowpass', 98, 0, true, 'fx', false, -p);
   }
 
   sonicWave() {
-    this.subBassPunch(95, 22, 0.5, 0.4);
-    this.tone(210, 'sine', 0.48, 0.26, 42, 0, true);
-    this.tone(420, 'triangle', 0.42, 0.18, 85, 0.02, true);
-    this.noise(0.35, 0.2, 2200, 'bandpass', 280, 0, true);
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastWaveAt < 95) return;
+    this.lastWaveAt = now;
+    this.subBassPunch(95, 22, 0.45, 0.36);
+    this.tone(220, 'sine', 0.44, 0.22, 44, 0, true, 'clean', false, -0.35);
+    this.tone(440, 'triangle', 0.38, 0.15, 88, 0.02, true, 'clean', false, 0.35);
+    this.noise(0.32, 0.18, 2200, 'bandpass', 290, 0, true);
   }
 
   deathRayBeam() {
-    this.subBassPunch(85, 24, 0.55, 0.38);
-    this.tone(135, 'sawtooth', 0.52, 0.24, 55, 0, true);
-    this.tone(780, 'sawtooth', 0.45, 0.16, 240, 0.02, true);
-    this.noise(0.42, 0.18, 3600, 'bandpass', 1100, 0, true);
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastBeamAt < 100) return;
+    this.lastBeamAt = now;
+    this.subBassPunch(85, 24, 0.5, 0.34);
+    this.tone(135, 'sawtooth', 0.46, 0.2, 56, 0, true, 'fx', false, -0.24);
+    this.tone(780, 'triangle', 0.4, 0.14, 250, 0.02, true, 'clean', false, 0.24);
+    this.noise(0.36, 0.16, 3600, 'bandpass', 1100, 0, true);
   }
 
   abyssCast() {
-    this.subBassPunch(70, 16, 0.65, 0.46);
-    this.tone(58, 'sawtooth', 0.58, 0.28, 20, 0, true);
-    this.tone(145, 'square', 0.42, 0.18, 38, 0.04, true);
-    this.tone(480, 'triangle', 0.34, 0.12, 190, 0.08, true);
-    this.noise(0.38, 0.22, 1400, 'lowpass', 120, 0.02, true);
+    if (!this.enabled) return;
+    const now = performance.now();
+    if (now - this.lastNukeAt < 110) return;
+    this.lastNukeAt = now;
+    this.subBassPunch(72, 16, 0.6, 0.4, 0, true);
+    this.tone(60, 'sawtooth', 0.52, 0.22, 21, 0, true, 'fx', false, -0.28);
+    this.tone(148, 'square', 0.36, 0.14, 40, 0.04, true, 'fx', false, 0.28);
+    this.tone(480, 'triangle', 0.3, 0.11, 195, 0.08, true, 'clean');
+    this.noise(0.32, 0.18, 1400, 'lowpass', 120, 0.02, true);
   }
 
   gunShockwave() {
-    this.subBassPunch(85, 26, 0.22, 0.28);
-    this.tone(150, 'sine', 0.2, 0.18, 30, 0, true);
-    this.noise(0.16, 0.15, 1200, 'bandpass', 210, 0, true);
+    this.subBassPunch(85, 26, 0.2, 0.24);
+    this.tone(155, 'sine', 0.18, 0.16, 32, 0, true);
+    this.noise(0.14, 0.14, 1200, 'bandpass', 220, 0, true);
   }
 
   bossHealSound() {
-    // Divine/Dark Runic Healing Pulse
-    this.tone(330, 'triangle', 0.32, 0.14, 523, 0, true);
-    this.tone(523, 'sine', 0.45, 0.16, 784, 0.05, true);
-    this.tone(784, 'triangle', 0.52, 0.15, 1046, 0.1, true);
-    this.noise(0.25, 0.09, 2400, 'bandpass', 4800, 0, true);
+    this.tone(330, 'triangle', 0.3, 0.12, 523.25, 0, true, 'clean', true, -0.3);
+    this.tone(523.25, 'sine', 0.4, 0.14, 783.99, 0.05, true, 'clean', true, 0);
+    this.tone(783.99, 'triangle', 0.45, 0.13, 1046.5, 0.1, true, 'clean', true, 0.3);
+    this.noise(0.22, 0.08, 2400, 'bandpass', 4800, 0, true, 'clean', true);
   }
 
   hiHuHa() {
-    this.subBassPunch(110, 30, 0.35, 0.38);
-    this.tone(260, 'square', 0.28, 0.22, 180, 0, true);
-    this.tone(380, 'sawtooth', 0.25, 0.2, 280, 0.08, true);
-    this.tone(520, 'triangle', 0.3, 0.25, 340, 0.16, true);
-    this.noise(0.3, 0.18, 1200, 'bandpass', 600, 0, true);
+    this.subBassPunch(110, 30, 0.32, 0.34, 0, true);
+    this.tone(260, 'square', 0.24, 0.17, 180, 0, true, 'fx', false, -0.25);
+    this.tone(380, 'sawtooth', 0.22, 0.16, 280, 0.08, true, 'fx', false, 0.25);
+    this.tone(520, 'triangle', 0.26, 0.2, 340, 0.16, true, 'clean');
+    this.noise(0.26, 0.15, 1200, 'bandpass', 600, 0, true);
   }
 
   bossShieldSound() {
-    // Heavy metallic / energy shield activation
-    this.subBassPunch(95, 28, 0.3, 0.35);
-    this.tone(180, 'square', 0.28, 0.2, 520, 0, true);
-    this.tone(520, 'triangle', 0.35, 0.16, 1200, 0.04, true);
-    this.noise(0.2, 0.18, 3400, 'highpass', 900, 0, true);
+    this.subBassPunch(95, 28, 0.28, 0.32, 0, true);
+    this.tone(180, 'square', 0.26, 0.16, 520, 0, true, 'clean', true, -0.28);
+    this.tone(520, 'triangle', 0.32, 0.14, 1200, 0.04, true, 'clean', true, 0.28);
+    this.noise(0.18, 0.15, 3400, 'highpass', 900, 0, true);
   }
 
   bossDashSound() {
-    // Supersonic boss lunge
-    this.subBassPunch(90, 25, 0.35, 0.4);
-    this.noise(0.35, 0.28, 2600, 'bandpass', 320, 0, true);
-    this.tone(260, 'sawtooth', 0.28, 0.22, 60, 0, true);
+    this.subBassPunch(90, 25, 0.32, 0.36, 0, true);
+    this.noise(0.3, 0.24, 2600, 'bandpass', 320, 0, true, 'fx', false, -0.25);
+    this.tone(260, 'sawtooth', 0.24, 0.18, 60, 0, true, 'fx', false, 0.25);
   }
 
   boss10StarAura() {
-    // Cataclysmic 10★ Cosmic Chant / Apocalyptic hum
-    this.subBassPunch(115, 16, 1.2, 0.6);
-    this.tone(55, 'sawtooth', 0.9, 0.35, 22, 0, true);
-    this.tone(110, 'sine', 0.95, 0.3, 38, 0.05, true);
-    this.tone(440, 'triangle', 0.7, 0.18, 880, 0.1, true);
-    this.noise(0.8, 0.35, 1900, 'bandpass', 240, 0.02, true);
+    this.sidechainDuck(0.28, 0.9);
+    this.subBassPunch(115, 16, 1.05, 0.52, 0, true);
+    this.tone(55, 'sawtooth', 0.85, 0.28, 22, 0, true, 'fx', true, -0.2);
+    this.tone(110, 'sine', 0.9, 0.24, 38, 0.05, true, 'clean', true, 0.2);
+    this.tone(440, 'triangle', 0.65, 0.15, 880, 0.1, true, 'clean', true);
+    this.noise(0.7, 0.28, 1900, 'bandpass', 240, 0.02, true);
   }
 
   pickupSkill(starTier = 1) {
     if (starTier >= 5) {
       this.heavyTierSkill(starTier);
-      this.tone(523.25, 'triangle', 0.18, 0.12, 659.25, 0.02, true);
-      this.tone(783.99, 'triangle', 0.2, 0.13, 1046.5, 0.09, true);
-      this.tone(1046.5, 'sine', 0.32, 0.15, 1567.98, 0.16, true);
+      this.tone(523.25, 'triangle', 0.18, 0.12, 659.25, 0.02, true, 'clean', true, -0.32);
+      this.tone(783.99, 'triangle', 0.2, 0.13, 1046.5, 0.09, true, 'clean', true, 0);
+      this.tone(1046.5, 'sine', 0.32, 0.15, 1567.98, 0.16, true, 'clean', true, 0.32);
     } else if (starTier >= 3) {
-      this.subBassPunch(65, 30, 0.18, 0.18);
-      this.tone(440, 'triangle', 0.12, 0.09, 587, 0, true);
-      this.tone(659, 'triangle', 0.18, 0.095, 880, 0.065, true);
+      this.subBassPunch(65, 30, 0.18, 0.18, 0, true);
+      this.tone(440, 'triangle', 0.12, 0.09, 587, 0, true, 'clean', true, -0.22);
+      this.tone(659, 'triangle', 0.18, 0.095, 880, 0.065, true, 'clean', true, 0.22);
     } else {
-      this.tone(440, 'triangle', 0.11, 0.08, 660);
-      this.tone(660, 'triangle', 0.14, 0.08, 880, 0.065);
+      this.tone(440, 'triangle', 0.11, 0.08, 660, 0, false, 'clean', true, -0.15);
+      this.tone(660, 'triangle', 0.14, 0.08, 880, 0.065, false, 'clean', true, 0.15);
     }
   }
 
   levelUp() {
-    this.subBassPunch(70, 28, 0.3, 0.28);
-    this.tone(392, 'triangle', 0.12, 0.1, 440, 0, true);
-    this.tone(523.25, 'triangle', 0.14, 0.11, 587.33, 0.075, true);
-    this.tone(659.25, 'triangle', 0.16, 0.12, 783.99, 0.15, true);
-    this.tone(783.99, 'sine', 0.35, 0.15, 1046.5, 0.23, true);
+    this.sidechainDuck(0.35, 0.65);
+    this.subBassPunch(72, 28, 0.28, 0.26, 0, true);
+    this.tone(392, 'triangle', 0.12, 0.11, 440, 0, true, 'clean', true, -0.4);
+    this.tone(523.25, 'triangle', 0.14, 0.12, 587.33, 0.075, true, 'clean', true, -0.14);
+    this.tone(659.25, 'triangle', 0.16, 0.13, 783.99, 0.15, true, 'clean', true, 0.14);
+    this.tone(783.99, 'sine', 0.36, 0.16, 1046.5, 0.23, true, 'clean', true, 0.36);
   }
 
-  hitEnemy(isCrit = false) {
+  hitEnemy(isCrit = false, pan = 0) {
+    if (!this.enabled) return;
     const now = performance.now();
-    if (now - this.lastHitAt < 38) return;
+    if (now - this.lastHitAt < 48) return;
     this.lastHitAt = now;
+    const p = pan !== 0 ? pan : this.stereoSpread(0.28);
     if (isCrit) {
-      this.subBassPunch(60, 26, 0.1, 0.16);
-      this.tone(280, 'sawtooth', 0.08, 0.09, 95);
-      this.tone(1180, 'triangle', 0.08, 0.07, 1620);
+      this.subBassPunch(62, 26, 0.09, 0.14);
+      this.tone(this.jitter(290, 0.04), 'sawtooth', 0.075, 0.085, 95, 0, false, 'fx', false, p);
+      this.tone(this.jitter(1220, 0.04), 'triangle', 0.075, 0.068, 1660, 0, false, 'clean', false, -p);
     } else {
-      this.tone(195, 'sawtooth', 0.055, 0.05, 86);
+      this.tone(this.jitter(200, 0.05), 'triangle', 0.05, 0.052, 88, 0, false, 'fx', false, p);
     }
   }
 
   playerHurt() {
+    if (!this.enabled) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (now - this.lastHurtAt < 80) return;
+    if (now - this.lastHurtAt < 90) return;
     this.lastHurtAt = now;
-    this.subBassPunch(80, 24, 0.22, 0.26);
-    this.tone(160, 'sawtooth', 0.22, 0.16, 45, 0, true);
-    this.noise(0.18, 0.14, 480, 'lowpass');
+    this.subBassPunch(80, 24, 0.2, 0.24, 0, true);
+    this.tone(160, 'sawtooth', 0.2, 0.15, 45, 0, true, 'fx', true);
+    this.noise(0.16, 0.13, 480, 'lowpass', undefined, 0, false, 'fx', true);
   }
 
   playerDeathCharge() {
     this.stopBgm();
-    this.subBassPunch(85, 20, 0.9, 0.35);
-    this.tone(280, 'sine', 0.85, 0.12, 680, 0, true);
-    this.tone(420, 'triangle', 0.82, 0.08, 980, 0.04, true);
-    this.noise(0.8, 0.09, 1100, 'bandpass', 2600, 0.05, true);
-    this.tone(190, 'sawtooth', 0.65, 0.16, 560, 0.8, true);
-    this.tone(130, 'square', 0.62, 0.14, 55, 0.82, true);
+    if (!this.enabled) return;
+    this.subBassPunch(85, 20, 0.85, 0.34, 0, true);
+    this.tone(280, 'sine', 0.8, 0.12, 680, 0, true, 'clean', true, -0.25);
+    this.tone(420, 'triangle', 0.78, 0.08, 980, 0.04, true, 'clean', true, 0.25);
+    this.noise(0.75, 0.09, 1100, 'bandpass', 2600, 0.05, true, 'fx', true);
+    this.tone(190, 'sawtooth', 0.6, 0.15, 560, 0.78, true, 'fx', true);
+    this.tone(130, 'square', 0.58, 0.13, 55, 0.8, true, 'fx', true);
   }
 
   playerExplode() {
@@ -544,201 +913,317 @@ class SoundEngine {
   }
 
   upgrade() {
-    this.subBassPunch(65, 25, 0.2, 0.22);
-    this.tone(392, 'triangle', 0.12, 0.1, 523.25, 0, true);
-    this.tone(587.33, 'triangle', 0.14, 0.11, 783.99, 0.075, true);
-    this.tone(783.99, 'sine', 0.28, 0.13, 1046.5, 0.15, true);
+    if (!this.enabled) return;
+    this.subBassPunch(65, 25, 0.18, 0.2, 0, true);
+    this.tone(392, 'triangle', 0.12, 0.1, 523.25, 0, true, 'clean', true, -0.28);
+    this.tone(587.33, 'triangle', 0.14, 0.11, 783.99, 0.075, true, 'clean', true, 0);
+    this.tone(783.99, 'sine', 0.28, 0.14, 1046.5, 0.15, true, 'clean', true, 0.28);
   }
 
   specialSkill() {
-    this.subBassPunch(80, 22, 0.26, 0.3);
-    this.tone(240, 'sawtooth', 0.18, 0.14, 580, 0, true);
-    this.tone(480, 'triangle', 0.22, 0.12, 940, 0.055, true);
-    this.noise(0.2, 0.12, 1600, 'bandpass', 3200, 0, true);
+    if (!this.enabled) return;
+    this.subBassPunch(80, 22, 0.24, 0.28, 0, true);
+    this.tone(240, 'sawtooth', 0.16, 0.13, 580, 0, true, 'fx', false, -0.22);
+    this.tone(480, 'triangle', 0.2, 0.12, 940, 0.05, true, 'clean', false, 0.22);
+    this.noise(0.18, 0.11, 1600, 'bandpass', 3200, 0, true);
   }
 
   gunActiveSkill() {
-    this.subBassPunch(85, 24, 0.24, 0.32);
-    this.tone(340, 'square', 0.15, 0.12, 820, 0, true);
-    this.tone(680, 'sawtooth', 0.2, 0.11, 1380, 0.05, true);
-    this.noise(0.2, 0.12, 2400, 'bandpass', 950, 0, true);
+    if (!this.enabled) return;
+    this.subBassPunch(85, 24, 0.22, 0.28, 0, true);
+    this.tone(340, 'square', 0.14, 0.11, 820, 0, true, 'clean', false, -0.2);
+    this.tone(680, 'sawtooth', 0.18, 0.1, 1380, 0.045, true, 'fx', false, 0.2);
+    this.noise(0.18, 0.11, 2400, 'bandpass', 950, 0, true);
   }
 
-  soundFX(kind: 'laser' | 'dragon_roar' | 'hammer_smash' | string) {
+  soundFX(kind: 'laser' | 'dragon_roar' | 'hammer_smash' | 'explosion' | string) {
+    if (!this.enabled) return;
     if (kind === 'laser') {
-      this.tone(1480, 'sawtooth', 0.07, 0.08, 380, 0, true);
+      const now = performance.now();
+      if (now - this.lastLaserFxAt < 65) return;
+      this.lastLaserFxAt = now;
+      this.tone(this.jitter(1480), 'sawtooth', 0.07, 0.08, 380, 0, true, 'clean', false, this.stereoSpread(0.3));
       this.noise(0.05, 0.06, 4800, 'bandpass');
     } else if (kind === 'dragon_roar') {
       const now = performance.now();
       if (now - this.lastRoarAt < 120) return;
       this.lastRoarAt = now;
-      this.subBassPunch(95, 20, 0.42, 0.42);
-      this.tone(180, 'sawtooth', 0.35, 0.2, 55, 0, true);
-      this.noise(0.38, 0.22, 750, 'lowpass', 140, 0, true);
+      this.subBassPunch(95, 20, 0.42, 0.38, 0, true);
+      this.tone(180, 'sawtooth', 0.34, 0.18, 55, 0, true, 'fx', true, -0.2);
+      this.noise(0.36, 0.2, 750, 'lowpass', 140, 0, true, 'fx', true, 0.2);
     } else if (kind === 'hammer_smash') {
-      this.subBassPunch(80, 20, 0.26, 0.32);
-      this.tone(125, 'triangle', 0.16, 0.14, 38, 0, true);
-      this.noise(0.16, 0.15, 950, 'lowpass');
+      this.subBassPunch(80, 20, 0.24, 0.3, 0, true);
+      this.tone(125, 'triangle', 0.15, 0.13, 38, 0, true);
+      this.noise(0.15, 0.14, 950, 'lowpass');
+    } else if (kind === 'explosion') {
+      this.explosion(1.1);
     } else {
       this.specialSkill();
     }
   }
 
   bossSpawn() {
-    this.subBassPunch(110, 18, 0.85, 0.55);
-    this.tone(98, 'sawtooth', 0.48, 0.26, 45, 0, true);
-    this.tone(146.8, 'sawtooth', 0.45, 0.18, 72, 0.05, true);
-    this.noise(0.48, 0.25, 420, 'lowpass', 90, 0, true);
-    this.tone(82, 'sawtooth', 0.58, 0.24, 38, 0.26, true);
+    this.sidechainDuck(0.25, 1.0);
+    this.subBassPunch(110, 18, 0.85, 0.5, 0, true);
+    this.tone(98, 'sawtooth', 0.45, 0.22, 45, 0, true, 'fx', true, -0.25);
+    this.tone(146.8, 'sawtooth', 0.42, 0.16, 72, 0.05, true, 'fx', true, 0.25);
+    this.noise(0.45, 0.22, 420, 'lowpass', 90, 0, true, 'fx', true);
+    this.tone(82, 'sawtooth', 0.55, 0.2, 38, 0.26, true, 'fx', true);
   }
 
   /**
-   * Cảnh báo Boss chuyển Mạng 2: Âm trầm ngân dài, uy nghi, cùng 1 âm điệu duy nhất (C2 drone horn)
+   * Cảnh báo Boss chuyển Mạng 2: Âm trầm ngân dài, uy nghi, có quản lý voice & sidechain ducking
    */
   bossPhase2Alarm() {
     if (!this.enabled) return;
-    this.ensureCtx();
-    const ac = this.ctx;
-    const outNode = this.saturation || this.masterGain;
-    if (!ac || ac.state !== 'running' || !outNode) return;
+    const ac = this.ensureCtx();
+    const outNode = this.fxBus || this.sfxMasterGain || this.masterGain;
+    if (!ac || ac.state !== 'running' || !outNode || !this.canAllocateVoice(true)) return;
 
-    const now = ac.currentTime;
-    const dur = 3.15;
-    const f0 = 65.41; // C2 steady deep pitch
+    try {
+      this.sidechainDuck(0.2, 3.1);
+      const now = ac.currentTime;
+      const dur = 3.15;
+      const f0 = 65.41;
 
-    const lp = ac.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(240, now);
-    lp.frequency.linearRampToValueAtTime(520, now + 0.55);
-    lp.frequency.exponentialRampToValueAtTime(175, now + dur);
-    lp.Q.value = 3.2;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(240, now);
+      lp.frequency.linearRampToValueAtTime(520, now + 0.55);
+      lp.frequency.exponentialRampToValueAtTime(175, now + dur);
+      lp.Q.value = 3.0;
 
-    const masterEnv = ac.createGain();
-    masterEnv.gain.setValueAtTime(0.001, now);
-    masterEnv.gain.linearRampToValueAtTime(0.42, now + 0.16);
-    masterEnv.gain.setValueAtTime(0.4, now + 1.25);
-    masterEnv.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      const masterEnv = ac.createGain();
+      masterEnv.gain.setValueAtTime(0.001, now);
+      masterEnv.gain.linearRampToValueAtTime(0.38, now + 0.16);
+      masterEnv.gain.setValueAtTime(0.36, now + 1.25);
+      masterEnv.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    lp.connect(masterEnv);
-    masterEnv.connect(outNode);
-    if (this.reverbSendGain) masterEnv.connect(this.reverbSendGain);
+      lp.connect(masterEnv);
+      masterEnv.connect(outNode);
+      if (this.reverbSendGain) masterEnv.connect(this.reverbSendGain);
 
-    // Layer 1: Pure deep sub-bass fundamental (32.7Hz) & C2 core (65.41Hz)
-    const subOsc = ac.createOscillator();
-    subOsc.type = 'sine';
-    subOsc.frequency.setValueAtTime(f0 * 0.5, now);
-    const subG = ac.createGain();
-    subG.gain.value = 0.65;
-    subOsc.connect(subG);
-    subG.connect(masterEnv);
+      const subOsc = ac.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(f0 * 0.5, now);
+      const subG = ac.createGain();
+      subG.gain.value = 0.62;
+      subOsc.connect(subG);
+      subG.connect(masterEnv);
+      this.trackVoice(subOsc);
 
-    // Layer 2: Twin detuned dark-horn sawtooth oscillators locked on the exact same pitch
-    for (const detuneCents of [-5, 5]) {
-      const horn = ac.createOscillator();
-      horn.type = 'sawtooth';
-      horn.frequency.setValueAtTime(f0, now);
-      horn.detune.setValueAtTime(detuneCents, now);
-      const hg = ac.createGain();
-      hg.gain.value = 0.34;
-      horn.connect(hg);
-      hg.connect(lp);
-      horn.start(now);
-      horn.stop(now + dur + 0.05);
+      for (const detuneCents of [-6, 6]) {
+        const horn = ac.createOscillator();
+        horn.type = 'sawtooth';
+        horn.frequency.setValueAtTime(f0, now);
+        horn.detune.setValueAtTime(detuneCents, now);
+        const hg = ac.createGain();
+        hg.gain.value = 0.32;
+        horn.connect(hg);
+        this.connectWithOptionalPan(ac, hg, lp, detuneCents < 0 ? -0.35 : 0.35);
+        this.trackVoice(horn);
+        horn.start(now);
+        horn.stop(now + dur + 0.05);
+      }
+
+      const octOsc = ac.createOscillator();
+      octOsc.type = 'triangle';
+      octOsc.frequency.setValueAtTime(f0 * 2, now);
+      const octG = ac.createGain();
+      octG.gain.setValueAtTime(0.24, now);
+      octG.gain.exponentialRampToValueAtTime(0.07, now + dur);
+      octOsc.connect(octG);
+      octG.connect(lp);
+      this.trackVoice(octOsc);
+
+      const fifthOsc = ac.createOscillator();
+      fifthOsc.type = 'sine';
+      fifthOsc.frequency.setValueAtTime(f0 * 3, now);
+      const fifthG = ac.createGain();
+      fifthG.gain.setValueAtTime(0.11, now);
+      fifthG.gain.exponentialRampToValueAtTime(0.01, now + dur * 0.85);
+      fifthOsc.connect(fifthG);
+      fifthG.connect(lp);
+      this.trackVoice(fifthOsc);
+
+      const lfo = ac.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(3.2, now);
+      const lfoGain = ac.createGain();
+      lfoGain.gain.setValueAtTime(42, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(lp.frequency);
+      this.trackVoice(lfo);
+
+      subOsc.start(now);
+      subOsc.stop(now + dur + 0.05);
+      octOsc.start(now);
+      octOsc.stop(now + dur + 0.05);
+      fifthOsc.start(now);
+      fifthOsc.stop(now + dur + 0.05);
+      lfo.start(now);
+      lfo.stop(now + dur + 0.05);
+    } catch {
+      // ignore
     }
-
-    // Layer 3: Resonant octave + soft fifth overtone (130.81Hz & 196.0Hz) giving majestic war-horn sustain
-    const octOsc = ac.createOscillator();
-    octOsc.type = 'triangle';
-    octOsc.frequency.setValueAtTime(f0 * 2, now);
-    const octG = ac.createGain();
-    octG.gain.setValueAtTime(0.26, now);
-    octG.gain.exponentialRampToValueAtTime(0.08, now + dur);
-    octOsc.connect(octG);
-    octG.connect(lp);
-
-    const fifthOsc = ac.createOscillator();
-    fifthOsc.type = 'sine';
-    fifthOsc.frequency.setValueAtTime(f0 * 3, now);
-    const fifthG = ac.createGain();
-    fifthG.gain.setValueAtTime(0.12, now);
-    fifthG.gain.exponentialRampToValueAtTime(0.01, now + dur * 0.85);
-    fifthOsc.connect(fifthG);
-    fifthG.connect(lp);
-
-    // Subtle slow breathy pulse tremolo on the same single pitch
-    const lfo = ac.createOscillator();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(3.2, now);
-    const lfoGain = ac.createGain();
-    lfoGain.gain.setValueAtTime(45, now);
-    lfo.connect(lfoGain);
-    lfoGain.connect(lp.frequency);
-
-    subOsc.start(now);
-    subOsc.stop(now + dur + 0.05);
-    octOsc.start(now);
-    octOsc.stop(now + dur + 0.05);
-    fifthOsc.start(now);
-    fifthOsc.stop(now + dur + 0.05);
-    lfo.start(now);
-    lfo.stop(now + dur + 0.05);
   }
 
   /**
    * Bia mộ rơi đập xuống đất cực nặng & vỡ vụn đá
    */
   tombstoneSlam() {
-    // Massive earth-shaking sub-bass slam
-    this.subBassPunch(64, 14, 0.95, 0.88);
-    this.tone(92, 'triangle', 0.45, 0.42, 22, 0, true);
-    this.tone(58, 'sawtooth', 0.38, 0.28, 19, 0.01, true);
-    // Primary heavy granite smash
-    this.noise(0.42, 0.65, 360, 'lowpass', 95, 0, true);
-    // Sharp rock crack / shatter transients
-    this.noise(0.16, 0.48, 2200, 'bandpass', 620, 0, true);
-    this.noise(0.22, 0.36, 1350, 'bandpass', 380, 0.03, true);
-    // Secondary cracking & stone debris scatter
-    this.tone(185, 'square', 0.07, 0.14, 72, 0.02, false);
-    this.noise(0.18, 0.28, 1800, 'highpass', 740, 0.07, true);
-    this.noise(0.24, 0.22, 620, 'bandpass', 190, 0.14, true);
-    this.noise(0.22, 0.14, 980, 'bandpass', 260, 0.22, true);
+    this.sidechainDuck(0.35, 0.55);
+    this.subBassPunch(64, 14, 0.9, 0.72, 0, true);
+    this.tone(92, 'triangle', 0.42, 0.34, 22, 0, true, 'fx', true, -0.2);
+    this.tone(58, 'sawtooth', 0.35, 0.22, 19, 0.01, true, 'fx', true, 0.2);
+    this.noise(0.4, 0.52, 360, 'lowpass', 95, 0, true, 'fx', true);
+    this.noise(0.16, 0.4, 2200, 'bandpass', 620, 0, true, 'fx', true, -0.35);
+    this.noise(0.2, 0.3, 1350, 'bandpass', 380, 0.03, true, 'fx', true, 0.35);
+    this.tone(185, 'square', 0.07, 0.12, 72, 0.02, false, 'fx', true);
+    this.noise(0.18, 0.24, 1800, 'highpass', 740, 0.07, true, 'fx', true);
+    this.noise(0.22, 0.18, 620, 'bandpass', 190, 0.14, true, 'fx', true);
+  }
+
+  // ==================== ADAPTIVE 32-STEP DARK-FANTASY BGM ====================
+
+  private scheduleBgmStep(step: number, when: number) {
+    const ac = this.ctx;
+    if (!ac || !this.bgmBus || this.bgmVolume <= 0.005) return;
+    const delay = Math.max(0, when - ac.currentTime);
+    const mode = this.bgmMode;
+
+    // 32-step (4 bars of 8th notes): Am -> F -> G -> Em progression
+    const bassSeq = [
+      110.0, 110.0, 130.81, 110.0, 146.83, 130.81, 110.0, 98.0,
+      87.31, 87.31, 110.0, 130.81, 146.83, 130.81, 110.0, 87.31,
+      98.0, 98.0, 123.47, 146.83, 164.81, 146.83, 123.47, 98.0,
+      82.41, 82.41, 110.0, 123.47, 164.81, 146.83, 130.81, 98.0,
+    ];
+    const leadSeq = [
+      440, 0, 523.25, 0, 587.33, 659.25, 0, 523.25,
+      349.23, 0, 440, 0, 523.25, 587.33, 440, 0,
+      392.0, 0, 493.88, 0, 587.33, 659.25, 783.99, 587.33,
+      329.63, 0, 440, 493.88, 659.25, 587.33, 523.25, 493.88,
+    ];
+    const arpSeq = [
+      880, 1046.5, 1318.5, 1046.5, 880, 1046.5, 1318.5, 1567.98,
+      698.46, 880, 1046.5, 880, 698.46, 880, 1046.5, 1318.5,
+      783.99, 987.77, 1174.66, 987.77, 783.99, 987.77, 1174.66, 1567.98,
+      659.25, 783.99, 987.77, 1174.66, 1318.5, 1174.66, 987.77, 783.99,
+    ];
+    const padChords = [
+      [220.0, 261.63, 329.63], // Am
+      [174.61, 220.0, 261.63], // F
+      [196.0, 246.94, 293.66], // G
+      [164.81, 196.0, 246.94], // Em
+    ];
+
+    const idx = step % 32;
+    const bassF = bassSeq[idx];
+    const leadF = leadSeq[idx];
+
+    // Warm dark-synth bassline with intensity scaling during Boss / Phase 2
+    const bassCutoff = mode === 'phase2' ? 920 : mode === 'boss' ? 760 : 620;
+    const bassGain = mode === 'phase2' ? 0.05 : mode === 'boss' ? 0.042 : 0.036;
+    this.filteredTone(bassF, 'sawtooth', 0.17, bassGain, bassCutoff, 180, delay, 'bgm', false);
+    if (idx % 2 === 0 || mode !== 'normal') {
+      this.tone(bassF * 0.5, 'sine', 0.16, mode === 'phase2' ? 0.048 : 0.038, bassF * 0.49, delay, false, 'bgm');
+    }
+
+    // Tight rhythmic drum groove (intensifies on Boss / Phase 2)
+    if (idx % 4 === 0 || (mode === 'phase2' && idx % 8 === 6)) {
+      this.tone(mode === 'phase2' ? 116 : 106, 'sine', 0.095, mode === 'phase2' ? 0.068 : 0.056, 38, delay, false, 'bgm');
+    } else if (idx % 4 === 2) {
+      this.noise(0.068, mode === 'phase2' ? 0.028 : 0.021, 2300, 'bandpass', 920, delay, true, 'bgm');
+    }
+    if (idx % 2 === 1 || mode === 'phase2') {
+      this.noise(0.022, mode === 'phase2' ? 0.015 : 0.012, 6800, 'highpass', 5200, delay, false, 'bgm', false, idx % 2 === 0 ? -0.25 : 0.25);
+    }
+
+    // Atmospheric dark pad swell on bar downbeats
+    if (idx % 8 === 0) {
+      const chord = padChords[Math.floor(idx / 8) % padChords.length];
+      chord.forEach((note, nIdx) => {
+        const pan = nIdx === 0 ? -0.35 : nIdx === 2 ? 0.35 : 0;
+        this.filteredTone(
+          note,
+          mode === 'phase2' ? 'sawtooth' : 'triangle',
+          0.95,
+          mode === 'normal' ? 0.013 : 0.016,
+          mode === 'phase2' ? 980 : 780,
+          310,
+          delay,
+          'bgm',
+          true,
+          false,
+          pan
+        );
+      });
+    }
+
+    // Heroic melody lead (alternates gentle L/R stereo width)
+    if (leadF > 0) {
+      const leadPan = (idx % 4) < 2 ? -0.22 : 0.22;
+      this.filteredTone(
+        leadF,
+        mode === 'phase2' ? 'sawtooth' : 'triangle',
+        0.16,
+        mode === 'normal' ? 0.019 : 0.024,
+        2400,
+        960,
+        delay,
+        'bgm',
+        true,
+        false,
+        leadPan
+      );
+    }
+
+    // Boss & Phase 2 high-energy stereo dark bell arpeggio
+    if (mode !== 'normal' && (mode === 'phase2' || idx % 2 === 0)) {
+      const arpNote = arpSeq[idx];
+      const arpPan = idx % 2 === 0 ? -0.45 : 0.45;
+      this.filteredTone(
+        arpNote,
+        'triangle',
+        0.11,
+        mode === 'phase2' ? 0.014 : 0.01,
+        3200,
+        1200,
+        delay,
+        'bgm',
+        true,
+        false,
+        arpPan
+      );
+    }
   }
 
   startBgm() {
     if (!this.enabled) return;
-    this.ensureCtx();
-    if (this.bgmTimer !== null) return;
+    const ac = this.ensureCtx();
+    if (!ac || this.bgmTimer !== null) return;
 
-    // 136 BPM driving retro synth-action groove (16th notes ~ 110ms, 8th notes ~ 220ms)
-    const bassSeq = [110, 110, 130.8, 110, 146.8, 130.8, 98, 110, 110, 110, 164.8, 146.8, 130.8, 110, 98, 130.8];
-    const leadSeq = [440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25, 440, 0, 659.25, 783.99, 659.25, 587.33, 523.25, 392];
+    const eighthSec = 60 / 136 / 2; // 136 BPM 8th note (~0.2206s)
+    this.nextBgmNoteTime = ac.currentTime + 0.04;
 
     this.bgmTimer = window.setInterval(() => {
       if (!this.enabled) return;
-      const ac = this.ctx;
-      if (!ac || ac.state !== 'running') return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const audioCtx = this.ctx;
+      if (!audioCtx || audioCtx.state !== 'running') return;
 
-      const idx = this.bgmStep % bassSeq.length;
-      const bassF = bassSeq[idx];
-      const leadF = leadSeq[idx];
-
-      // Warm sub-bass pulse
-      this.tone(bassF, 'triangle', 0.16, 0.024, bassF * 0.94);
-
-      // Subtle kick on downbeats & crisp hat on offbeats
-      if (idx % 4 === 0) {
-        this.tone(92, 'sine', 0.08, 0.032, 36);
-      } else if (idx % 2 === 1) {
-        this.noise(0.025, 0.012, 5200, 'highpass');
+      // Recover smoothly if tab was backgrounded
+      if (this.nextBgmNoteTime < audioCtx.currentTime - 0.35) {
+        this.nextBgmNoteTime = audioCtx.currentTime + 0.04;
       }
 
-      // Heroic arpeggio lead
-      if (leadF > 0 && this.bgmStep % 2 === 0) {
-        this.tone(leadF, 'square', 0.12, 0.011, leadF * 1.005);
+      while (this.nextBgmNoteTime < audioCtx.currentTime + 0.12) {
+        this.scheduleBgmStep(this.bgmStep, this.nextBgmNoteTime);
+        this.nextBgmNoteTime += eighthSec;
+        this.bgmStep += 1;
       }
-
-      this.bgmStep += 1;
-    }, 215);
+    }, 45);
   }
 
   stopBgm() {

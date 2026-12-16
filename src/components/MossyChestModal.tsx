@@ -226,6 +226,17 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
   stateRef.current.clicks = clicks;
   stateRef.current.phase = phase;
 
+  useEffect(() => {
+    if (phase !== 'revealed') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, onClose]);
+
   const grantRewardToPlayer = (drop: GachaDrop) => {
     onUpdatePersist((prev) => {
       const nextUnlockedAtts = { ...(prev.unlockedAttachments || {}) };
@@ -300,7 +311,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
       const rolled = rollWeightedReward(persist);
       setReward(rolled);
       window.setTimeout(() => {
-        audioEngine.upgrade();
+        audioEngine.gachaWin(rolled.rarity === 'Cực Hiếm VIP');
         grantRewardToPlayer(rolled);
         setPhase('revealed');
         for (let k = 0; k < 42; k++) {
@@ -520,7 +531,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/82 backdrop-blur-md z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-xl pixel-panel p-5 sm:p-6 border border-[#51cf66]/45 flex flex-col gap-4">
+      <div className="w-full max-w-xl vip-glass-card p-5 sm:p-6 border border-[#51cf66]/45 flex flex-col gap-4">
         <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-3">
           <div>
             <div className="text-[11px] font-mono-num uppercase tracking-widest text-[#69db7c]">

@@ -1,7 +1,11 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
   GoogleAuthProvider,
+  inMemoryPersistence,
+  setPersistence,
   signInWithPopup,
   signOut as firebaseSignOut,
   User,
@@ -37,8 +41,22 @@ import { BiomeId, BossArmorId, GunId, HeroId, PersistentState, ShieldId, Vehicle
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+auth.languageCode = 'vi';
+
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+let authPersistenceReady: Promise<void> | null = null;
+function ensureAuthPersistence(): Promise<void> {
+  if (!authPersistenceReady) {
+    authPersistenceReady = setPersistence(auth, browserLocalPersistence)
+      .catch(() => setPersistence(auth, browserSessionPersistence))
+      .catch(() => setPersistence(auth, inMemoryPersistence))
+      .catch(() => undefined);
+  }
+  return authPersistenceReady;
+}
+void ensureAuthPersistence();
 
 export enum OperationType {
   CREATE = 'create',
@@ -64,6 +82,143 @@ export interface FirestoreErrorInfo {
       email?: string | null;
     }[];
   };
+}
+
+export interface GoogleAuthDiagnostics {
+  projectId: string;
+  authDomain: string;
+  databaseId: string;
+  currentOrigin: string;
+  currentHostname: string;
+  inIframe: boolean;
+  storageAvailable: boolean;
+  signedInEmail: string | null;
+  signedInUid: string | null;
+  emailVerified: boolean | null;
+}
+
+export function getGoogleAuthDiagnostics(): GoogleAuthDiagnostics {
+  let inIframe = false;
+  let storageAvailable = false;
+  let currentOrigin = '';
+  let currentHostname = '';
+  try {
+    currentOrigin = window.location.origin;
+    currentHostname = window.location.hostname;
+    inIframe = window.self !== window.top;
+  } catch {
+    inIframe = true;
+  }
+  try {
+    const k = '__lob_storage_probe__';
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    storageAvailable = true;
+  } catch {
+    storageAvailable = false;
+  }
+  return {
+    projectId: firebaseConfig.projectId,
+    authDomain: firebaseConfig.authDomain,
+    databaseId: firebaseConfig.firestoreDatabaseId,
+    currentOrigin,
+    currentHostname,
+    inIframe,
+    storageAvailable,
+    signedInEmail: auth.currentUser?.email || null,
+    signedInUid: auth.currentUser?.uid || null,
+    emailVerified: auth.currentUser ? auth.currentUser.emailVerified : null,
+  };
+}
+
+export function formatGoogleAuthError(err: unknown): { code: string; message: string; hint?: string } {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: string }).code || '') : '';
+  const rawMessage = err instanceof Error ? err.message : String(err || '');
+
+  // Check serialized FirestoreErrorInfo
+  if (rawMessage.startsWith('{') && rawMessage.includes('"operationType"')) {
+    try {
+      const parsed = JSON.parse(rawMessage) as FirestoreErrorInfo;
+      const errText = parsed.error || '';
+      if (errText.toLowerCase().includes('permission') || errText.includes('PERMISSION_DENIED')) {
+        return {
+          code: 'firestore/permission-denied',
+          message: `Lỗi quyền đồng bộ Cloud (${parsed.operationType} ${parsed.path || ''}).`,
+          hint: 'Hãy kiểm tra lại email Google đã xác minh hoặc nhấn Thử Lại / Chơi Trên Máy.',
+        };
+      }
+      if (errText.toLowerCase().includes('quota')) {
+        return {
+          code: 'firestore/quota-exceeded',
+          message: 'Máy chủ dữ liệu đang tạm quá tải (Quota exceeded).',
+          hint: 'Bạn vẫn có thể chơi ở chế độ Trên Máy và thử đồng bộ lại sau.',
+        };
+      }
+      return {
+        code: `firestore/${parsed.operationType}`,
+        message: `Lỗi đồng bộ dữ liệu (${parsed.operationType}): ${errText}`,
+      };
+    } catch {
+      // fall through
+    }
+  }
+
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+      return {
+        code,
+        message: 'Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất.',
+        hint: 'Nhấn lại nút Đăng Nhập Bằng Google và chọn tài khoản của bạn.',
+      };
+    case 'auth/cancelled-popup-request':
+      return {
+        code,
+        message: 'Yêu cầu đăng nhập trước đó đã bị hủy do mở cửa sổ trùng lặp.',
+        hint: 'Vui lòng chờ 1 giây rồi nhấn Đăng Nhập Bằng Google lại một lần.',
+      };
+    case 'auth/popup-blocked':
+      return {
+        code,
+        message: 'Trình duyệt đã chặn cửa sổ Popup đăng nhập Google.',
+        hint: 'Hãy cho phép Popup trên thanh địa chỉ trình duyệt hoặc mở game ở tab mới.',
+      };
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      return {
+        code,
+        message: `Tên miền "${host}" chưa được cấp quyền trong Firebase Authentication.`,
+        hint: 'Cần thêm tên miền này vào Authorized Domains trong Firebase Console, hoặc chọn tab Mật Khẩu / Trên Máy.',
+      };
+    }
+    case 'auth/operation-not-allowed':
+      return {
+        code,
+        message: 'Phương thức đăng nhập Google chưa được bật trong dự án Firebase.',
+        hint: 'Bật Google Provider trong Firebase Console -> Authentication -> Sign-in method.',
+      };
+    case 'auth/network-request-failed':
+      return {
+        code,
+        message: 'Lỗi kết nối mạng tới Google/Firebase. Hãy kiểm tra Wi-Fi hoặc VPN/chặn quảng cáo.',
+      };
+    case 'auth/web-storage-unsupported':
+      return {
+        code,
+        message: 'Trình duyệt đang chặn Cookie/Web Storage của bên thứ ba.',
+        hint: 'Hãy mở game ra tab mới hoặc bật Cookie bên thứ ba trong cài đặt trình duyệt.',
+      };
+    case 'auth/account-exists-with-different-credential':
+      return {
+        code,
+        message: 'Email này đã tồn tại với phương thức đăng nhập khác.',
+      };
+    default:
+      return {
+        code: code || 'auth/unknown',
+        message: rawMessage || 'Không thể đăng nhập tài khoản Google.',
+      };
+  }
 }
 
 export function handleFirestoreError(
@@ -103,10 +258,10 @@ async function testConnection() {
 }
 void testConnection();
 
-export function sanitizePersistentState(raw: unknown): PersistentState {
+function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): PersistentState {
   const base = structuredClone(DEFAULT_PERSISTENT_STATE);
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...base, lastGiftClaimAt: 0 };
+    return { ...base, lastGiftClaimAt: 0, accountSlots: {} };
   }
   const parsed = raw as Partial<PersistentState>;
   const objOrEmpty = <T extends object>(val: unknown): Partial<T> =>
@@ -114,6 +269,9 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
 
   const clampNum = (val: unknown, max: number, fallback = 0) =>
     typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(0, val)) : fallback;
+
+  const clampIntRange = (val: unknown, min: number, max: number, fallback: number) =>
+    typeof val === 'number' && Number.isFinite(val) ? Math.min(max, Math.max(min, Math.floor(val))) : fallback;
 
   const smokeColors = Array.isArray(parsed.darkCosmetics?.unlockedSmokeColors)
     ? parsed.darkCosmetics.unlockedSmokeColors
@@ -127,6 +285,37 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
     for (const [k, v] of Object.entries(rawMap).slice(0, maxKeys)) {
       if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
         out[k.slice(0, 40)] = Math.min(20, Math.floor(v));
+      }
+    }
+    return out;
+  };
+
+  const clampIntMap = (
+    baseMap: Record<string, number>,
+    val: unknown,
+    maxKeys: number,
+    maxVal = 9999
+  ): Record<string, number> => {
+    const merged: Record<string, unknown> = { ...baseMap, ...objOrEmpty<Record<string, unknown>>(val) };
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(merged).slice(0, maxKeys)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        out[k.slice(0, 40)] = Math.min(maxVal, Math.floor(v));
+      }
+    }
+    return out;
+  };
+
+  const clampMergedBoolMap = (
+    baseMap: Record<string, boolean>,
+    val: unknown,
+    maxKeys: number
+  ): Record<string, boolean> => {
+    const merged: Record<string, unknown> = { ...baseMap, ...objOrEmpty<Record<string, unknown>>(val) };
+    const out: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(merged).slice(0, maxKeys)) {
+      if (typeof v === 'boolean') {
+        out[k.slice(0, 60)] = v;
       }
     }
     return out;
@@ -165,6 +354,19 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
     return out;
   };
 
+  const sanitizeGunSlots = (val: unknown): Record<string, GunId[]> => {
+    const rawMap = objOrEmpty<Record<string, unknown>>(val);
+    const out: Record<string, GunId[]> = {};
+    for (const [k, v] of Object.entries(rawMap).slice(0, 30)) {
+      if (Array.isArray(v)) {
+        out[k.slice(0, 40)] = v
+          .filter((id): id is GunId => typeof id === 'string' && id.length <= 40)
+          .slice(0, 10);
+      }
+    }
+    return out;
+  };
+
   const cleanEquippedGunId: GunId | 'none' =
     parsed.equippedGunId === 'none'
       ? 'none'
@@ -173,6 +375,19 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
     parsed.mountedGunId === 'none' || (!parsed.mountedGunId && cleanEquippedGunId === 'none')
       ? 'none'
       : getGunById((parsed.mountedGunId || cleanEquippedGunId || 'pistol_silver') as GunId).id;
+
+  const cleanAccountSlots: Record<number, PersistentState> = {};
+  if (includeAccountSlots && parsed.accountSlots && typeof parsed.accountSlots === 'object') {
+    for (const [slotKey, slotVal] of Object.entries(parsed.accountSlots).slice(0, 10)) {
+      const numKey = Number(slotKey);
+      if (Number.isInteger(numKey) && numKey >= 1 && numKey <= 10 && slotVal && typeof slotVal === 'object') {
+        // Strip nested accountSlots inside saved slots to avoid exponential size blowup
+        const sanitizedSlot = sanitizeSingleState(slotVal, false);
+        sanitizedSlot.activeSaveSlot = numKey;
+        cleanAccountSlots[numKey] = sanitizedSlot;
+      }
+    }
+  }
 
   return {
     coins: clampNum(parsed.coins, 1_000_000_000_000, 0),
@@ -200,51 +415,37 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
     equippedArmorId: getBossArmorById(parsed.equippedArmorId as BossArmorId)?.id || 'none',
     armorFragments: clampNum(parsed.armorFragments, 1_000_000_000, 0),
     darkSteel: clampNum(parsed.darkSteel, 1_000_000_000, 0),
-    gunCounts: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.gunCounts)).reduce<Record<string, number>>(
-      (acc, [k, v]) => {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-          acc[k.slice(0, 40)] = Math.min(99, Math.floor(v));
-        }
-        return acc;
-      },
-      { ...base.gunCounts }
-    ),
-    unlockedGuns: { ...base.unlockedGuns, ...objOrEmpty(parsed.unlockedGuns) },
-    gunLevels: { ...base.gunLevels, ...objOrEmpty(parsed.gunLevels) },
-    gunStars: { ...base.gunStars, ...objOrEmpty(parsed.gunStars) },
-    gunSkillLevels: { ...base.gunSkillLevels, ...objOrEmpty(parsed.gunSkillLevels) },
-    unlockedVehicles: { ...base.unlockedVehicles, ...objOrEmpty(parsed.unlockedVehicles) },
-    vehicleLevels: { ...base.vehicleLevels, ...objOrEmpty(parsed.vehicleLevels) },
-    vehicleStars: { ...base.vehicleStars, ...objOrEmpty(parsed.vehicleStars) },
-    vehicleArmorLevels: { ...base.vehicleArmorLevels, ...objOrEmpty(parsed.vehicleArmorLevels) },
-    vehicleSpeedLevels: { ...base.vehicleSpeedLevels, ...objOrEmpty(parsed.vehicleSpeedLevels) },
-    vehicleSkillLevels: { ...base.vehicleSkillLevels, ...objOrEmpty(parsed.vehicleSkillLevels) },
-    unlockedVehicleAuxGuns: { ...base.unlockedVehicleAuxGuns, ...objOrEmpty(parsed.unlockedVehicleAuxGuns) },
-    vehicleAuxGunLevels: { ...base.vehicleAuxGunLevels, ...objOrEmpty(parsed.vehicleAuxGunLevels) },
-    unlockedShields: { ...base.unlockedShields, ...objOrEmpty(parsed.unlockedShields) },
-    shieldLevels: { ...base.shieldLevels, ...objOrEmpty(parsed.shieldLevels) },
-    shieldArmorLevels: { ...base.shieldArmorLevels, ...objOrEmpty(parsed.shieldArmorLevels) },
-    shieldHpLevels: { ...base.shieldHpLevels, ...objOrEmpty(parsed.shieldHpLevels) },
-    shieldReflectLevels: { ...base.shieldReflectLevels, ...objOrEmpty(parsed.shieldReflectLevels) },
-    unlockedArmors: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedArmors)).reduce<Record<string, boolean>>(
-      (acc, [k, v]) => {
-        if (typeof v === 'boolean') acc[k] = v;
-        return acc;
-      },
-      { ...base.unlockedArmors }
-    ),
+    gunCounts: clampIntMap(base.gunCounts, parsed.gunCounts, 30, 99),
+    unlockedGuns: clampMergedBoolMap(base.unlockedGuns, parsed.unlockedGuns, 30),
+    gunLevels: clampIntMap(base.gunLevels, parsed.gunLevels, 30, 999),
+    gunStars: clampIntMap(base.gunStars, parsed.gunStars, 30, 20),
+    gunSkillLevels: clampIntMap(base.gunSkillLevels, parsed.gunSkillLevels, 30, 99),
+    unlockedVehicles: clampMergedBoolMap(base.unlockedVehicles, parsed.unlockedVehicles, 30),
+    vehicleLevels: clampIntMap(base.vehicleLevels, parsed.vehicleLevels, 30, 999),
+    vehicleStars: clampIntMap(base.vehicleStars, parsed.vehicleStars, 30, 20),
+    vehicleArmorLevels: clampIntMap(base.vehicleArmorLevels, parsed.vehicleArmorLevels, 30, 999),
+    vehicleSpeedLevels: clampIntMap(base.vehicleSpeedLevels, parsed.vehicleSpeedLevels, 30, 999),
+    vehicleSkillLevels: clampIntMap(base.vehicleSkillLevels, parsed.vehicleSkillLevels, 30, 99),
+    unlockedVehicleAuxGuns: clampMergedBoolMap(base.unlockedVehicleAuxGuns, parsed.unlockedVehicleAuxGuns, 20),
+    vehicleAuxGunLevels: clampIntMap(base.vehicleAuxGunLevels, parsed.vehicleAuxGunLevels, 20, 999),
+    unlockedShields: clampMergedBoolMap(base.unlockedShields, parsed.unlockedShields, 20),
+    shieldLevels: clampIntMap(base.shieldLevels, parsed.shieldLevels, 20, 999),
+    shieldArmorLevels: clampIntMap(base.shieldArmorLevels, parsed.shieldArmorLevels, 20, 999),
+    shieldHpLevels: clampIntMap(base.shieldHpLevels, parsed.shieldHpLevels, 20, 999),
+    shieldReflectLevels: clampIntMap(base.shieldReflectLevels, parsed.shieldReflectLevels, 20, 999),
+    unlockedArmors: clampMergedBoolMap(base.unlockedArmors, parsed.unlockedArmors, 20),
     forgedGuns: clampForgeMap(parsed.forgedGuns, 30),
     forgedVehicles: clampForgeMap(parsed.forgedVehicles, 30),
     forgedShields: clampForgeMap(parsed.forgedShields, 20),
     forgedHeroes: clampForgeMap(parsed.forgedHeroes, 20),
-    unlockedHeroes: { ...base.unlockedHeroes, ...objOrEmpty(parsed.unlockedHeroes) },
-    heroStars: { ...base.heroStars, ...objOrEmpty(parsed.heroStars) },
+    unlockedHeroes: clampMergedBoolMap(base.unlockedHeroes, parsed.unlockedHeroes, 20),
+    heroStars: clampIntMap(base.heroStars, parsed.heroStars, 20, 20),
     selectedBiomeId: getBiomeById(parsed.selectedBiomeId as BiomeId).id,
-    biomeMasteryLevels: { ...base.biomeMasteryLevels, ...objOrEmpty(parsed.biomeMasteryLevels) },
+    biomeMasteryLevels: clampIntMap(base.biomeMasteryLevels, parsed.biomeMasteryLevels, 10, 999),
     lastGiftClaimAt: clampNum(parsed.lastGiftClaimAt, 9_999_999_999_999, 0),
     darkCosmetics: {
       exhaustColor:
-        typeof parsed.darkCosmetics?.exhaustColor === 'string' && parsed.darkCosmetics.exhaustColor.length <= 30
+        typeof parsed.darkCosmetics?.exhaustColor === 'string' && parsed.darkCosmetics.exhaustColor.length > 0 && parsed.darkCosmetics.exhaustColor.length <= 30
           ? parsed.darkCosmetics.exhaustColor
           : base.darkCosmetics.exhaustColor,
       unlockedSmokeColors: smokeColors.length > 0 ? smokeColors : ['none', 'crimson'],
@@ -265,28 +466,16 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
           : true,
     },
     soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
-    activeSaveSlot: clampNum(parsed.activeSaveSlot, 10, 1),
-    accountSlots: (parsed.accountSlots && typeof parsed.accountSlots === 'object' ? parsed.accountSlots : {}) as Record<number, PersistentState>,
-    vehicleGunSlots: (parsed.vehicleGunSlots && typeof parsed.vehicleGunSlots === 'object' ? parsed.vehicleGunSlots : {}) as Record<string, GunId[]>,
-    unlockedAttachments: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedAttachments)).reduce<Record<string, boolean>>(
-      (acc, [k, v]) => {
-        if (typeof v === 'boolean') acc[k] = v;
-        return acc;
-      },
-      { ...base.unlockedAttachments }
-    ),
-    equippedAttachments: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.equippedAttachments)).reduce<Record<string, boolean>>(
-      (acc, [k, v]) => {
-        if (typeof v === 'boolean') acc[k] = v;
-        return acc;
-      },
-      { ...base.equippedAttachments }
-    ),
-    attachmentLevels: clampForgeMap(parsed.attachmentLevels, 30),
+    activeSaveSlot: clampIntRange(parsed.activeSaveSlot, 1, 10, 1),
+    accountSlots: cleanAccountSlots,
+    vehicleGunSlots: sanitizeGunSlots(parsed.vehicleGunSlots),
+    unlockedAttachments: clampMergedBoolMap(base.unlockedAttachments, parsed.unlockedAttachments, 20),
+    equippedAttachments: clampMergedBoolMap(base.equippedAttachments, parsed.equippedAttachments, 20),
+    attachmentLevels: clampForgeMap(parsed.attachmentLevels, 20),
     mossyChestsOpened: clampNum(parsed.mossyChestsOpened, 1_000_000_000, 0),
     unlockedSkins: clampBoolMap(parsed.unlockedSkins, 60),
     equippedSkins: { ...base.equippedSkins, ...clampStrMap(parsed.equippedSkins, 20) },
-    unlockedGearSkins: clampBoolMap(parsed.unlockedGearSkins, 160),
+    unlockedGearSkins: clampBoolMap(parsed.unlockedGearSkins, 200),
     equippedVehicleSkins: { ...base.equippedVehicleSkins, ...clampStrMap(parsed.equippedVehicleSkins, 30) },
     equippedShieldSkins: { ...base.equippedShieldSkins, ...clampStrMap(parsed.equippedShieldSkins, 30) },
     equippedGunSkins: { ...base.equippedGunSkins, ...clampStrMap(parsed.equippedGunSkins, 40) },
@@ -296,21 +485,39 @@ export function sanitizePersistentState(raw: unknown): PersistentState {
   };
 }
 
+export function sanitizePersistentState(raw: unknown): PersistentState {
+  return sanitizeSingleState(raw, true);
+}
+
+let activeGoogleSignInPromise: Promise<User> | null = null;
 export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  if (activeGoogleSignInPromise) {
+    return activeGoogleSignInPromise;
+  }
+  activeGoogleSignInPromise = (async () => {
+    await ensureAuthPersistence();
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  })();
+  try {
+    return await activeGoogleSignInPromise;
+  } finally {
+    activeGoogleSignInPromise = null;
+  }
 }
 
 export async function signOutAccount(): Promise<void> {
   await firebaseSignOut(auth);
 }
 
-export async function ensureUserProfileAndLoadSave(user: User): Promise<PersistentState> {
+async function ensureUserDocExists(user: User): Promise<void> {
   const userPath = `users/${user.uid}`;
   const userRef = doc(db, 'users', user.uid);
-  const email = (user.email || `${user.uid}@user.local`).slice(0, 254);
-  const displayName = (user.displayName || email.split('@')[0] || 'Chiến Thần').slice(0, 100);
-  const photoURL = (user.photoURL || '').slice(0, 512);
+  const rawEmail = (user.email || `${user.uid}@user.local`).trim();
+  const email = (rawEmail.length >= 3 ? rawEmail : `${user.uid}@user.local`).slice(0, 254);
+  const rawName = (user.displayName || email.split('@')[0] || 'Chiến Thần').trim();
+  const displayName = (rawName.length >= 1 ? rawName : 'Chiến Thần').slice(0, 100);
+  const photoURL = (user.photoURL || '').trim().slice(0, 512);
 
   try {
     const userSnap = await getDoc(userRef);
@@ -341,6 +548,10 @@ export async function ensureUserProfileAndLoadSave(user: User): Promise<Persiste
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, userPath);
   }
+}
+
+export async function ensureUserProfileAndLoadSave(user: User): Promise<PersistentState> {
+  await ensureUserDocExists(user);
 
   const savePath = `users/${user.uid}/saves/main`;
   const saveRef = doc(db, 'users', user.uid, 'saves', 'main');
@@ -372,76 +583,99 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
   const saveRef = doc(db, 'users', uid, 'saves', 'main');
   const clean = sanitizePersistentState(state);
 
+  const mutableFields = {
+    coins: clean.coins,
+    diamonds: clean.diamonds,
+    gachaKeys: clean.gachaKeys,
+    gachaDailyDate: clean.gachaDailyDate,
+    gachaDailyCount: clean.gachaDailyCount,
+    skulls: clean.skulls,
+    darkCoins: clean.darkCoins,
+    bestTimeSec: clean.bestTimeSec,
+    bestKills: clean.bestKills,
+    selectedHeroId: clean.selectedHeroId,
+    equippedGunId: clean.equippedGunId,
+    secondaryGunId: clean.secondaryGunId,
+    equippedVehicleId: clean.equippedVehicleId,
+    mountedGunId: clean.mountedGunId,
+    vehicleAuxGunId: clean.vehicleAuxGunId,
+    equippedShieldId: clean.equippedShieldId,
+    equippedArmorId: clean.equippedArmorId,
+    armorFragments: clean.armorFragments,
+    darkSteel: clean.darkSteel,
+    gunCounts: clean.gunCounts,
+    unlockedGuns: clean.unlockedGuns,
+    gunLevels: clean.gunLevels,
+    gunStars: clean.gunStars,
+    gunSkillLevels: clean.gunSkillLevels,
+    unlockedVehicles: clean.unlockedVehicles,
+    vehicleLevels: clean.vehicleLevels,
+    vehicleStars: clean.vehicleStars,
+    vehicleArmorLevels: clean.vehicleArmorLevels,
+    vehicleSpeedLevels: clean.vehicleSpeedLevels,
+    vehicleSkillLevels: clean.vehicleSkillLevels,
+    unlockedVehicleAuxGuns: clean.unlockedVehicleAuxGuns,
+    vehicleAuxGunLevels: clean.vehicleAuxGunLevels,
+    unlockedShields: clean.unlockedShields,
+    shieldLevels: clean.shieldLevels,
+    shieldArmorLevels: clean.shieldArmorLevels,
+    shieldHpLevels: clean.shieldHpLevels,
+    shieldReflectLevels: clean.shieldReflectLevels,
+    unlockedArmors: clean.unlockedArmors,
+    forgedGuns: clean.forgedGuns,
+    forgedVehicles: clean.forgedVehicles,
+    forgedShields: clean.forgedShields,
+    forgedHeroes: clean.forgedHeroes,
+    unlockedHeroes: clean.unlockedHeroes,
+    heroStars: clean.heroStars,
+    selectedBiomeId: clean.selectedBiomeId,
+    biomeMasteryLevels: clean.biomeMasteryLevels,
+    lastGiftClaimAt: clean.lastGiftClaimAt ?? 0,
+    darkCosmetics: clean.darkCosmetics,
+    soundEnabled: clean.soundEnabled,
+    activeSaveSlot: clean.activeSaveSlot,
+    accountSlots: clean.accountSlots,
+    vehicleGunSlots: clean.vehicleGunSlots,
+    unlockedAttachments: clean.unlockedAttachments,
+    equippedAttachments: clean.equippedAttachments,
+    attachmentLevels: clean.attachmentLevels,
+    mossyChestsOpened: clean.mossyChestsOpened,
+    unlockedSkins: clean.unlockedSkins,
+    equippedSkins: clean.equippedSkins,
+    unlockedGearSkins: clean.unlockedGearSkins,
+    equippedVehicleSkins: clean.equippedVehicleSkins,
+    equippedShieldSkins: clean.equippedShieldSkins,
+    equippedGunSkins: clean.equippedGunSkins,
+    riskStatDeltas: clean.riskStatDeltas,
+    riskBonusSkills: clean.riskBonusSkills,
+    halfPowerItems: clean.halfPowerItems,
+    updatedAt: serverTimestamp(),
+  };
+
   try {
-    await updateDoc(saveRef, {
-      coins: clean.coins,
-      diamonds: clean.diamonds,
-      gachaKeys: clean.gachaKeys,
-      gachaDailyDate: clean.gachaDailyDate,
-      gachaDailyCount: clean.gachaDailyCount,
-      skulls: clean.skulls,
-      darkCoins: clean.darkCoins,
-      bestTimeSec: clean.bestTimeSec,
-      bestKills: clean.bestKills,
-      selectedHeroId: clean.selectedHeroId,
-      equippedGunId: clean.equippedGunId,
-      secondaryGunId: clean.secondaryGunId,
-      equippedVehicleId: clean.equippedVehicleId,
-      mountedGunId: clean.mountedGunId,
-      vehicleAuxGunId: clean.vehicleAuxGunId,
-      equippedShieldId: clean.equippedShieldId,
-      equippedArmorId: clean.equippedArmorId,
-      armorFragments: clean.armorFragments,
-      darkSteel: clean.darkSteel,
-      gunCounts: clean.gunCounts,
-      unlockedGuns: clean.unlockedGuns,
-      gunLevels: clean.gunLevels,
-      gunStars: clean.gunStars,
-      gunSkillLevels: clean.gunSkillLevels,
-      unlockedVehicles: clean.unlockedVehicles,
-      vehicleLevels: clean.vehicleLevels,
-      vehicleStars: clean.vehicleStars,
-      vehicleArmorLevels: clean.vehicleArmorLevels,
-      vehicleSpeedLevels: clean.vehicleSpeedLevels,
-      vehicleSkillLevels: clean.vehicleSkillLevels,
-      unlockedVehicleAuxGuns: clean.unlockedVehicleAuxGuns,
-      vehicleAuxGunLevels: clean.vehicleAuxGunLevels,
-      unlockedShields: clean.unlockedShields,
-      shieldLevels: clean.shieldLevels,
-      shieldArmorLevels: clean.shieldArmorLevels,
-      shieldHpLevels: clean.shieldHpLevels,
-      shieldReflectLevels: clean.shieldReflectLevels,
-      unlockedArmors: clean.unlockedArmors,
-      forgedGuns: clean.forgedGuns,
-      forgedVehicles: clean.forgedVehicles,
-      forgedShields: clean.forgedShields,
-      forgedHeroes: clean.forgedHeroes,
-      unlockedHeroes: clean.unlockedHeroes,
-      heroStars: clean.heroStars,
-      selectedBiomeId: clean.selectedBiomeId,
-      biomeMasteryLevels: clean.biomeMasteryLevels,
-      lastGiftClaimAt: clean.lastGiftClaimAt ?? 0,
-      darkCosmetics: clean.darkCosmetics,
-      soundEnabled: clean.soundEnabled,
-      activeSaveSlot: clean.activeSaveSlot,
-      accountSlots: clean.accountSlots,
-      vehicleGunSlots: clean.vehicleGunSlots,
-      unlockedAttachments: clean.unlockedAttachments,
-      equippedAttachments: clean.equippedAttachments,
-      attachmentLevels: clean.attachmentLevels,
-      mossyChestsOpened: clean.mossyChestsOpened,
-      unlockedSkins: clean.unlockedSkins,
-      equippedSkins: clean.equippedSkins,
-      unlockedGearSkins: clean.unlockedGearSkins,
-      equippedVehicleSkins: clean.equippedVehicleSkins,
-      equippedShieldSkins: clean.equippedShieldSkins,
-      equippedGunSkins: clean.equippedGunSkins,
-      riskStatDeltas: clean.riskStatDeltas,
-      riskBonusSkills: clean.riskBonusSkills,
-      halfPowerItems: clean.halfPowerItems,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(saveRef, mutableFields);
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: string }).code || '')
+        : '';
+    const msg = error instanceof Error ? error.message : '';
+    if (code === 'not-found' || msg.includes('No document to update')) {
+      try {
+        if (auth.currentUser && auth.currentUser.uid === uid) {
+          await ensureUserDocExists(auth.currentUser);
+        }
+        await setDoc(saveRef, {
+          ownerId: uid,
+          ...clean,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return;
+      } catch (createErr) {
+        handleFirestoreError(createErr, OperationType.CREATE, savePath);
+      }
+    }
     handleFirestoreError(error, OperationType.UPDATE, savePath);
   }
 }

@@ -61,6 +61,9 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
 
     let t = 0;
     let raf = 0;
@@ -68,10 +71,11 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
 
     const render = () => {
       t += 0.04;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
 
-      const grad = ctx.createRadialGradient(c.width / 2, c.height / 2, 6, c.width / 2, c.height / 2, 48);
+      const grad = ctx.createRadialGradient(width / 2, height / 2, 6, width / 2, height / 2, 48);
       grad.addColorStop(
         0,
         forgeLv > 0
@@ -82,14 +86,14 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
       );
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillRect(0, 0, width, height);
 
       const bob = Math.sin(t * 2.2) * 1.1;
       drawHeroSprite(
         ctx,
         heroId,
-        c.width / 2 + 2,
-        c.height / 2 + 5,
+        width / 2 + 2,
+        height / 2 + 5,
         scale,
         bob,
         facingX,
@@ -108,7 +112,7 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [heroId, stars, dir, scale, darkWings, darkAura, armorId, forgeLv, skinId]);
+  }, [heroId, stars, dir, scale, darkWings, darkAura, armorId, forgeLv, skinId, width, height]);
 
   return (
     <canvas
@@ -141,19 +145,23 @@ export const EnemyPreviewCanvas: React.FC<EnemyPreviewProps> = ({
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
     let t = 0;
     let raf = 0;
     const isBoss = archetype === 'boss';
 
     const render = () => {
       t += 0.045;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
 
       const dummy: EnemyEntity = {
         id: 1,
-        x: c.width / 2,
-        y: c.height / 2 + (isBoss ? 4 : 2),
+        x: width / 2,
+        y: height / 2 + (isBoss ? 4 : 2),
         facingX: 1,
         radius: isBoss ? 22 : 14,
         hp: 100,
@@ -178,9 +186,9 @@ export const EnemyPreviewCanvas: React.FC<EnemyPreviewProps> = ({
 
       ctx.save();
       if (isBoss) {
-        ctx.translate(c.width / 2, c.height / 2);
+        ctx.translate(width / 2, height / 2);
         ctx.scale(0.84, 0.84);
-        ctx.translate(-c.width / 2, -c.height / 2);
+        ctx.translate(-width / 2, -height / 2);
       }
       drawEnemySprite(ctx, dummy, t);
       ctx.restore();
@@ -190,7 +198,7 @@ export const EnemyPreviewCanvas: React.FC<EnemyPreviewProps> = ({
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [archetype, bossVariant]);
+  }, [archetype, bossVariant, width, height]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas" style={{ width, height }} />;
 };
@@ -220,15 +228,19 @@ export const GunPreviewCanvas: React.FC<GunPreviewProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
     let t = 0;
     let raf = 0;
 
     const render = () => {
       t += 0.05;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
       if (stars >= 1 || forgeLv > 0 || skinId !== 'default') {
-        const grad = ctx.createRadialGradient(c.width / 2, c.height / 2, 4, c.width / 2, c.height / 2, 52);
+        const grad = ctx.createRadialGradient(width / 2, height / 2, 4, width / 2, height / 2, 52);
         grad.addColorStop(
           0,
           forgeLv > 0
@@ -241,15 +253,15 @@ export const GunPreviewCanvas: React.FC<GunPreviewProps> = ({
         );
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillRect(0, 0, width, height);
       }
-      drawGunSprite(ctx, gunId, c.width / 2 - (stars >= 1 ? 3 : 0), c.height / 2 + 2, scale, 0, t, stars, forgeLv, skinId);
+      drawGunSprite(ctx, gunId, width / 2 - (stars >= 1 ? 3 : 0), height / 2 + 2, scale, 0, t, stars, forgeLv, skinId);
       raf = requestAnimationFrame(render);
     };
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [gunId, skinId, stars, forgeLv, scale]);
+  }, [gunId, skinId, stars, forgeLv, scale, width, height]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas" style={{ width, height }} />;
 };
@@ -306,16 +318,20 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
     let t = 0;
     let raf = 0;
     const facingX = dir === 'left' ? -1 : 1;
 
     const render = () => {
       t += 0.05;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
-      const cx = c.width / 2;
-      const cy = c.height / 2 + 10;
+      const cx = width / 2;
+      const cy = height / 2 + 10;
 
       if (attKey && equippedAttachments) {
         const attScale = Math.max(0.85, scale / 2.8);
@@ -346,7 +362,7 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
           const rx = Math.max(24, scale * (totalActive > 6 ? 12.5 : 8.5));
           const ry = Math.max(14, scale * (totalActive > 6 ? 6.8 : 4.8));
           const gx = dir === 'up' || dir === 'down'
-            ? cx + (orderIdx - (totalActive - 1) / 2) * Math.min(20, (c.width - 28) / Math.max(1, totalActive))
+            ? cx + (orderIdx - (totalActive - 1) / 2) * Math.min(20, (width - 28) / Math.max(1, totalActive))
             : cx + Math.cos(angleSpread) * rx;
           const gy = dir === 'up' || dir === 'down'
             ? cy - scale * 4.5 + (orderIdx % 2) * scale * 2.2
@@ -359,7 +375,7 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
         });
       } else if (mountedGunId) {
         const gx = dir === 'left' ? cx - 22 : dir === 'down' || dir === 'up' ? cx + 12 : cx + 22;
-        const gy = dir === 'down' ? c.height / 2 - 2 : dir === 'up' ? c.height / 2 - 12 : c.height / 2 - 8;
+        const gy = dir === 'down' ? height / 2 - 2 : dir === 'up' ? height / 2 - 12 : height / 2 - 8;
         ctx.save();
         ctx.translate(gx, gy);
         if (facingX < 0) ctx.scale(-1, 1);
@@ -371,7 +387,7 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [vehicleId, skinId, stars, forgeLv, dir, mountedGunId, mountedGunSkinId, mountedGunStars, slotKey, slotSkinKey, attKey, auxGunId, scale]);
+  }, [vehicleId, skinId, stars, forgeLv, dir, mountedGunId, mountedGunSkinId, mountedGunStars, slotKey, slotSkinKey, attKey, auxGunId, scale, width, height]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas" style={{ width, height }} />;
 };
@@ -399,15 +415,19 @@ export const ShieldPreviewCanvas: React.FC<ShieldPreviewProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
     let t = 0;
     let raf = 0;
 
     const render = () => {
       t += 0.05;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
       if (shieldId === 'ass_dark' || forgeLv > 0 || skinId !== 'default') {
-        const grad = ctx.createRadialGradient(c.width / 2, c.height / 2, 4, c.width / 2, c.height / 2, 36);
+        const grad = ctx.createRadialGradient(width / 2, height / 2, 4, width / 2, height / 2, 36);
         grad.addColorStop(
           0,
           shieldId === 'ass_dark'
@@ -420,15 +440,15 @@ export const ShieldPreviewCanvas: React.FC<ShieldPreviewProps> = ({
         );
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillRect(0, 0, width, height);
       }
-      drawShieldSprite(ctx, shieldId, c.width / 2, c.height / 2, scale, t, forgeLv, skinId);
+      drawShieldSprite(ctx, shieldId, width / 2, height / 2, scale, t, forgeLv, skinId);
       raf = requestAnimationFrame(render);
     };
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [shieldId, skinId, forgeLv, scale]);
+  }, [shieldId, skinId, forgeLv, scale, width, height]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas" style={{ width, height }} />;
 };
@@ -491,13 +511,19 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const lw = 220;
+    const lh = 124;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(lw * dpr);
+    c.height = Math.round(lh * dpr);
     let frame = 0;
     let raf = 0;
     const facingX = dir === 'left' ? -1 : 1;
 
     const draw = () => {
       frame += 0.08;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, lw, lh);
       ctx.imageSmoothingEnabled = false;
       const bob = Math.sin(frame * 1.8) * 1.2;
 
@@ -505,8 +531,8 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
         drawHeroSprite(
           ctx,
           heroId,
-          c.width / 2,
-          c.height / 2 - 10,
+          lw / 2,
+          lh / 2 - 10,
           2.5,
           bob,
           1,
@@ -520,36 +546,36 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           heroForgeLv,
           skinId
         );
-        drawVehicleSprite(ctx, vehicleId, c.width / 2, c.height / 2 + 18, 2.85, 1, frame, 'down', vehicleStars, false, vehForgeLv, vehicleSkinId);
+        drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, frame, 'down', vehicleStars, false, vehForgeLv, vehicleSkinId);
         if (gunId && gunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 + 10, c.height / 2 + 12 + bob * 0.4);
+          ctx.translate(lw / 2 + 10, lh / 2 + 12 + bob * 0.4);
           ctx.rotate(Math.PI * 0.2);
           drawGunSprite(ctx, gunId, 0, 0, 1.65, 0, frame, gunStars, gunForgeLv, gunSkinId);
           ctx.restore();
         }
         if (secondaryGunId && secondaryGunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 - 12, c.height / 2 + 10 + bob * 0.4);
+          ctx.translate(lw / 2 - 12, lh / 2 + 10 + bob * 0.4);
           ctx.scale(-1, 1);
           ctx.rotate(Math.PI * 0.2);
           drawGunSprite(ctx, secondaryGunId, 0, 0, 1.55, 0, frame, secondaryGunStars, gunForgeLv, secondaryGunSkinId);
           ctx.restore();
         }
         if (shieldId && shieldId !== 'none') {
-          drawShieldSprite(ctx, shieldId, c.width / 2 - 22, c.height / 2 + 2 + bob * 0.4, 1.65, frame, shieldForgeLv, shieldSkinId);
+          drawShieldSprite(ctx, shieldId, lw / 2 - 22, lh / 2 + 2 + bob * 0.4, 1.65, frame, shieldForgeLv, shieldSkinId);
         }
       } else if (dir === 'up') {
         if (gunId && gunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 + 10, c.height / 2 - 4 + bob * 0.4);
+          ctx.translate(lw / 2 + 10, lh / 2 - 4 + bob * 0.4);
           ctx.rotate(-Math.PI * 0.35);
           drawGunSprite(ctx, gunId, 0, 0, 1.6, 0, frame, gunStars, gunForgeLv, gunSkinId);
           ctx.restore();
         }
         if (secondaryGunId && secondaryGunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 - 12, c.height / 2 - 6 + bob * 0.4);
+          ctx.translate(lw / 2 - 12, lh / 2 - 6 + bob * 0.4);
           ctx.scale(-1, 1);
           ctx.rotate(-Math.PI * 0.35);
           drawGunSprite(ctx, secondaryGunId, 0, 0, 1.5, 0, frame, secondaryGunStars, gunForgeLv, secondaryGunSkinId);
@@ -558,8 +584,8 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
         drawHeroSprite(
           ctx,
           heroId,
-          c.width / 2,
-          c.height / 2 - 8,
+          lw / 2,
+          lh / 2 - 8,
           2.5,
           bob,
           1,
@@ -573,13 +599,13 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           heroForgeLv,
           skinId
         );
-        drawVehicleSprite(ctx, vehicleId, c.width / 2, c.height / 2 + 18, 2.85, 1, frame, 'up', vehicleStars, false, vehForgeLv, vehicleSkinId);
+        drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, frame, 'up', vehicleStars, false, vehForgeLv, vehicleSkinId);
       } else {
         drawHeroSprite(
           ctx,
           heroId,
-          c.width / 2 - facingX * 3,
-          c.height / 2 - 6,
+          lw / 2 - facingX * 3,
+          lh / 2 - 6,
           2.55,
           bob,
           facingX,
@@ -593,13 +619,13 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           heroForgeLv,
           skinId
         );
-        drawVehicleSprite(ctx, vehicleId, c.width / 2, c.height / 2 + 20, 2.85, facingX, frame, dir, vehicleStars, false, vehForgeLv, vehicleSkinId);
+        drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 20, 2.85, facingX, frame, dir, vehicleStars, false, vehForgeLv, vehicleSkinId);
         if (auxGunId && auxGunId !== 'none') {
           drawVehicleAuxTurret(
             ctx,
             auxGunId,
-            c.width / 2 - facingX * 10,
-            c.height / 2 + 10,
+            lw / 2 - facingX * 10,
+            lh / 2 + 10,
             1.7,
             facingX < 0 ? Math.PI : 0,
             frame
@@ -607,14 +633,14 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
         }
         if (secondaryGunId && secondaryGunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 + facingX * 16, c.height / 2 - 10 + bob * 0.5);
+          ctx.translate(lw / 2 + facingX * 16, lh / 2 - 10 + bob * 0.5);
           if (facingX < 0) ctx.scale(-1, 1);
           drawGunSprite(ctx, secondaryGunId, 0, 0, 1.55, 0, frame, secondaryGunStars, gunForgeLv, secondaryGunSkinId);
           ctx.restore();
         }
         if (gunId && gunId !== 'none') {
           ctx.save();
-          ctx.translate(c.width / 2 + facingX * 24, c.height / 2 + 4 + bob * 0.5);
+          ctx.translate(lw / 2 + facingX * 24, lh / 2 + 4 + bob * 0.5);
           if (facingX < 0) ctx.scale(-1, 1);
           drawGunSprite(ctx, gunId, 0, 0, 1.75, 0, frame, gunStars, gunForgeLv, gunSkinId);
           ctx.restore();
@@ -623,8 +649,8 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           drawShieldSprite(
             ctx,
             shieldId,
-            c.width / 2 - facingX * 24,
-            c.height / 2 - 4 + bob * 0.5,
+            lw / 2 - facingX * 24,
+            lh / 2 - 4 + bob * 0.5,
             1.75,
             frame,
             shieldForgeLv,
@@ -1188,6 +1214,9 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = Math.round(width * dpr);
+    c.height = Math.round(height * dpr);
 
     let t = 0;
     let raf = 0;
@@ -1195,11 +1224,12 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
 
     const render = () => {
       t += 0.05;
-      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = false;
 
-      const cx = c.width / 2;
-      const cy = c.height / 2 + 16;
+      const cx = width / 2;
+      const cy = height / 2 + 16;
       const bob = Math.sin(t * 2.4) * 2.5;
 
       // Pedestal spotlight floor

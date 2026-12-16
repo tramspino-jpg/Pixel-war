@@ -21,6 +21,85 @@ function hash2D(x: number, y: number): number {
 
 const biome1KPatternCache: Partial<Record<BiomeId, CanvasPattern | null>> = {};
 
+interface BgGradientCacheEntry {
+  ctx: CanvasRenderingContext2D;
+  viewW: number;
+  viewH: number;
+  biomeId: BiomeId;
+  waveBucket: number;
+  hellSky?: CanvasGradient;
+  sunGrad?: CanvasGradient;
+  auroraGrad?: CanvasGradient;
+  vig?: CanvasGradient;
+}
+let bgGradCache: BgGradientCacheEntry | null = null;
+
+function getCachedBgGradients(
+  ctx: CanvasRenderingContext2D,
+  biomeId: BiomeId,
+  viewW: number,
+  viewH: number,
+  wave: number,
+  vigColor: string
+) {
+  const waveBucket = Math.min(9, Math.max(0, wave - 1));
+  if (
+    bgGradCache &&
+    bgGradCache.ctx === ctx &&
+    bgGradCache.biomeId === biomeId &&
+    bgGradCache.viewW === viewW &&
+    bgGradCache.viewH === viewH &&
+    bgGradCache.waveBucket === waveBucket
+  ) {
+    return bgGradCache;
+  }
+
+  const entry: BgGradientCacheEntry = { ctx, viewW, viewH, biomeId, waveBucket };
+
+  if (biomeId === 'inferno') {
+    const hellSky = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
+    hellSky.addColorStop(0, 'rgba(255, 35, 0, 0.34)');
+    hellSky.addColorStop(0.5, 'rgba(180, 20, 20, 0.14)');
+    hellSky.addColorStop(1, 'rgba(255, 45, 0, 0)');
+    entry.hellSky = hellSky;
+  } else if (biomeId === 'ice') {
+    const auroraGrad = ctx.createLinearGradient(0, 0, viewW, viewH * 0.34);
+    auroraGrad.addColorStop(0, 'rgba(56, 217, 169, 0.22)');
+    auroraGrad.addColorStop(0.5, 'rgba(116, 192, 252, 0.28)');
+    auroraGrad.addColorStop(1, 'rgba(177, 151, 252, 0.24)');
+    entry.auroraGrad = auroraGrad;
+  } else if (biomeId === 'desert') {
+    const sunGrad = ctx.createRadialGradient(
+      viewW * 0.88,
+      viewH * 0.08,
+      12,
+      viewW * 0.88,
+      viewH * 0.08,
+      Math.max(viewW, viewH) * 0.7
+    );
+    sunGrad.addColorStop(0, 'rgba(255, 243, 191, 0.48)');
+    sunGrad.addColorStop(0.28, 'rgba(255, 212, 59, 0.18)');
+    sunGrad.addColorStop(1, 'rgba(255, 192, 0, 0)');
+    entry.sunGrad = sunGrad;
+  }
+
+  const waveHeat = Math.min(0.14, waveBucket * 0.015);
+  const vig = ctx.createRadialGradient(
+    viewW / 2,
+    viewH / 2,
+    Math.min(viewW, viewH) * 0.28,
+    viewW / 2,
+    viewH / 2,
+    Math.max(viewW, viewH) * 0.72
+  );
+  vig.addColorStop(0, `rgba(0, 0, 0, ${waveHeat * 0.2})`);
+  vig.addColorStop(1, vigColor);
+  entry.vig = vig;
+
+  bgGradCache = entry;
+  return entry;
+}
+
 function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): CanvasPattern | null {
   if (biome1KPatternCache[biomeId] !== undefined) {
     return biome1KPatternCache[biomeId] || null;
@@ -44,44 +123,62 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
   octx.fillStyle = pal[0];
   octx.fillRect(0, 0, size, size);
 
-  // Subtle 1K high-definition stone/ice/coral/sand micro-tiles & grain
+  // Subtle 1K high-definition stone/ice/coral/sand micro-tiles, bevel highlights & depth shadows
   const cell = 16;
   for (let gx = 0; gx < size; gx += cell) {
     for (let gy = 0; gy < size; gy += cell) {
       const r = hash2D(gx * 3 + 11, gy * 5 + 23);
       octx.fillStyle = r < 0.35 ? pal[0] : r < 0.72 ? pal[1] : pal[2];
       octx.fillRect(gx, gy, cell, cell);
-      if (r > 0.78) {
+      // Crisp micro-bevel top highlight & bottom shade for tactile terrain depth
+      if (r > 0.56) {
         octx.fillStyle =
           biomeId === 'inferno'
-            ? 'rgba(255, 100, 40, 0.08)'
+            ? 'rgba(255, 110, 48, 0.09)'
             : biomeId === 'ice'
-            ? 'rgba(210, 240, 255, 0.10)'
+            ? 'rgba(220, 245, 255, 0.13)'
             : biomeId === 'ocean'
-            ? 'rgba(56, 217, 169, 0.08)'
-            : 'rgba(255, 224, 102, 0.09)';
-        octx.fillRect(gx + 2, gy + 2, 6, 4);
+            ? 'rgba(72, 230, 185, 0.1)'
+            : 'rgba(255, 228, 120, 0.11)';
+        octx.fillRect(gx + 1, gy + 1, cell - 3, 2);
+        octx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        octx.fillRect(gx + 1, gy + cell - 2, cell - 2, 2);
+      }
+      if (r > 0.8) {
+        octx.fillStyle =
+          biomeId === 'inferno'
+            ? 'rgba(255, 130, 50, 0.12)'
+            : biomeId === 'ice'
+            ? 'rgba(235, 250, 255, 0.16)'
+            : biomeId === 'ocean'
+            ? 'rgba(102, 232, 210, 0.12)'
+            : 'rgba(255, 232, 130, 0.12)';
+        octx.fillRect(gx + 3, gy + 4, 6, 4);
       }
     }
   }
 
-  // Crisp 1K geological fractures / ripples / veins
+  // Crisp 1K geological fractures / ripples / veins with recessed edge contrast
   octx.lineWidth = 1.5;
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 180; i++) {
     const sx = hash2D(i * 19, 3) * size;
     const sy = hash2D(i * 37, 9) * size;
     octx.strokeStyle =
       biomeId === 'inferno'
         ? i % 4 === 0
-          ? 'rgba(255, 90, 25, 0.24)'
-          : 'rgba(0, 0, 0, 0.28)'
+          ? 'rgba(255, 96, 30, 0.28)'
+          : 'rgba(0, 0, 0, 0.34)'
         : biomeId === 'ice'
         ? i % 3 === 0
-          ? 'rgba(230, 248, 255, 0.28)'
-          : 'rgba(65, 145, 220, 0.22)'
+          ? 'rgba(235, 250, 255, 0.34)'
+          : 'rgba(65, 145, 220, 0.26)'
         : biomeId === 'ocean'
-        ? 'rgba(102, 217, 232, 0.16)'
-        : 'rgba(255, 212, 59, 0.14)';
+        ? i % 3 === 0
+          ? 'rgba(150, 242, 215, 0.2)'
+          : 'rgba(6, 22, 34, 0.26)'
+        : i % 3 === 0
+        ? 'rgba(255, 220, 90, 0.18)'
+        : 'rgba(42, 24, 8, 0.22)';
     octx.beginPath();
     octx.moveTo(sx, sy);
     let cx = sx;
@@ -94,20 +191,20 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
     octx.stroke();
   }
 
-  // Fine 1K mineral speckles
-  for (let i = 0; i < 1400; i++) {
+  // Fine 1K mineral speckles & specular flecks
+  for (let i = 0; i < 1600; i++) {
     const px = Math.floor(hash2D(i * 7, 13) * size);
     const py = Math.floor(hash2D(i * 11, 29) * size);
     octx.fillStyle =
       i % 5 === 0
         ? biomeId === 'inferno'
-          ? 'rgba(255, 180, 60, 0.22)'
+          ? 'rgba(255, 190, 75, 0.26)'
           : biomeId === 'ice'
-          ? 'rgba(255, 255, 255, 0.32)'
+          ? 'rgba(255, 255, 255, 0.38)'
           : biomeId === 'ocean'
-          ? 'rgba(150, 242, 215, 0.24)'
-          : 'rgba(255, 236, 153, 0.22)'
-        : 'rgba(0, 0, 0, 0.18)';
+          ? 'rgba(150, 242, 215, 0.28)'
+          : 'rgba(255, 236, 153, 0.26)'
+        : 'rgba(0, 0, 0, 0.2)';
     octx.fillRect(px, py, 2, 2);
   }
 
@@ -329,11 +426,14 @@ export function drawWorldBackground(
           ctx.fillRect(tx + 40 - flow, ty + 29, 14, 5);
         } else if (r3 > 0.55) {
           const lavaGlow = 0.52 + 0.42 * Math.sin(elapsed * 3.8 + col * 1.3 + row * 0.9);
-          ctx.fillStyle = `rgba(255, 68, 0, ${lavaGlow})`;
+          ctx.globalAlpha = lavaGlow;
+          ctx.fillStyle = '#ff4400';
           ctx.fillRect(tx + 12, ty + 24, 24, 4);
           ctx.fillRect(tx + 30, ty + 28, 16, 4);
-          ctx.fillStyle = `rgba(255, 224, 102, ${lavaGlow * 0.92})`;
+          ctx.globalAlpha = lavaGlow * 0.92;
+          ctx.fillStyle = '#ffe066';
           ctx.fillRect(tx + 16, ty + 25, 12, 2);
+          ctx.globalAlpha = 1;
         }
         // Đất bốc khói (Volcanic Smoke Vent)
         if (r1 > 0.86) {
@@ -341,10 +441,12 @@ export function drawWorldBackground(
           const smokeAlpha = Math.max(0, 0.58 - smokeLift / 52);
           ctx.fillStyle = '#14080a';
           ctx.fillRect(tx + 22, ty + 38, 14, 7);
-          ctx.fillStyle = `rgba(110, 75, 80, ${smokeAlpha.toFixed(2)})`;
+          ctx.globalAlpha = smokeAlpha;
+          ctx.fillStyle = '#6e4b50';
           ctx.beginPath();
           ctx.arc(tx + 29 + Math.sin(elapsed * 2 + col) * 4, ty + 35 - smokeLift, 7 + smokeLift * 0.22, 0, Math.PI * 2);
           ctx.fill();
+          ctx.globalAlpha = 1;
         }
         // Trụ Đá Obsidian Khắc Ấn Ký Rực Lửa
         if (r3 > 0.94 && !isLavaRiver) {
@@ -353,11 +455,13 @@ export function drawWorldBackground(
           ctx.fillRect(tx + 22, ty + 14, 16, 30);
           ctx.fillStyle = '#2d1218';
           ctx.fillRect(tx + 24, ty + 16, 12, 26);
-          ctx.fillStyle = `rgba(255, 77, 79, ${runePulse.toFixed(2)})`;
+          ctx.globalAlpha = runePulse;
+          ctx.fillStyle = '#ff4d4f';
           ctx.fillRect(tx + 28, ty + 20, 4, 8);
           ctx.fillRect(tx + 26, ty + 31, 8, 3);
-          ctx.fillStyle = `rgba(255, 212, 59, ${runePulse.toFixed(2)})`;
+          ctx.fillStyle = '#ffd43b';
           ctx.fillRect(tx + 29, ty + 22, 2, 4);
+          ctx.globalAlpha = 1;
         } else if (r1 < 0.14) {
           ctx.fillStyle = '#ff4d4f';
           ctx.fillRect(tx + 42, ty + 14, 5, 12);
@@ -447,9 +551,11 @@ export function drawWorldBackground(
       } else if (biomeId === 'ocean') {
         // Đáy biển đầy nước + Rong biển + San hô đủ màu + Đàn cá bơi + Sao biển phát sáng
         const caustic = 0.12 + 0.1 * Math.sin(elapsed * 2.2 + col * 0.9 - row * 0.7);
-        ctx.fillStyle = `rgba(102, 217, 232, ${caustic.toFixed(2)})`;
+        ctx.globalAlpha = caustic;
+        ctx.fillStyle = '#66d9e8';
         ctx.fillRect(tx + 6, ty + 10, 48, 6);
         ctx.fillRect(tx + 12, ty + 36, 40, 5);
+        ctx.globalAlpha = 1;
 
         if (r2 < 0.28) {
           ctx.fillStyle = pal.patchA;
@@ -550,47 +656,43 @@ export function drawWorldBackground(
   ctx.restore();
 
   // === WEATHER & SPECIAL AMBIENT CREATURES/OBJECTS (SCREEN-SPACE PARALLAX) ===
+  const cachedGrads = getCachedBgGradients(ctx, biomeId, viewW, viewH, wave, pal.vigColor);
   ctx.save();
   if (biomeId === 'inferno') {
     // Bầu trời địa ngục rực đỏ cam + khói & tàn lửa bay lên
-    const hellSky = ctx.createLinearGradient(0, 0, 0, viewH * 0.45);
-    hellSky.addColorStop(0, 'rgba(255, 35, 0, 0.34)');
-    hellSky.addColorStop(0.5, 'rgba(180, 20, 20, 0.14)');
-    hellSky.addColorStop(1, 'rgba(255, 45, 0, 0)');
-    ctx.fillStyle = hellSky;
-    ctx.fillRect(0, 0, viewW, viewH * 0.45);
+    if (cachedGrads.hellSky) {
+      ctx.fillStyle = cachedGrads.hellSky;
+      ctx.fillRect(0, 0, viewW, viewH * 0.45);
+    }
 
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 36; i++) {
       const seedX = hash2D(i * 13, 97);
       const seedY = hash2D(i * 29, 53);
       const px = ((seedX * viewW * 1.4 - camPlayerX * 0.25 + elapsed * (22 + (i % 5) * 6)) % viewW + viewW) % viewW;
       const py = ((seedY * viewH * 1.4 - camPlayerY * 0.25 - elapsed * (28 + (i % 4) * 7)) % viewH + viewH) % viewH;
       ctx.globalAlpha = 0.45 + 0.42 * Math.sin(elapsed * 4.5 + i);
       ctx.fillStyle = i % 3 === 0 ? '#ffe066' : i % 2 === 0 ? '#ff6b00' : '#ff2a4b';
-      ctx.beginPath();
-      ctx.arc(px, py, i % 4 === 0 ? 3.5 : 2.1, 0, Math.PI * 2);
-      ctx.fill();
+      const sz = i % 4 === 0 ? 5 : 3.5;
+      ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
     }
   } else if (biomeId === 'ice') {
     // Cực Quang Bắc Cực (Aurora Borealis) + Tuyết rơi dày đặc
-    const aurora = ctx.createLinearGradient(0, 0, viewW, viewH * 0.34);
-    const shiftA = 0.5 + 0.5 * Math.sin(elapsed * 0.7);
-    aurora.addColorStop(0, `rgba(56, 217, 169, ${(0.12 + shiftA * 0.1).toFixed(2)})`);
-    aurora.addColorStop(0.5, 'rgba(116, 192, 252, 0.26)');
-    aurora.addColorStop(1, `rgba(177, 151, 252, ${(0.14 + (1 - shiftA) * 0.1).toFixed(2)})`);
-    ctx.fillStyle = aurora;
-    ctx.fillRect(0, 0, viewW, viewH * 0.36);
+    if (cachedGrads.auroraGrad) {
+      ctx.globalAlpha = 0.76 + 0.24 * Math.sin(elapsed * 0.7);
+      ctx.fillStyle = cachedGrads.auroraGrad;
+      ctx.fillRect(0, 0, viewW, viewH * 0.36);
+      ctx.globalAlpha = 1;
+    }
 
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 48; i++) {
       const seedX = hash2D(i * 17, 31);
       const seedY = hash2D(i * 41, 79);
       const px = ((seedX * viewW * 1.4 - camPlayerX * 0.25 + elapsed * (28 + (i % 4) * 8) + Math.sin(elapsed * 2 + i) * 14) % viewW + viewW) % viewW;
       const py = ((seedY * viewH * 1.4 - camPlayerY * 0.25 + elapsed * (56 + (i % 6) * 10)) % viewH + viewH) % viewH;
       ctx.globalAlpha = i % 3 === 0 ? 0.88 : 0.62;
       ctx.fillStyle = i % 4 === 0 ? '#a5f3fc' : '#ffffff';
-      ctx.beginPath();
-      ctx.arc(px, py, i % 5 === 0 ? 3.8 : i % 2 === 0 ? 2.5 : 1.7, 0, Math.PI * 2);
-      ctx.fill();
+      const sz = i % 5 === 0 ? 5.5 : i % 2 === 0 ? 4 : 3;
+      ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
     }
   } else if (biomeId === 'ocean') {
     // Dưới biển đầy nước xanh ngọc + tia nắng xuyên nước + Sứa phát quang + bọt khí
@@ -644,12 +746,10 @@ export function drawWorldBackground(
     }
   } else {
     // Sa mạc: Thời tiết mùa hè trời nắng chói + Bụi cỏ khô lăn + Cát bay + Ảo ảnh nhiệt
-    const sunGrad = ctx.createRadialGradient(viewW * 0.88, viewH * 0.08, 12, viewW * 0.88, viewH * 0.08, Math.max(viewW, viewH) * 0.7);
-    sunGrad.addColorStop(0, 'rgba(255, 243, 191, 0.48)');
-    sunGrad.addColorStop(0.28, 'rgba(255, 212, 59, 0.18)');
-    sunGrad.addColorStop(1, 'rgba(255, 192, 0, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, viewW, viewH);
+    if (cachedGrads.sunGrad) {
+      ctx.fillStyle = cachedGrads.sunGrad;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
 
     // Tia nắng mùa hè chói chang
     for (let s = 0; s < 4; s++) {
@@ -691,7 +791,7 @@ export function drawWorldBackground(
     }
 
     // Hạt cát vàng bay theo gió
-    for (let i = 0; i < 38; i++) {
+    for (let i = 0; i < 32; i++) {
       const seedX = hash2D(i * 13, 97);
       const seedY = hash2D(i * 29, 53);
       const px = ((seedX * viewW * 1.4 - camPlayerX * 0.25 + elapsed * (85 + (i % 6) * 16)) % viewW + viewW) % viewW;
@@ -703,24 +803,539 @@ export function drawWorldBackground(
   }
   ctx.restore();
 
-  // Wave Escalation Tint + Atmospheric Vignette
-  const waveHeat = Math.min(0.14, (wave - 1) * 0.015);
-  const vig = ctx.createRadialGradient(
-    viewW / 2,
-    viewH / 2,
-    Math.min(viewW, viewH) * 0.28,
-    viewW / 2,
-    viewH / 2,
-    Math.max(viewW, viewH) * 0.72
-  );
-  vig.addColorStop(0, `rgba(0, 0, 0, ${waveHeat * 0.2})`);
-  vig.addColorStop(1, pal.vigColor);
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, viewW, viewH);
+  // Wave Escalation Tint + Cached Atmospheric Vignette
+  if (cachedGrads.vig) {
+    ctx.fillStyle = cachedGrads.vig;
+    ctx.fillRect(0, 0, viewW, viewH);
+  }
+}
+
+// ===== 4X HI-RES PIXEL ART ENGINE (SUPER-CRISP GEAR & VEHICLES) =====
+interface HiResSpan {
+  r: number;
+  c0: number;
+  c1: number;
+  ch: string;
+}
+
+interface CompiledHiResSprite {
+  w: number;
+  h: number;
+  spans: HiResSpan[];
+}
+
+const shadeColorCache = new Map<string, string>();
+
+function shadeHexColor(hex: string, factor: number): string {
+  const key = `${hex}_${factor}`;
+  const hit = shadeColorCache.get(key);
+  if (hit) return hit;
+
+  let r = 128;
+  let g = 128;
+  let b = 128;
+  if (hex.startsWith('#')) {
+    const clean = hex.length === 4
+      ? `${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`
+      : hex.slice(1, 7);
+    const num = parseInt(clean, 16);
+    if (!Number.isNaN(num)) {
+      r = (num >> 16) & 255;
+      g = (num >> 8) & 255;
+      b = num & 255;
+    }
+  }
+  if (factor >= 0) {
+    r = Math.round(r + (255 - r) * factor);
+    g = Math.round(g + (255 - g) * factor);
+    b = Math.round(b + (255 - b) * factor);
+  } else {
+    const f = 1 + factor;
+    r = Math.round(r * f);
+    g = Math.round(g * f);
+    b = Math.round(b * f);
+  }
+  r = Math.max(0, Math.min(255, r));
+  g = Math.max(0, Math.min(255, g));
+  b = Math.max(0, Math.min(255, b));
+  const out = `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+  shadeColorCache.set(key, out);
+  return out;
+}
+
+const hiResGearCache = new Map<string, CompiledHiResSprite>();
+
+function compileHiResGearGrid(
+  cacheKey: string,
+  baseRows: string[],
+  kind: 'veh_side' | 'veh_front' | 'veh_back' | 'gun' | 'shield' | 'boss',
+  id: string
+): CompiledHiResSprite {
+  const cached = hiResGearCache.get(cacheKey);
+  if (cached) return cached;
+
+  const bh = baseRows.length;
+  const bw = baseRows[0].length;
+  const hw = bw * 2;
+  const hh = bh * 2;
+  const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
+
+  const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? baseRows[r][c] : '.');
+  const isSolid = (ch: string) => ch !== '.';
+
+  // Step 1: 2x Scale + Corner Chamfering (removes staircase blockiness!)
+  for (let r = 0; r < bh; r++) {
+    for (let c = 0; c < bw; c++) {
+      const ch = at(r, c);
+      if (ch === '.') continue;
+      const n = at(r - 1, c);
+      const s = at(r + 1, c);
+      const w = at(r, c - 1);
+      const e = at(r, c + 1);
+
+      let tl = ch;
+      let tr = ch;
+      let bl = ch;
+      let br = ch;
+
+      if (ch === 'B') {
+        if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) tl = '.';
+        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) tr = '.';
+        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) bl = '.';
+        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) br = '.';
+        // Smooth inner diagonal bridge
+        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) tl = '.';
+        if (!isSolid(n) && !isSolid(e) && !isSolid(w) && isSolid(s)) tr = '.';
+      } else {
+        // Fill crisp 1-subpixel diagonal fillet against adjacent material
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) tl = 'B';
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) tr = 'B';
+      }
+
+      const rr = r * 2;
+      const cc = c * 2;
+      grid[rr][cc] = tl;
+      grid[rr][cc + 1] = tr;
+      grid[rr + 1][cc] = bl;
+      grid[rr + 1][cc + 1] = br;
+    }
+  }
+
+  // Re-establish continuous chamfered 1-px outer outline where diagonally adjacent
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c + 1] === 'B' && grid[r + 1][c + 1] !== '.' && grid[r + 1][c + 1] !== 'B') {
+        grid[r][c] = 'B';
+      } else if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c - 1] === 'B' && grid[r + 1][c - 1] !== '.' && grid[r + 1][c - 1] !== 'B') {
+        grid[r][c] = 'B';
+      }
+    }
+  }
+
+  const setPx = (r: number, c: number, ch: string) => {
+    if (r >= 0 && r < hh && c >= 0 && c < hw) grid[r][c] = ch;
+  };
+  const getPx = (r: number, c: number) => (r >= 0 && r < hh && c >= 0 && c < hw ? grid[r][c] : '.');
+
+  // Step 2: 3D Metallic Beveling, Glass Glare & Tire Treads on original material pass
+  const orig = grid.map((row) => [...row]);
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      const ch = orig[r][c];
+      if (ch === '.' || ch === 'B') continue;
+      const up = orig[r - 1][c];
+      const dn = orig[r + 1][c];
+      const lf = orig[r][c - 1];
+
+      // Specular top-left bevel
+      if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'T' || ch === 'S' || ch === 'P' || ch === 'D' || ch === 'G' || ch === 'C' || ch === 'R')) {
+        grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : 'h';
+      } else if ((lf === 'B' || lf === '.') && ch === 'M') {
+        grid[r][c] = 'h';
+      }
+      // Deep lower shadow bevel
+      if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'T' || ch === 'P' || ch === 'S' || ch === 's' || ch === 'N' || ch === 'R' || ch === 'G')) {
+        grid[r][c] = ch === 'N' ? 'n' : ch === 'T' || ch === 'S' ? 'z' : 'd';
+      }
+      // Crisp sky-blue diagonal reflection streaks on windshields/windows
+      if (ch === 'W' && (kind === 'veh_side' || kind === 'veh_front' || kind === 'veh_back')) {
+        if ((r + c) % 4 === 0) grid[r][c] = 'W';
+        else if ((r + c) % 4 === 2) grid[r][c] = 'g';
+      }
+      // Tire outer rubber lug notches on bottom wheel rows
+      if (ch === 'K' && r >= hh - 10) {
+        if ((up === 'B' || dn === 'B') && (r + c) % 2 === 0) {
+          grid[r][c] = 'q';
+        }
+      }
+    }
+  }
+
+  // Step 3: Archetype-Specific High-Resolution Micro-Sculpting
+  if (kind === 'veh_side') {
+    // Detailed hood vents, door panel seam, metallic rivets & wheel well arches
+    for (let c = 10; c < hw - 8; c++) {
+      // Crisp dark waist panel seam
+      const p11 = getPx(11, c);
+      if (p11 !== '.' && p11 !== 'B' && p11 !== 'W' && p11 !== 'g') {
+        if (c % 6 === 0) setPx(11, c, 'H');
+      }
+      // Armor plate micro-rivets along lower chassis
+      if (c % 5 === 0) {
+        const p14 = getPx(14, c);
+        if (p14 !== '.' && p14 !== 'B') setPx(14, c, 'H');
+      }
+    }
+    // Vertical door seam & door handle on cars/trucks
+    if (!id.startsWith('tank_') && id !== 'titan_tank' && id !== 'phantom_hover') {
+      for (let r = 8; r <= 14; r++) {
+        const p = getPx(r, 22);
+        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, 22, 'd');
+      }
+      if (getPx(10, 20) !== '.' && getPx(10, 20) !== 'B') {
+        setPx(10, 19, 'H');
+        setPx(10, 20, 'H');
+      }
+      // Front hood cooling vents
+      for (const vc of [34, 36, 38]) {
+        if (getPx(10, vc) !== '.' && getPx(10, vc) !== 'B') setPx(10, vc, 'q');
+      }
+    } else if (id.startsWith('tank_') || id === 'titan_tank' || id === 'inferno_drill') {
+      // Tank side-skirt ERA plates + road-wheel hub nuts
+      for (let c = 6; c < hw - 6; c += 4) {
+        if (getPx(15, c) !== '.') setPx(15, c, 'H');
+        if (getPx(19, c) !== '.') setPx(19, c, 'H');
+        if (getPx(19, c + 1) !== '.') setPx(19, c + 1, 'z');
+      }
+    }
+    // Rear twin exhaust bezel + front multi-pixel headlight lens
+    if (getPx(11, hw - 4) !== '.' && getPx(11, hw - 4) !== 'B') {
+      setPx(10, hw - 4, 'W');
+      setPx(11, hw - 3, 'E');
+    }
+    if (getPx(11, 3) !== '.' && getPx(11, 3) !== 'B') {
+      setPx(11, 2, 'R');
+      setPx(12, 2, 'q');
+    }
+  } else if (kind === 'veh_front' || kind === 'veh_back') {
+    const mid = Math.floor(hw / 2);
+    // Radiator grille slats (front) or rear diffuser louvers (back)
+    for (let c = mid - 5; c <= mid + 5; c++) {
+      if (getPx(20, c) !== '.' && getPx(20, c) !== 'B') {
+        setPx(20, c, c % 2 === 0 ? 'q' : 'H');
+      }
+      if (getPx(21, c) !== '.' && getPx(21, c) !== 'B') {
+        setPx(21, c, c % 2 === 0 ? 'q' : 'z');
+      }
+    }
+    // Roof tactical sensor bar / rivets
+    for (const rc of [mid - 4, mid + 3]) {
+      if (getPx(3, rc) !== '.' && getPx(3, rc) !== 'B') setPx(3, rc, 'H');
+    }
+    // Twin multi-pixel fender flares & tire tread lines
+    for (let r = 10; r <= 22; r += 2) {
+      if (getPx(r, 3) === 'K') setPx(r, 3, 'q');
+      if (getPx(r, hw - 4) === 'K') setPx(r, hw - 4, 'q');
+    }
+  } else if (kind === 'gun') {
+    // 1. Crisp top Picatinny rail notches for firearms (cols 14..34)
+    const isMelee = id === 'shock_baton' || id === 'void_katana';
+    if (!isMelee) {
+      for (let c = 14; c <= 34; c += 2) {
+        if (getPx(4, c) === 'B' && getPx(5, c) !== '.' && getPx(5, c) !== 'B') {
+          setPx(4, c, 'S');
+          setPx(3, c, 'B');
+        }
+      }
+      // 2. Crisp Trigger + Curved Trigger Guard in lower receiver cutout
+      for (let c = 13; c <= 20; c++) {
+        if (getPx(12, c) === '.' || getPx(12, c) === 'B') {
+          if (getPx(11, c) === 'B') {
+            if (c >= 14 && c <= 19) setPx(14, c, 'B');
+          }
+        }
+      }
+      if (getPx(11, 14) === 'B' && getPx(13, 14) === '.') {
+        setPx(12, 14, 'B');
+        setPx(13, 14, 'B');
+        setPx(12, 17, 'S'); // crisp metallic trigger shoe!
+        setPx(13, 17, 'z');
+        setPx(13, 19, 'B');
+        setPx(12, 19, 'B');
+      }
+      // 3. Checkered ergonomic grip texture
+      for (let r = 14; r <= 21; r++) {
+        for (let c = 8; c <= 16; c++) {
+          const cur = getPx(r, c);
+          if ((cur === 'N' || cur === 'K' || cur === 'D' || cur === 'Y') && (r + c) % 2 === 0) {
+            setPx(r, c, cur === 'N' ? 'n' : cur === 'Y' ? 'y' : 'q');
+          }
+        }
+      }
+      // 4. Ejection port / bolt carrier handle + barrel cooling vents
+      if (getPx(7, 20) !== '.' && getPx(7, 20) !== 'B') {
+        setPx(7, 19, 'W');
+        setPx(7, 20, 'S');
+        setPx(7, 21, 'z');
+        setPx(8, 20, 'q');
+      }
+      for (let vc = 28; vc <= 38; vc += 3) {
+        if (getPx(7, vc) !== '.' && getPx(7, vc) !== 'B') {
+          setPx(7, vc, 'q');
+          setPx(7, vc + 1, 'H');
+        }
+      }
+    }
+
+    // 5. Gun-specific ultra-detailed 48x24 sculpting
+    if (id === 'pistol_silver') {
+      // Rear slide serrations + front fiber-optic sight + mag basepad
+      for (const sc of [10, 12, 14, 16]) {
+        setPx(6, sc, 'q');
+        setPx(7, sc, 'z');
+      }
+      setPx(3, 41, 'B');
+      setPx(4, 41, 'E');
+      setPx(22, 9, 'H');
+      setPx(22, 11, 'H');
+    } else if (id === 'shotgun_storm') {
+      // Grooved pump forend + 4 brass/red shells on receiver + double barrel muzzle
+      for (const rc of [24, 26, 28, 30]) {
+        setPx(10, rc, 'n');
+        setPx(11, rc, 'Y');
+      }
+      for (const sc of [15, 17, 19, 21]) {
+        setPx(8, sc, 'R');
+        setPx(9, sc, 'Y');
+      }
+      setPx(7, 45, 'q');
+      setPx(9, 45, 'q');
+    } else if (id === 'smg_viper') {
+      // Suppressor micro-ports + green holo dot sight + ammo window
+      for (let vc = 34; vc <= 42; vc += 2) {
+        setPx(7, vc, 'q');
+        setPx(9, vc, 'q');
+      }
+      setPx(2, 18, 'L');
+      setPx(2, 19, 'W');
+      setPx(16, 24, 'Y');
+      setPx(17, 24, 'Y');
+    } else if (id === 'flame_blaster' || id === 'flamethrower_continuous') {
+      // Pressure gauge dial on tank + perforated heat shroud + brass igniter
+      setPx(15, 31, 'B');
+      setPx(15, 32, 'W');
+      setPx(16, 32, 'R');
+      for (let vc = 28; vc <= 38; vc += 2) {
+        setPx(8, vc, 'B');
+      }
+      setPx(10, 44, 'O');
+      setPx(11, 44, 'Y');
+    } else if (id === 'plasma_cannon' || id === 'laser_cannon_super' || id === 'cryo_laser_beam') {
+      // 3 crisp glowing containment coils + dark cooling collars
+      for (const cc of [22, 28, 34]) {
+        setPx(5, cc, 'B');
+        setPx(6, cc, 'W');
+        setPx(7, cc, 'c');
+        setPx(8, cc, 'W');
+        setPx(9, cc, 'c');
+        setPx(10, cc, 'B');
+      }
+      setPx(8, 43, 'W');
+      setPx(9, 43, 'W');
+    } else if (id === 'railgun_hyper') {
+      // Twin split parallel electromagnetic rails + exposed plasma track + 4 accelerator rings
+      for (let c = 20; c <= 45; c++) {
+        setPx(8, c, c % 3 === 0 ? 'W' : 'c');
+        setPx(9, c, c % 2 === 0 ? 'W' : 'C');
+      }
+      for (const rc of [24, 30, 36, 42]) {
+        setPx(5, rc, 'S');
+        setPx(6, rc, 'W');
+        setPx(11, rc, 'W');
+        setPx(12, rc, 'S');
+      }
+    } else if (id === 'gatling_vulcan') {
+      // 4 crisp distinct rotating barrels with 1-px shadow separator lines & 2 clamp collars
+      for (let c = 18; c <= 43; c++) {
+        setPx(6, c, 'W');
+        setPx(7, c, 'B');
+        setPx(8, c, 'S');
+        setPx(9, c, 'B');
+        setPx(10, c, 'S');
+        setPx(11, c, 'z');
+      }
+      for (const bc of [26, 36]) {
+        for (let br = 5; br <= 12; br++) {
+          setPx(br, bc, br % 2 === 0 ? 'Y' : 'H');
+          setPx(br, bc + 1, 'z');
+        }
+      }
+      // Brass ammo drum ribs
+      for (let r = 15; r <= 19; r += 2) {
+        setPx(r, 11, 'W');
+        setPx(r, 13, 'W');
+      }
+    } else if (id === 'cryo_launcher') {
+      // Faceted ice prism emitter + cryo tank sight glass
+      setPx(7, 25, 'W');
+      setPx(8, 27, 'W');
+      setPx(15, 30, 'W');
+      setPx(16, 30, 'c');
+      setPx(17, 30, 'W');
+    } else if (id === 'homing_missile') {
+      // Rocket warhead noseband + quad tail fins
+      for (let r = 6; r <= 11; r++) {
+        setPx(r, 41, 'W');
+        setPx(r, 43, 'R');
+        setPx(r, 45, 'Y');
+      }
+      setPx(5, 37, 'H');
+      setPx(12, 37, 'H');
+    } else if (id === 'tesla_coil') {
+      // Copper coil windings + spark spheres
+      for (const wc of [12, 16, 20, 24, 28]) {
+        for (let wr = 6; wr <= 10; wr++) {
+          setPx(wr, wc, wr % 2 === 0 ? 'Y' : 'y');
+        }
+      }
+      setPx(7, 36, 'W');
+      setPx(8, 38, 'v');
+    } else if (id === 'abyss_reaper_cannon') {
+      // Glowing demonic eye socket + jagged rune vents
+      setPx(7, 21, 'B');
+      setPx(7, 22, 'R');
+      setPx(7, 23, 'W');
+      setPx(8, 22, 'R');
+      for (const vc of [29, 33, 37]) {
+        setPx(6, vc, 'P');
+        setPx(10, vc, 'R');
+      }
+    } else if (id === 'void_katana') {
+      // Razor 1-px top blade edge, dark fuller groove & diamond tsuka wrap
+      for (let c = 16; c <= 42; c++) {
+        const rEdge = Math.max(2, Math.round(10 - (c - 16) * 0.28));
+        setPx(rEdge, c, 'W');
+        setPx(rEdge + 1, c, 'P');
+        setPx(rEdge + 2, c, 'q');
+      }
+      for (let c = 4; c <= 13; c += 2) {
+        setPx(8, c, 'W');
+        setPx(9, c + 1, 'y');
+      }
+    } else if (id === 'shock_baton') {
+      // Ribbed insulated rubber handle + glowing stun prong tips
+      for (let c = 5; c <= 14; c += 2) {
+        setPx(8, c, 'q');
+        setPx(9, c, 'S');
+      }
+      setPx(5, 43, 'W');
+      setPx(6, 44, 'c');
+      setPx(10, 44, 'c');
+      setPx(11, 43, 'W');
+    }
+  } else if (kind === 'shield') {
+    // Crisp rim highlights, central boss bevels & corner rivets for shields
+    for (let c = 4; c < hw - 4; c++) {
+      if (getPx(2, c) !== '.' && getPx(2, c) !== 'B') setPx(2, c, 'H');
+    }
+    // Specular diagonal reflection glint across upper shield face
+    for (let i = 0; i < 6; i++) {
+      const gr = 6 + i;
+      const gc = Math.floor(hw * 0.35) + i;
+      if (getPx(gr, gc) !== '.' && getPx(gr, gc) !== 'B') setPx(gr, gc, 'W');
+    }
+    // Corner metallic rivets
+    for (const [rr, cc] of [[4, 4], [4, hw - 5], [Math.floor(hh * 0.6), 5], [Math.floor(hh * 0.6), hw - 6]]) {
+      if (getPx(rr, cc) !== '.' && getPx(rr, cc) !== 'B') setPx(rr, cc, 'H');
+    }
+  } else if (kind === 'boss') {
+    // Ultra-detailed boss facial visor, crown crest highlights, and shoulder bevels
+    const mid = Math.floor(hw / 2);
+    // Horn / crown top tips
+    for (const hc of [mid - 6, mid - 2, mid + 2, mid + 6]) {
+      if (getPx(2, hc) !== '.' && getPx(2, hc) !== 'B') setPx(2, hc, 'H');
+    }
+    // Glowing eye sockets specular glint
+    for (let r = 8; r <= 14; r++) {
+      for (let c = mid - 8; c <= mid + 8; c++) {
+        if (getPx(r, c) === 'W') {
+          // Sharp white pupil core
+          if (getPx(r, c - 1) === 'W' || getPx(r, c + 1) === 'W') setPx(r, c, 'W');
+        }
+      }
+    }
+    // Shoulder pauldron armor bevels
+    for (let c = 2; c <= 8; c++) {
+      if (getPx(14, c) !== '.' && getPx(14, c) !== 'B') setPx(14, c, 'H');
+      if (getPx(14, hw - 1 - c) !== '.' && getPx(14, hw - 1 - c) !== 'B') setPx(14, hw - 1 - c, 'H');
+    }
+  }
+
+  // Step 4: Run-length merge horizontal spans per row for zero-GC batched rendering
+  const spans: HiResSpan[] = [];
+  for (let r = 0; r < hh; r++) {
+    let c = 0;
+    while (c < hw) {
+      const ch = grid[r][c];
+      if (ch === '.') {
+        c++;
+        continue;
+      }
+      let c1 = c + 1;
+      while (c1 < hw && grid[r][c1] === ch) c1++;
+      spans.push({ r, c0: c, c1, ch });
+      c = c1;
+    }
+  }
+
+  const compiled: CompiledHiResSprite = { w: hw, h: hh, spans };
+  hiResGearCache.set(cacheKey, compiled);
+  return compiled;
+}
+
+function buildHiResPalette(baseMap: Record<string, string>, outline: string): Record<string, string> {
+  const M = baseMap.M || baseMap.S || '#868e96';
+  const T = baseMap.T || baseMap.S || '#ced4da';
+  return {
+    ...baseMap,
+    h: shadeHexColor(M, 0.34),
+    d: shadeHexColor(M, -0.34),
+    H: shadeHexColor(T, 0.38),
+    z: shadeHexColor(T, -0.36),
+    g: '#74c0fc',
+    q: '#2b3038',
+    B: outline,
+  };
+}
+
+function drawHiResSpans(
+  ctx: CanvasRenderingContext2D,
+  compiled: CompiledHiResSprite,
+  startX: number,
+  startY: number,
+  ps: number,
+  palette: Record<string, string>,
+  outline: string
+) {
+  let lastFill = '';
+  const spans = compiled.spans;
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    const fill = palette[sp.ch] || outline;
+    if (fill !== lastFill) {
+      ctx.fillStyle = fill;
+      lastFill = fill;
+    }
+    const x0 = Math.round(startX + sp.c0 * ps);
+    const x1 = Math.round(startX + sp.c1 * ps);
+    const y0 = Math.round(startY + sp.r * ps);
+    const y1 = Math.round(startY + (sp.r + 1) * ps);
+    ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  }
 }
 
 /**
- * Vẽ 9 loại xe chiến đấu pixel-art 4 hướng (trái/phải/trước/sau) + bọc giáp nâng sao (0★ -> 3★)
+ * Vẽ 15 loại xe chiến đấu pixel-art 4 hướng siêu nét 48x26 / 36x28 + mâm lốp xoay + bọc giáp nâng sao
  */
 export function drawVehicleSprite(
   ctx: CanvasRenderingContext2D,
@@ -1504,8 +2119,13 @@ export function drawVehicleSprite(
 
   const h = rows.length;
   const w = rows[0].length;
-  const pxSize = Math.ceil(s);
+  const ps = s * 0.5;
+  const pxSize = Math.max(1, Math.ceil(ps));
   const hoverOffset = vehId === 'phantom_hover' ? Math.sin(wheelPhase * 0.7) * 2.5 : 0;
+  const viewKind: 'veh_side' | 'veh_front' | 'veh_back' =
+    dir === 'down' ? 'veh_front' : dir === 'up' ? 'veh_back' : 'veh_side';
+  const compiledVeh = compileHiResGearGrid(`${viewKind}_${vehId}`, rows, viewKind, vehId);
+  const hiPal = buildHiResPalette(colorMap, outline);
 
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy + hoverOffset));
@@ -1533,38 +2153,81 @@ export function drawVehicleSprite(
   const startX = -Math.floor((w * s) / 2);
   const startY = -Math.floor((h * s) / 2);
 
-  for (let r = 0; r < h; r++) {
-    const line = rows[r];
-    for (let c = 0; c < w; c++) {
-      const ch = line[c];
-      if (ch === '.') continue;
-      ctx.fillStyle = colorMap[ch] || outline;
-      ctx.fillRect(Math.round(startX + c * s), Math.round(startY + r * s), pxSize, pxSize);
+  drawHiResSpans(ctx, compiledVeh, startX, startY, ps, hiPal, outline);
+
+  // High-Res Rotating Wheel Hubs, Spokes & Caterpillar Track Rollers (Side View)
+  if (!isVertical && vehId !== 'phantom_hover') {
+    const isTracked = veh.isTank || vehId === 'inferno_drill';
+    const rot = (wheelPhase || 0) * 1.6;
+    if (isTracked) {
+      const linkOffset = (((wheelPhase || 0) * 1.8) % 2 + 2) % 2;
+      const trackStartC = vehId === 'inferno_drill' ? 2 : 2;
+      const trackEndC = vehId === 'inferno_drill' ? 18 : 21;
+      for (let c = trackStartC; c < trackEndC; c += 2) {
+        const lx = Math.round(startX + (c + linkOffset * 0.5) * s);
+        ctx.fillStyle = hiPal.H;
+        ctx.fillRect(lx, Math.round(startY + (h - 3.6) * s), Math.max(1, Math.round(ps * 1.1)), Math.max(1, Math.round(ps * 0.9)));
+        ctx.fillStyle = hiPal.S;
+        ctx.fillRect(lx, Math.round(startY + (h - 2.3) * s), Math.max(1, Math.round(ps * 1.2)), Math.max(1, Math.round(ps * 1.1)));
+      }
+    } else {
+      const wheelCenters = [4.5, w - 5.5];
+      const wheelY = startY + (h - 2.5) * s;
+      const rimR = s * 1.35;
+      for (let wi = 0; wi < wheelCenters.length; wi++) {
+        const wx = startX + wheelCenters[wi] * s;
+        // Machined alloy outer rim circle
+        ctx.fillStyle = hiPal.q;
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, rimR * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = hiPal.S;
+        ctx.lineWidth = Math.max(1, ps * 0.9);
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, rimR * 0.92, 0, Math.PI * 2);
+        ctx.stroke();
+        // 4 Rotating crisp spokes + bright lug hub
+        ctx.strokeStyle = hiPal.W;
+        ctx.lineWidth = Math.max(1, ps * 0.72);
+        ctx.beginPath();
+        for (let spk = 0; spk < 2; spk++) {
+          const sa = rot + (spk * Math.PI) / 2;
+          ctx.moveTo(wx + Math.cos(sa) * rimR * 0.8, wheelY + Math.sin(sa) * rimR * 0.8);
+          ctx.lineTo(wx - Math.cos(sa) * rimR * 0.8, wheelY - Math.sin(sa) * rimR * 0.8);
+        }
+        ctx.stroke();
+        ctx.fillStyle = hiPal.E;
+        ctx.fillRect(Math.round(wx - ps * 0.6), Math.round(wheelY - ps * 0.6), Math.max(1, Math.round(ps * 1.2)), Math.max(1, Math.round(ps * 1.2)));
+      }
     }
   }
 
   // ===== BỌC GIÁP & CHI TIẾT NÂNG SAO XE (1★ -> 3★) =====
   if (stars >= 1) {
     if (isVertical) {
-      // Bọc giáp thép hai bên sườn xe
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(startX - s * 1.1), Math.round(startY + 4 * s), Math.ceil(s * 1.4), Math.ceil(6 * s));
       ctx.fillRect(Math.round(startX + (w - 0.3) * s), Math.round(startY + 4 * s), Math.ceil(s * 1.4), Math.ceil(6 * s));
       ctx.fillStyle = stars >= 2 ? '#ffd43b' : '#ced4da';
-      ctx.fillRect(Math.round(startX - s * 0.8), Math.round(startY + 4.5 * s), pxSize, Math.ceil(5 * s));
-      ctx.fillRect(Math.round(startX + w * s), Math.round(startY + 4.5 * s), pxSize, Math.ceil(5 * s));
+      ctx.fillRect(Math.round(startX - s * 0.8), Math.round(startY + 4.5 * s), Math.ceil(s), Math.ceil(5 * s));
+      ctx.fillRect(Math.round(startX + w * s), Math.round(startY + 4.5 * s), Math.ceil(s), Math.ceil(5 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(startX - s * 0.8), Math.round(startY + 4.5 * s), pxSize, pxSize);
+      ctx.fillRect(Math.round(startX + w * s), Math.round(startY + 4.5 * s), pxSize, pxSize);
     } else {
-      // Thanh giáp hông + cản thép đầu xe
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + 6.5 * s), Math.ceil(13 * s), Math.ceil(2.1 * s));
       ctx.fillStyle = stars >= 2 ? '#ffd43b' : '#ced4da';
       ctx.fillRect(Math.round(startX + 4.6 * s), Math.round(startY + 7 * s), Math.ceil(11.8 * s), Math.ceil(1.2 * s));
+      ctx.fillStyle = '#ffffff';
+      for (const rx of [5.5, 9.5, 13.5]) {
+        ctx.fillRect(Math.round(startX + rx * s), Math.round(startY + 7.2 * s), pxSize, pxSize);
+      }
     }
   }
 
   if (stars >= 2) {
     if (dir === 'down') {
-      // Mũi húc gai thép vàng hướng xuống
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + (h - 2) * s), Math.ceil(10 * s), Math.ceil(1.8 * s));
       ctx.fillStyle = '#ffd43b';
@@ -1572,13 +2235,11 @@ export function drawVehicleSprite(
       ctx.fillRect(Math.round(startX + 8 * s), Math.round(startY + (h - 1.3) * s), Math.ceil(2 * s), Math.ceil(1.8 * s));
       ctx.fillRect(Math.round(startX + 11 * s), Math.round(startY + (h - 1.6) * s), Math.ceil(2 * s), Math.ceil(1.5 * s));
     } else if (dir === 'up') {
-      // Cánh gió thể thao vàng phía sau
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(startX + 2 * s), Math.round(startY + (h - 3) * s), Math.ceil(14 * s), Math.ceil(1.8 * s));
       ctx.fillStyle = '#ffd43b';
       ctx.fillRect(Math.round(startX + 2.6 * s), Math.round(startY + (h - 2.6) * s), Math.ceil(12.8 * s), Math.ceil(1.1 * s));
     } else {
-      // Mũi húc gai phía trước + vây giáp vàng trên mui
       ctx.fillStyle = outline;
       ctx.fillRect(Math.round(startX + (w - 2) * s), Math.round(startY + 4 * s), Math.ceil(2.5 * s), Math.ceil(4 * s));
       ctx.fillStyle = '#ffd43b';
@@ -1595,8 +2256,8 @@ export function drawVehicleSprite(
       ctx.fillStyle = corePulse;
       ctx.fillRect(Math.round(startX + (w / 2 - 1) * s), Math.round(startY + 5 * s), Math.ceil(2 * s), Math.ceil(2 * s));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX - s * 1.2), Math.round(startY + 6 * s), pxSize, Math.ceil(2 * s));
-      ctx.fillRect(Math.round(startX + (w + 0.2) * s), Math.round(startY + 6 * s), pxSize, Math.ceil(2 * s));
+      ctx.fillRect(Math.round(startX - s * 1.2), Math.round(startY + 6 * s), Math.ceil(s), Math.ceil(2 * s));
+      ctx.fillRect(Math.round(startX + (w + 0.2) * s), Math.round(startY + 6 * s), Math.ceil(s), Math.ceil(2 * s));
     } else {
       ctx.fillStyle = corePulse;
       ctx.fillRect(Math.round(startX + 9 * s), Math.round(startY + 5 * s), Math.ceil(2.5 * s), Math.ceil(1.5 * s));
@@ -1605,21 +2266,27 @@ export function drawVehicleSprite(
     }
   }
 
-  // Headlights / Exhaust Jet Glow
+  // Headlights / Exhaust Jet Glow (Multi-layered crisp pixel glow)
   const pulse = Math.sin(wheelPhase || 0);
   if (dir === 'up') {
-    // Exhaust jet flames shooting downward when facing away
-    ctx.fillStyle = pulse > 0 ? '#ffffff' : extra.E;
-    ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + (h - 1.5) * s), Math.ceil(s * 2.2), Math.ceil(s * 1.8));
-    ctx.fillRect(Math.round(startX + (w - 6.2) * s), Math.round(startY + (h - 1.5) * s), Math.ceil(s * 2.2), Math.ceil(s * 1.8));
+    ctx.fillStyle = extra.E;
+    ctx.fillRect(Math.round(startX + 3.8 * s), Math.round(startY + (h - 1.5) * s), Math.ceil(s * 2.4), Math.ceil(s * 2.0));
+    ctx.fillRect(Math.round(startX + (w - 6.2) * s), Math.round(startY + (h - 1.5) * s), Math.ceil(s * 2.4), Math.ceil(s * 2.0));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + 4.4 * s), Math.round(startY + (h - 1.3) * s), Math.ceil(s * 1.1), Math.ceil(s * (pulse > 0 ? 1.4 : 0.9)));
+    ctx.fillRect(Math.round(startX + (w - 5.6) * s), Math.round(startY + (h - 1.3) * s), Math.ceil(s * 1.1), Math.ceil(s * (pulse > 0 ? 1.4 : 0.9)));
   } else if (dir === 'down') {
-    // Twin glowing front headlights
     ctx.fillStyle = '#fff3bf';
-    ctx.fillRect(Math.round(startX + 4.5 * s), Math.round(startY + (h - 3.6) * s), Math.ceil(s * 1.8), Math.ceil(s * 1.2));
-    ctx.fillRect(Math.round(startX + (w - 6.3) * s), Math.round(startY + (h - 3.6) * s), Math.ceil(s * 1.8), Math.ceil(s * 1.2));
+    ctx.fillRect(Math.round(startX + 4.4 * s), Math.round(startY + (h - 3.6) * s), Math.ceil(s * 1.9), Math.ceil(s * 1.2));
+    ctx.fillRect(Math.round(startX + (w - 6.3) * s), Math.round(startY + (h - 3.6) * s), Math.ceil(s * 1.9), Math.ceil(s * 1.2));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + 4.9 * s), Math.round(startY + (h - 3.4) * s), pxSize, pxSize);
+    ctx.fillRect(Math.round(startX + (w - 5.8) * s), Math.round(startY + (h - 3.4) * s), pxSize, pxSize);
   } else {
     ctx.fillStyle = extra.E;
     ctx.fillRect(Math.round(startX + (w - 3) * s), Math.round(startY + 5 * s), Math.ceil(s * 1.8), Math.ceil(s * 1.4));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + (w - 2.3) * s), Math.round(startY + 5.2 * s), pxSize, pxSize);
     if (vehId === 'phantom_hover' || vehId === 'cyber_racer' || vehId === 'dragon_chariot') {
       ctx.fillStyle = pulse > 0 ? '#ffffff' : extra.E;
       ctx.fillRect(Math.round(startX - 2 * s), Math.round(startY + 5 * s), Math.ceil(s * 2), Math.ceil(s * 1.5));
@@ -1628,14 +2295,7 @@ export function drawVehicleSprite(
       ctx.fillRect(Math.round(startX + 2 * s), Math.round(startY - s), Math.ceil(s * 1.5), Math.ceil(s * 1.5));
     } else if (vehId === 'inferno_drill') {
       ctx.fillStyle = pulse > 0 ? '#fff3bf' : '#ffd43b';
-      ctx.fillRect(Math.round(startX + (w - 2) * s), Math.round(startY + 5 * s), pxSize, Math.ceil(s * 2));
-    }
-
-    if (vehId !== 'phantom_hover') {
-      const treadShift = Math.round(Math.sin(wheelPhase || 0) * s * 0.45);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + (h - 3) * s + treadShift), pxSize, pxSize);
-      ctx.fillRect(Math.round(startX + (w - 6) * s), Math.round(startY + (h - 3) * s - treadShift), pxSize, pxSize);
+      ctx.fillRect(Math.round(startX + (w - 2) * s), Math.round(startY + 5 * s), Math.ceil(s), Math.ceil(s * 2));
     }
   }
 
@@ -1971,7 +2631,7 @@ export function drawVehicleSprite(
     ctx.translate(0, turretY);
     ctx.rotate(aimAngle);
 
-    // Dual/Triple Heavy Cannon Barrels (Laser / Ice / Fire / Heavy Shell)
+    // Dual/Triple Heavy Cannon Barrels (Laser / Ice / Fire / Heavy Shell) with specular ridges & cooling vents
     const barrelLen = vehId === 'tank_apocalypse_king' ? s * 12.5 : s * 10.5;
     const isTriple = vehId === 'tank_plasma_aegis' || vehId === 'tank_apocalypse_king' || (vehSkin && vehSkin.tier >= 3);
     const barrelOffsets = isTriple ? [-s * 1.75, 0, s * 1.75] : [-s * 1.15, s * 1.15];
@@ -1981,9 +2641,17 @@ export function drawVehicleSprite(
       ctx.fillRect(Math.round(s * 2.5), Math.round(by - s * 0.9), Math.round(barrelLen), Math.ceil(s * 1.8));
       ctx.fillStyle = vehSkin ? (b === 1 ? '#ffffff' : vehSkin.glowColor) : b === 0 ? '#00f0ff' : b === 1 ? '#ffd43b' : '#ff4d4f';
       ctx.fillRect(Math.round(s * 3.2), Math.round(by - s * 0.45), Math.round(barrelLen - s * 1.2), Math.ceil(s * 0.9));
-      // Muzzle Brake
+      // Crisp 1-subpixel top metallic specular ridge & cooling jacket slots
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(s * 3.5), Math.round(by - s * 0.42), Math.round(barrelLen * 0.65), Math.max(1, Math.round(s * 0.28)));
+      ctx.fillStyle = '#090b0a';
+      ctx.fillRect(Math.round(s * 5.0), Math.round(by - s * 0.75), Math.max(1, Math.round(s * 0.45)), Math.ceil(s * 1.5));
+      ctx.fillRect(Math.round(s * 7.2), Math.round(by - s * 0.75), Math.max(1, Math.round(s * 0.45)), Math.ceil(s * 1.5));
+      // Slotted Muzzle Brake
       ctx.fillStyle = tankTrim;
-      ctx.fillRect(Math.round(s * 2.2 + barrelLen - s * 1.4), Math.round(by - s * 1.1), Math.ceil(s * 1.6), Math.ceil(s * 2.2));
+      ctx.fillRect(Math.round(s * 2.2 + barrelLen - s * 1.5), Math.round(by - s * 1.15), Math.ceil(s * 1.7), Math.ceil(s * 2.3));
+      ctx.fillStyle = '#090b0a';
+      ctx.fillRect(Math.round(s * 2.5 + barrelLen - s * 1.0), Math.round(by - s * 0.55), Math.max(1, Math.round(s * 0.5)), Math.ceil(s * 1.1));
       // Tier 2+: Quantum Rail Accelerator Ring around barrel
       if (vehSkin && vehSkin.tier >= 2) {
         ctx.fillStyle = vehSkin.glowColor;
@@ -1995,7 +2663,7 @@ export function drawVehicleSprite(
       }
     }
 
-    // Armored Turret Dome
+    // Armored Turret Dome with multi-layer bevel & rivets
     ctx.fillStyle = outline;
     ctx.fillRect(Math.round(-s * 5.2), Math.round(-s * 4.2), Math.ceil(s * 9.8), Math.ceil(s * 8.4));
     ctx.fillStyle = tankDark;
@@ -2005,6 +2673,12 @@ export function drawVehicleSprite(
     ctx.fillStyle = tankTrim;
     ctx.fillRect(Math.round(-s * 4.4), Math.round(-s * 3.4), Math.ceil(s * 8.2), Math.ceil(s * 0.8));
     ctx.fillRect(Math.round(-s * 4.4), Math.round(s * 2.6), Math.ceil(s * 8.2), Math.ceil(s * 0.8));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(-s * 3.4), Math.round(-s * 2.6), Math.ceil(s * 5.2), Math.max(1, Math.round(s * 0.42)));
+    for (const rvY of [-s * 2.8, s * 2.8]) {
+      ctx.fillRect(Math.round(-s * 3.8), Math.round(rvY), Math.max(1, Math.round(s * 0.45)), Math.max(1, Math.round(s * 0.45)));
+      ctx.fillRect(Math.round(s * 2.6), Math.round(rvY), Math.max(1, Math.round(s * 0.45)), Math.max(1, Math.round(s * 0.45)));
+    }
 
     // Skin-Specific Heavy Tank Turret Structural Mods!
     if (vehSkin) {
@@ -2134,13 +2808,19 @@ export function drawVehicleAuxTurret(
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Pedestal mount bolted onto vehicle roof/rear
+  // Pedestal mount bolted onto vehicle roof/rear with 4 corner rivets
   ctx.fillStyle = '#090c0b';
-  ctx.fillRect(Math.round(-4.5 * s), Math.round(-3.5 * s), Math.round(9 * s), Math.round(7 * s));
+  ctx.fillRect(Math.round(-4.6 * s), Math.round(-3.6 * s), Math.round(9.2 * s), Math.round(7.2 * s));
   ctx.fillStyle = pal.mount;
-  ctx.fillRect(Math.round(-3.5 * s), Math.round(-2.5 * s), Math.round(7 * s), Math.round(5 * s));
+  ctx.fillRect(Math.round(-3.7 * s), Math.round(-2.7 * s), Math.round(7.4 * s), Math.round(5.4 * s));
   ctx.fillStyle = pal.trim;
-  ctx.fillRect(Math.round(-2.5 * s), Math.round(-1.5 * s), Math.round(5 * s), Math.round(1.2 * s));
+  ctx.fillRect(Math.round(-2.7 * s), Math.round(-1.7 * s), Math.round(5.4 * s), Math.round(1.0 * s));
+  ctx.fillStyle = '#ffffff';
+  for (const bx of [-3.3, 2.5]) {
+    for (const by of [-2.3, 1.5]) {
+      ctx.fillRect(Math.round(bx * s), Math.round(by * s), Math.max(1, Math.round(s * 0.65)), Math.max(1, Math.round(s * 0.65)));
+    }
+  }
 
   // Rotating turret assembly
   ctx.rotate(angle);
@@ -2151,77 +2831,98 @@ export function drawVehicleAuxTurret(
   // Aura glow behind core
   ctx.fillStyle = pal.glow;
   ctx.beginPath();
-  ctx.arc(Math.round(1 * s), 0, Math.round(5.4 * s), 0, Math.PI * 2);
+  ctx.arc(Math.round(1 * s), 0, Math.round(5.6 * s), 0, Math.PI * 2);
   ctx.fill();
 
-  // Turret housing
+  // Turret armored housing with upper bevel & rear vent louvers
   ctx.fillStyle = '#080a09';
-  ctx.fillRect(Math.round(-4 * s), Math.round(-3.2 * s), Math.round(8.5 * s), Math.round(6.4 * s));
+  ctx.fillRect(Math.round(-4.2 * s), Math.round(-3.3 * s), Math.round(8.8 * s), Math.round(6.6 * s));
   ctx.fillStyle = pal.body;
-  ctx.fillRect(Math.round(-3.2 * s), Math.round(-2.4 * s), Math.round(7 * s), Math.round(4.8 * s));
+  ctx.fillRect(Math.round(-3.4 * s), Math.round(-2.5 * s), Math.round(7.2 * s), Math.round(5.0 * s));
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(-3.0 * s), Math.round(-2.3 * s), Math.round(5.6 * s), Math.max(1, Math.round(0.45 * s)));
+  ctx.fillStyle = '#080a09';
+  ctx.fillRect(Math.round(-3.0 * s), Math.round(-1.0 * s), Math.max(1, Math.round(0.55 * s)), Math.round(2.0 * s));
+  ctx.fillRect(Math.round(-2.0 * s), Math.round(-1.0 * s), Math.max(1, Math.round(0.55 * s)), Math.round(2.0 * s));
 
-  // Weapon-specific barrels
+  // Weapon-specific crisp hi-res barrels
   if (auxGunId === 'aux_gatling') {
     ctx.fillStyle = '#080a09';
-    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.4 * s), Math.round(8.5 * s), Math.round(4.8 * s));
-    ctx.fillStyle = pal.barrel;
-    ctx.fillRect(Math.round(4 * s), Math.round(-1.8 * s), Math.round(7.5 * s), Math.round(1.1 * s));
-    ctx.fillRect(Math.round(4 * s), Math.round(-0.2 * s), Math.round(7.5 * s), Math.round(1.1 * s));
-    ctx.fillRect(Math.round(4 * s), Math.round(1.2 * s), Math.round(7.5 * s), Math.round(0.9 * s));
+    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.6 * s), Math.round(9.2 * s), Math.round(5.2 * s));
+    for (let bi = 0; bi < 4; bi++) {
+      const by = (-1.9 + bi * 1.15) * s;
+      ctx.fillStyle = bi === 0 ? '#ffffff' : pal.barrel;
+      ctx.fillRect(Math.round(4 * s), Math.round(by), Math.round(8.2 * s), Math.max(1, Math.round(0.75 * s)));
+    }
     ctx.fillStyle = pal.trim;
-    ctx.fillRect(Math.round(8.5 * s), Math.round(-2 * s), Math.round(1.3 * s), Math.round(4 * s));
+    ctx.fillRect(Math.round(6.2 * s), Math.round(-2.3 * s), Math.max(1, Math.round(1.0 * s)), Math.round(4.6 * s));
+    ctx.fillRect(Math.round(9.8 * s), Math.round(-2.3 * s), Math.max(1, Math.round(1.1 * s)), Math.round(4.6 * s));
   } else if (auxGunId === 'aux_flame') {
-    // Pressurized tank + wide igniter nozzle
+    ctx.fillStyle = '#080a09';
+    ctx.fillRect(Math.round(-4.8 * s), Math.round(-3.7 * s), Math.round(3.5 * s), Math.round(2.7 * s));
     ctx.fillStyle = pal.trim;
-    ctx.fillRect(Math.round(-4.5 * s), Math.round(-3.4 * s), Math.round(3 * s), Math.round(2.4 * s));
+    ctx.fillRect(Math.round(-4.3 * s), Math.round(-3.2 * s), Math.round(2.5 * s), Math.round(1.8 * s));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(-3.5 * s), Math.round(-2.8 * s), Math.max(1, Math.round(0.9 * s)), Math.max(1, Math.round(0.9 * s)));
     ctx.fillStyle = '#080a09';
-    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.3 * s), Math.round(6.8 * s), Math.round(4.6 * s));
+    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.3 * s), Math.round(7.4 * s), Math.round(4.6 * s));
     ctx.fillStyle = pal.barrel;
-    ctx.fillRect(Math.round(4 * s), Math.round(-1.5 * s), Math.round(5.8 * s), Math.round(3 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(-1.5 * s), Math.round(6.4 * s), Math.round(3 * s));
     ctx.fillStyle = pal.core;
-    ctx.fillRect(Math.round(9.4 * s), Math.round(-2.2 * s), Math.round(1.8 * s), Math.round(4.4 * s));
+    ctx.fillRect(Math.round(10.0 * s), Math.round(-2.3 * s), Math.round(1.9 * s), Math.round(4.6 * s));
+    ctx.fillStyle = '#fff3bf';
+    ctx.fillRect(Math.round(11.0 * s), Math.round(-1.1 * s), Math.max(1, Math.round(0.9 * s)), Math.round(2.2 * s));
   } else if (auxGunId === 'aux_electric') {
-    // Twin Tesla prong coils
     ctx.fillStyle = '#080a09';
-    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.8 * s), Math.round(7 * s), Math.round(5.6 * s));
+    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.9 * s), Math.round(7.6 * s), Math.round(5.8 * s));
     ctx.fillStyle = pal.barrel;
-    ctx.fillRect(Math.round(4 * s), Math.round(-2.1 * s), Math.round(5.8 * s), Math.round(1.4 * s));
-    ctx.fillRect(Math.round(4 * s), Math.round(0.7 * s), Math.round(5.8 * s), Math.round(1.4 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(-2.1 * s), Math.round(6.4 * s), Math.round(1.3 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(0.8 * s), Math.round(6.4 * s), Math.round(1.3 * s));
+    ctx.fillStyle = '#ffffff';
+    for (const rx of [5.5, 7.8]) {
+      ctx.fillRect(Math.round(rx * s), Math.round(-2.5 * s), Math.max(1, Math.round(0.7 * s)), Math.round(5.0 * s));
+    }
     ctx.fillStyle = pal.core;
     ctx.globalAlpha = pulse;
-    ctx.fillRect(Math.round(6 * s), Math.round(-0.8 * s), Math.round(4.5 * s), Math.round(1.6 * s));
+    ctx.fillRect(Math.round(6 * s), Math.round(-0.7 * s), Math.round(4.8 * s), Math.round(1.4 * s));
     ctx.beginPath();
-    ctx.arc(Math.round(10.2 * s), 0, Math.round(1.7 * s), 0, Math.PI * 2);
+    ctx.arc(Math.round(10.6 * s), 0, Math.round(1.7 * s), 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   } else if (auxGunId === 'aux_laser') {
-    // Sleek prism laser rail
     ctx.fillStyle = '#080a09';
-    ctx.fillRect(Math.round(3.5 * s), Math.round(-2 * s), Math.round(9.5 * s), Math.round(4 * s));
+    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.1 * s), Math.round(10.0 * s), Math.round(4.2 * s));
     ctx.fillStyle = pal.barrel;
-    ctx.fillRect(Math.round(4 * s), Math.round(-1.3 * s), Math.round(8.5 * s), Math.round(2.6 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(-1.4 * s), Math.round(9.0 * s), Math.round(2.8 * s));
     ctx.fillStyle = pal.core;
-    ctx.fillRect(Math.round(4.5 * s), Math.round(-0.5 * s), Math.round(8.4 * s), Math.round(1 * s));
+    ctx.fillRect(Math.round(4.5 * s), Math.round(-0.45 * s), Math.round(9.0 * s), Math.max(1, Math.round(0.9 * s)));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(12.2 * s), Math.round(-1.2 * s), Math.max(1, Math.round(1.1 * s)), Math.round(2.4 * s));
     ctx.fillStyle = pal.trim;
-    ctx.fillRect(Math.round(-1.5 * s), Math.round(-2.8 * s), Math.round(3.5 * s), Math.round(1.4 * s));
+    for (const fx of [5.5, 7.8, 10.1]) {
+      ctx.fillRect(Math.round(fx * s), Math.round(-2.4 * s), Math.max(1, Math.round(0.7 * s)), Math.round(1.0 * s));
+    }
   } else {
-    // aux_abyss_beam: Twin void-crimson rail cannon
     ctx.fillStyle = '#080a09';
-    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.8 * s), Math.round(9.5 * s), Math.round(5.6 * s));
+    ctx.fillRect(Math.round(3.5 * s), Math.round(-2.9 * s), Math.round(10.0 * s), Math.round(5.8 * s));
     ctx.fillStyle = pal.barrel;
-    ctx.fillRect(Math.round(4 * s), Math.round(-2.1 * s), Math.round(8.5 * s), Math.round(1.5 * s));
-    ctx.fillRect(Math.round(4 * s), Math.round(0.6 * s), Math.round(8.5 * s), Math.round(1.5 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(-2.2 * s), Math.round(9.0 * s), Math.round(1.4 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(0.8 * s), Math.round(9.0 * s), Math.round(1.4 * s));
     ctx.fillStyle = pal.trim;
-    ctx.fillRect(Math.round(4 * s), Math.round(-0.6 * s), Math.round(9 * s), Math.round(1.2 * s));
+    ctx.fillRect(Math.round(4 * s), Math.round(-0.55 * s), Math.round(9.4 * s), Math.round(1.1 * s));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(6.5 * s), Math.round(-0.35 * s), Math.round(5.8 * s), Math.max(1, Math.round(0.55 * s)));
     ctx.fillStyle = pal.core;
     ctx.beginPath();
     ctx.arc(Math.round(1.2 * s), 0, Math.round(1.8 * s * pulse), 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Glowing reactor core on turret top
+  // Glowing reactor core & crisp rim on turret top
   ctx.fillStyle = pal.core;
-  ctx.fillRect(Math.round(-1.5 * s), Math.round(-1.2 * s), Math.round(3 * s), Math.round(2.4 * s));
+  ctx.fillRect(Math.round(-1.4 * s), Math.round(-1.1 * s), Math.round(2.8 * s), Math.round(2.2 * s));
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(-0.6 * s), Math.round(-0.5 * s), Math.max(1, Math.round(1.1 * s)), Math.max(1, Math.round(0.9 * s)));
 
   ctx.restore();
 }
@@ -2525,7 +3226,17 @@ export function drawGunSprite(
   const rows = grids[gunId] || grids.pistol_silver;
   const h = rows.length;
   const w = rows[0].length;
-  const pxSize = Math.ceil(s);
+  const ps = s * 0.5;
+  const pxSize = Math.max(1, Math.ceil(ps));
+  const compiledGun = compileHiResGearGrid(`gun_${gunId}`, rows, 'gun', gunId);
+  const gunPalette = buildHiResPalette(
+    {
+      ...colorMap,
+      M: colorMap.S || colorMap.G || colorMap.C || colorMap.R || '#adb5bd',
+      T: colorMap.s || colorMap.D || '#495057',
+    },
+    outline
+  );
 
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
@@ -2534,33 +3245,33 @@ export function drawGunSprite(
   const startX = -Math.floor((w * s) / 2);
   const startY = -Math.floor((h * s) / 2);
 
-  for (let r = 0; r < h; r++) {
-    const line = rows[r];
-    for (let c = 0; c < w; c++) {
-      const ch = line[c];
-      if (ch === '.') continue;
-      ctx.fillStyle = colorMap[ch] || outline;
-      ctx.fillRect(Math.round(startX + c * s), Math.round(startY + r * s), pxSize, pxSize);
-    }
-  }
+  drawHiResSpans(ctx, compiledGun, startX, startY, ps, gunPalette, outline);
 
   // ===== CHI TIẾT MỚI NÂNG SAO SÚNG (1★ -> 3★) =====
-  // 1★+: Nòng kéo dài & thanh ray thép dưới nòng
+  // 1★+: Nòng kéo dài có khe thoát khí & thanh ray thép dưới nòng
   if (stars >= 1) {
     ctx.fillStyle = outline;
     ctx.fillRect(Math.round(startX + (w - 1) * s), Math.round(startY + 2.5 * s), Math.ceil(s * 2.5), Math.ceil(s * 3.5));
     ctx.fillStyle = stars >= 2 ? '#ffd43b' : '#e2e8f0';
     ctx.fillRect(Math.round(startX + (w - 0.5) * s), Math.round(startY + 3.2 * s), Math.ceil(s * 2), Math.ceil(s * 2.1));
+    ctx.fillStyle = '#090b0a';
+    ctx.fillRect(Math.round(startX + (w + 0.2) * s), Math.round(startY + 3.7 * s), Math.max(1, Math.round(ps * 1.1)), Math.max(1, Math.round(s * 1.0)));
     ctx.fillStyle = '#475569';
     ctx.fillRect(Math.round(startX + 13 * s), Math.round(startY + 6 * s), Math.ceil(6 * s), Math.ceil(s * 1.1));
+    ctx.fillStyle = '#cbd5e1';
+    for (const rx of [14, 16, 18]) {
+      ctx.fillRect(Math.round(startX + rx * s), Math.round(startY + 6.2 * s), pxSize, pxSize);
+    }
   }
 
-  // 2★+: Ống ngắm Laser Holographic trên thân súng
+  // 2★+: Ống ngắm Laser Holographic đa thấu kính trên thân súng
   if (stars >= 2) {
     ctx.fillStyle = outline;
     ctx.fillRect(Math.round(startX + 7 * s), Math.round(startY - 1.5 * s), Math.ceil(7 * s), Math.ceil(2.3 * s));
     ctx.fillStyle = '#ffd43b';
     ctx.fillRect(Math.round(startX + 7.6 * s), Math.round(startY - 1 * s), Math.ceil(5.8 * s), Math.ceil(1.3 * s));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + 8.0 * s), Math.round(startY - 0.9 * s), Math.ceil(3.6 * s), Math.max(1, Math.round(ps * 0.7)));
     ctx.fillStyle = stars >= 3 ? '#66d9e8' : '#ff4d4d';
     ctx.fillRect(Math.round(startX + 12.2 * s), Math.round(startY - 1 * s), Math.ceil(1.4 * s), Math.ceil(1.3 * s));
   }
@@ -2579,10 +3290,12 @@ export function drawGunSprite(
     ctx.fillRect(Math.round(startX + (w + 1.3) * s), Math.round(startY + 3.2 * s), Math.ceil(s * 0.9), Math.ceil(s * 2));
   }
 
-  // Sharp metallic highlight & muzzle/core energy glint
-  const pulse = 0.55 + Math.sin(animTime * 6) * 0.25;
-  ctx.fillStyle = `rgba(255, 255, 255, ${pulse.toFixed(2)})`;
+  // Crisp metallic highlight & muzzle/core energy glint (zero string allocation)
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = 0.55 + Math.sin(animTime * 6) * 0.25;
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(Math.round(startX + (w - 3) * s), Math.round(startY + 3 * s), pxSize, pxSize);
+  ctx.globalAlpha = prevAlpha;
 
   if (gunId === 'flame_blaster') {
     ctx.fillStyle = Math.sin(animTime * 16) > 0 ? '#ffd43b' : '#ff922b';
@@ -3751,6 +4464,21 @@ export function drawHeroSprite(
       ctx.fillRect(wtx - Math.ceil(1.2 * s), wty - Math.ceil(0.8 * s), Math.ceil(3.6 * s), Math.ceil(1.1 * s));
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(wtx - Math.ceil(0.3 * s), wty - Math.ceil(2.2 * s), Math.ceil(1.4 * s), Math.ceil(2.2 * s));
+    } else if (skinCfg.motif === 'cosmic') {
+      // Cosmic Dual-Star Prismatic Blade Crest
+      ctx.fillStyle = skinCfg.wingColor;
+      ctx.beginPath();
+      ctx.moveTo(wtx + 0.6 * s, wty - 3.2 * s);
+      ctx.lineTo(wtx + 2.8 * s, wty + 0.1 * s);
+      ctx.lineTo(wtx + 0.6 * s, wty + 2.8 * s);
+      ctx.lineTo(wtx - 1.6 * s, wty + 0.1 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = skinCfg.auraColor;
+      ctx.lineWidth = Math.max(1.4, s * 0.6);
+      ctx.beginPath();
+      ctx.arc(wtx + 0.6 * s, wty - 0.1 * s, 2.6 * s, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       // Divine Sun-Cross Halberd Halo Tip
       ctx.strokeStyle = '#ffd43b';
@@ -4197,6 +4925,77 @@ export function drawHeroSprite(
       ctx.ellipse(0, hy, Math.round(6.6 * s), Math.max(2, Math.round(2.0 * s)), 0, animTime * 3, animTime * 3 + Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    } else if (motif === 'cosmic') {
+      // 'cosmic': Sovereign Nebula Twin Wings + 5-Point Cosmic Star Crown + Orbiting Star Halo + Dual-Star Reactor Chest
+      ctx.save();
+      ctx.translate(0, hy);
+      ctx.strokeStyle = skinCfg.auraColor;
+      ctx.lineWidth = Math.max(1.6, s * 0.65);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, Math.round(7.4 * s), Math.round(3.1 * s), 0.15, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let st = 0; st < 4; st++) {
+        const ang = animTime * 2.4 + (st * Math.PI) / 2;
+        const ox = Math.cos(ang) * 7.4 * s;
+        const oy = Math.sin(ang) * 3.1 * s;
+        ctx.fillStyle = st % 2 === 0 ? skinCfg.trimColor : skinCfg.wingColor;
+        ctx.fillRect(Math.round(ox - 1.1 * s), Math.round(oy - 1.1 * s), Math.ceil(2.2 * s), Math.ceil(2.2 * s));
+      }
+      ctx.restore();
+
+      // Cosmic Nebula Crown
+      for (const [cxOff, ch] of [[-4.4, 2.8], [-2.2, 4.0], [0, 5.4], [2.2, 4.0], [4.4, 2.8]]) {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo((cxOff - 1.0) * s, startY + 0.6 * s);
+        ctx.lineTo(cxOff * s, startY - ch * s);
+        ctx.lineTo((cxOff + 1.0) * s, startY + 0.6 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = cxOff === 0 ? skinCfg.auraColor : skinCfg.wingColor;
+        ctx.beginPath();
+        ctx.moveTo((cxOff - 0.55) * s, startY + 0.4 * s);
+        ctx.lineTo(cxOff * s, startY - (ch - 0.65) * s);
+        ctx.lineTo((cxOff + 0.55) * s, startY + 0.4 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Cosmic Swept Energy Wing Pauldrons
+      for (const side of [-1, 1]) {
+        const px = Math.round(side * 8.4 * s);
+        const py = Math.round(startY + 8.6 * s);
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 1.8 * s, py + 2.2 * s);
+        ctx.lineTo(px + side * 5.6 * s, py - 4.4 * s);
+        ctx.lineTo(px + side * 3.6 * s, py + 0.4 * s);
+        ctx.lineTo(px + side * 5.2 * s, py + 1.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = skinCfg.capeColor;
+        ctx.beginPath();
+        ctx.moveTo(px - side * 1.3 * s, py + 1.6 * s);
+        ctx.lineTo(px + side * 4.8 * s, py - 3.6 * s);
+        ctx.lineTo(px + side * 2.8 * s, py + 0.4 * s);
+        ctx.lineTo(px + side * 4.2 * s, py + 1.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = skinCfg.auraColor;
+        ctx.fillRect(Math.round(px + side * 2.2 * s - (side < 0 ? s : 0)), Math.round(py - 2.6 * s), Math.ceil(1.5 * s), Math.ceil(1.5 * s));
+      }
+
+      // Cosmic Dual-Star Reactor Chest Core
+      ctx.fillStyle = outline;
+      ctx.beginPath();
+      ctx.arc(0, Math.round(startY + 11.4 * s), Math.round(2.4 * s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = skinCfg.auraColor;
+      ctx.beginPath();
+      ctx.arc(0, Math.round(startY + 11.4 * s), Math.round(1.6 * s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY + 10.7 * s), Math.ceil(1.4 * s), Math.ceil(1.4 * s));
     } else {
       // 'divine': 5-Spire Imperial Sun Crown + 8-Ray Sunburst Halo + Winged Lion Pauldrons + Sacred Cross Chestplate
       // 8-Ray Sunburst Solar Halo Behind Head
@@ -4357,10 +5156,241 @@ export function drawShieldSprite(
   const s = Math.max(1.3, scale);
   const cfg = getShieldById(shieldId);
   const shSkin = getGearSkinById(skinId);
-  const bodyCol = shSkin ? shSkin.primaryColor : cfg?.primaryColor || '#8d5524';
-  const trimCol = forgeLv > 0 ? '#ff2a4b' : shSkin ? shSkin.trimColor : cfg?.trimColor || '#ced4da';
-  const glowCol = shSkin ? shSkin.glowColor : cfg?.coreColor || '#ffd43b';
+  const outline = '#080a09';
   const isAssDark = shieldId === 'ass_dark';
+
+  const shieldGrids: Record<ShieldId, string[]> = {
+    wood_buckler: [
+      '.....BBBBBB.....',
+      '..BBBTSSSSSTBBB.',
+      '.BTSSSSSSSSSSSTB',
+      '.BSSMMMMMMMMSSSB',
+      'BTSSMMWMMWMMSSST',
+      'BSSMMMWWWMMMSSSB',
+      'BSSMMWWYYWWMMSSB',
+      'BSSMMWWYYWWMMSSB',
+      'BSSMMMWWWMMMSSSB',
+      'BTSSMMWMMWMMSSST',
+      'BTSSMMMMMMMMSSST',
+      '.BSSMMMMMMMMSSSB',
+      '.BSSMMMMMMMMSSSB',
+      '.BTSSSSSSSSSSSTB',
+      '..BBBTSSSSSTBBB.',
+      '.....BBBBBB.....',
+    ],
+    iron_kite: [
+      '..BBBBBBBBBBBB..',
+      '.BTTTTTTTTTTTTB.',
+      'BTTSSSSSSSSSSSTB',
+      'BSSMMMWWWMMMMSSB',
+      'BSSMMMWWWMMMMSSB',
+      'BSSMMMWWWMMMMSSB',
+      'BSSWWWWYYYYWWWSB',
+      'BSSWWWWYYYYWWWSB',
+      'BSSMMMWWWMMMMSSB',
+      'BSSMMMWWWMMMMSSB',
+      '.BSSMMWWMMMMSSB.',
+      '.BSSMMWWMMMMSSB.',
+      '..BSSMWWMMMSSB..',
+      '..BSSMWWMMMSSB..',
+      '...BSSWWMMSSB...',
+      '....BSSSSSSB....',
+      '.....BBSSBB.....',
+      '......BBBB......',
+    ],
+    steel_tower: [
+      'BBBBBBBBBBBBBBBB',
+      'BTTTTTTTTTTTTTTB',
+      'BSSMMMMMMMMMMSSB',
+      'BSSMMWWWWWWMMSSB',
+      'BSSMMKKKKKKMMSSB',
+      'BSSMMMMMMMMMMSSB',
+      'BSSMMMMYYMMMMSSB',
+      'BSSMMMYYYYMMMSSB',
+      'BSSMMYYYYYYMMSSB',
+      'BSSMMMYYYYMMMSSB',
+      'BSSMMMMYYMMMMSSB',
+      'BSSMMMMMMMMMMSSB',
+      'BSSMMMMMMMMMMSSB',
+      'BSSMMMMMMMMMMSSB',
+      'BSSMMMMMMMMMMSSB',
+      'BTTTTTTTTTTTTTTB',
+      'BBBBBBBBBBBBBBBB',
+    ],
+    crimson_aegis: [
+      '..BB........BB..',
+      '.BRRB......BRRB.',
+      '.BRRRBBBBBBBBRR.',
+      'BTTTTRRRRRRRTTTB',
+      'BSSMMRRRRRRMMSSB',
+      'BSSMMRYYYYRMMSSB',
+      'BSSMRYYYYYYRMSSB',
+      'BSSMRYYWWYYRMSSB',
+      'BSSMRYYYYYYRMSSB',
+      'BSSMMRYYYYRMMSSB',
+      '.BSSMMRRRRMMSSB.',
+      '.BSSMMRRRRMMSSB.',
+      '..BSSMMRRMMSSB..',
+      '..BSSMMRRMMSSB..',
+      '...BSSRRRRSSB...',
+      '....BSSRRSSB....',
+      '.....BBSSBB.....',
+      '......BBBB......',
+    ],
+    frost_barrier: [
+      '....BBBBBBBB....',
+      '..BBCCWWWWCCBB..',
+      '.BCCWWWWWWWWCCB.',
+      'BCCWWMMWWMMWWCCB',
+      'BCCWMMMMMMMMWCCB',
+      'BCWWMMWWWWMMWWCB',
+      'BCWWMMWWWWMMWWCB',
+      'BCWWWWYYYYWWWWCB',
+      'BCWWWWYYYYWWWWCB',
+      'BCWWMMWWWWMMWWCB',
+      'BCWWMMWWWWMMWWCB',
+      'BCCWMMMMMMMMWCCB',
+      'BCCWWMMWWMMWWCCB',
+      '.BCCWWWWWWWWCCB.',
+      '..BBCCWWWWCCBB..',
+      '....BBBBBBBB....',
+    ],
+    thunder_ward: [
+      '.......BB.......',
+      '......BYYB......',
+      '.....BYYYYB.....',
+      '....BYYWWYYB....',
+      '...BTTYYYYTTB...',
+      '..BSSMMYYMMSSB..',
+      '.BSSMMWYYWMMSSB.',
+      'BSSMMWWYYYYMMSSB',
+      'BSSMMWWYYYYMMSSB',
+      '.BSSMMWYYWMMSSB.',
+      '..BSSMMYYMMSSB..',
+      '...BSSMYYMMSSB..',
+      '....BSSYYSSB....',
+      '.....BSSSSB.....',
+      '......BSSB......',
+      '.......BB.......',
+    ],
+    dragon_scale: [
+      '..BBBBBBBBBBBB..',
+      '.BYYYYYYYYYYYYB.',
+      'BYYOOOOOOOOOOYYB',
+      'BYOORRRRRRRROOYB',
+      'BOORRRWWWRRRROOB',
+      'BOORRWWYYWWRROOB',
+      'BOORRWWYYWWRROOB',
+      'BOOORRWWWWROOOOB',
+      '.BOOORRRRROOOOB.',
+      '.BOOORRRRROOOOB.',
+      '..BOOORRRROOOB..',
+      '..BOOORRRROOOB..',
+      '...BOOORROOOB...',
+      '....BOORROOB....',
+      '.....BORROB.....',
+      '......BBBB......',
+    ],
+    celestial_bulwark: [
+      '..BBBB....BBBB..',
+      '.BWWYYBBBBYYWWB.',
+      'BWWYYYYYYYYYYWWB',
+      'BSSYYYYWWYYYYSSB',
+      'BSSMMMYWWYMMMSSB',
+      'BSSMMMYWWYMMMSSB',
+      'BSSWWWWCCWWWWSSB',
+      'BSSWWWWCCWWWWSSB',
+      'BSSMMMYWWYMMMSSB',
+      'BSSMMMYWWYMMMSSB',
+      '.BSSMMYWWYMMSSB.',
+      '.BSSMMYWWYMMSSB.',
+      '..BSSMYWWYMSSB..',
+      '..BSSMYWWYMSSB..',
+      '...BSSYWWYSB...',
+      '....BSSYYSSB....',
+      '.....BBSSBB.....',
+      '......BBBB......',
+    ],
+    void_prism: [
+      '.....BBBBBB.....',
+      '..BBBKKKKKKBBB..',
+      '.BKKKKKKKKKKKKB.',
+      'BKKPPDDPPDDPPKKB',
+      'BKKPDDDDDDDDPKKB',
+      'BKPDDCCWWCCDDDPKB',
+      'BKPDDCWWWWCDDDPKB',
+      'BKPDDCWWWWCDDDPKB',
+      'BKPDDCCWWCCDDDPKB',
+      'BKKPDDDDDDDDPKKB',
+      '.BKKPPDDPPDDPKB.',
+      '.BKKPDDDDDDPKB..',
+      '..BKKPDDDDPKB...',
+      '...BKKPDDPKB....',
+      '....BKKPPKB.....',
+      '.....BKKKB......',
+      '......BBB.......',
+    ],
+    ass_dark: [
+      '..BB........BB..',
+      '.BKKBB....BBKKB.',
+      '.BKKKRBBBBKKRKB.',
+      'BKKKKKKKKKKKKKKB',
+      'BKKKDDDDDDDDKKKB',
+      'BKDDRRKKRRKKRDDKB',
+      'BKDDRWKKRWKKRDDKB',
+      'BKDDWWKKWWKKWDDKB',
+      'BKKDDKKKKKKKKDDKB',
+      'BKKDDRRRRRRRRDDKB',
+      '.BKDDKKKKKKKKDDK.',
+      '.BKKDDKKKKKKDDKB.',
+      '..BKKDDKKKKDDKB..',
+      '..BKKDDKKKKDDKB..',
+      '...BKKDDDDDKKB...',
+      '....BKKDDDDKB...',
+      '.....BKKKKKB....',
+      '......BBBBB.....',
+    ],
+  };
+
+  const rows = shieldGrids[shieldId] || shieldGrids.iron_kite;
+  const compiledShield = compileHiResGearGrid(`shield_${shieldId}`, rows, 'shield', shieldId);
+
+  const basePalette: Record<string, string> = shSkin
+    ? {
+        B: outline,
+        W: '#ffffff',
+        S: shSkin.trimColor,
+        T: shSkin.secondaryColor,
+        M: shSkin.primaryColor,
+        D: shSkin.secondaryColor,
+        K: '#121018',
+        Y: shSkin.glowColor,
+        O: shSkin.primaryColor,
+        R: shSkin.glowColor,
+        P: shSkin.primaryColor,
+        C: shSkin.glowColor,
+      }
+    : {
+        B: outline,
+        W: '#ffffff',
+        S: forgeLv > 0 ? '#ff2a4b' : cfg?.trimColor || '#ced4da',
+        T: cfg?.trimColor ? shadeHexColor(cfg.trimColor, -0.22) : '#868e96',
+        M: cfg?.primaryColor || '#8d5524',
+        D: cfg?.primaryColor ? shadeHexColor(cfg.primaryColor, -0.32) : '#495057',
+        K: '#15171c',
+        Y: cfg?.coreColor || '#ffd43b',
+        O: '#ff922b',
+        R: '#ff4d4f',
+        P: '#be4bdb',
+        C: '#22b8cf',
+      };
+
+  const shieldPal = buildHiResPalette(basePalette, outline);
+  const bw = rows[0].length;
+  const bh = rows.length;
+  const ps = s * 0.58;
+  const startX = -Math.floor((bw * 2 * ps) / 2);
+  const startY = -Math.floor((bh * 2 * ps) / 2);
 
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
@@ -4377,105 +5407,12 @@ export function drawShieldSprite(
     ctx.globalAlpha = 1;
   }
 
-  const w = s * 10.5;
-  const h = s * 12.2;
+  drawHiResSpans(ctx, compiledShield, startX, startY, ps, shieldPal, outline);
 
-  // Outline silhouette depending on shield tier
-  ctx.fillStyle = '#080a09';
-  if (shieldId === 'wood_buckler') {
-    ctx.beginPath();
-    ctx.arc(0, 0, s * 6.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = bodyCol;
-    ctx.beginPath();
-    ctx.arc(0, 0, s * 5.1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = trimCol;
-    ctx.lineWidth = Math.max(1.5, s * 0.9);
-    ctx.stroke();
-    ctx.fillStyle = glowCol;
-    ctx.beginPath();
-    ctx.arc(0, 0, s * 1.9, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Kite / Tower / Spiked Battle Shield shape
-    ctx.beginPath();
-    ctx.moveTo(0, -h * 0.56);
-    ctx.lineTo(w * 0.58, -h * 0.34);
-    ctx.lineTo(w * 0.48, h * 0.22);
-    ctx.lineTo(0, h * 0.58);
-    ctx.lineTo(-w * 0.48, h * 0.22);
-    ctx.lineTo(-w * 0.58, -h * 0.34);
-    ctx.closePath();
-    ctx.fill();
-
-    // Metallic Radial Gradient & Specular Highlight for shields
-    const shieldGrad = ctx.createRadialGradient(-s * 2, -s * 2, 2, 0, 0, w * 0.7);
-    shieldGrad.addColorStop(0, trimCol);
-    shieldGrad.addColorStop(0.4, bodyCol);
-    shieldGrad.addColorStop(1, shSkin ? shSkin.secondaryColor : '#050706');
-    ctx.fillStyle = shieldGrad;
-    ctx.fill();
-
-    ctx.strokeStyle = trimCol;
-    ctx.lineWidth = Math.max(2, s * 1.1);
-    ctx.stroke();
-
-    // Specular reflection streak
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.lineWidth = Math.max(1.5, s * 0.8);
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.2, -h * 0.3);
-    ctx.lineTo(w * 0.1, -h * 0.05);
-    ctx.stroke();
-
-    // Emblem / Core
-    ctx.fillStyle = glowCol;
-    if (isAssDark || (shSkin && shSkin.tier >= 2)) {
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.24);
-      ctx.lineTo(w * 0.22, 0);
-      ctx.lineTo(0, h * 0.26);
-      ctx.lineTo(-w * 0.22, 0);
-      ctx.closePath();
-      ctx.fill();
-
-      if (isAssDark) {
-        ctx.fillStyle = '#ff1e3c';
-        ctx.fillRect(-w * 0.7, -h * 0.15, w * 0.18, h * 0.12);
-        ctx.fillRect(w * 0.52, -h * 0.15, w * 0.18, h * 0.12);
-        ctx.fillRect(-s * 1.4, -h * 0.68, s * 2.8, s * 1.5);
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
-    } else {
-      ctx.fillRect(-s * 1.1, -h * 0.22, s * 2.2, h * 0.44);
-      ctx.fillRect(-w * 0.22, -s * 1.0, w * 0.44, s * 2.0);
-    }
-  }
-
-  // Tier 1-3 VIP Shield Structural Upgrades (Spikes, Wing Blades, Crown Crest & Orbiting Gems)
+  // VIP Shield Tier Enhancements
   if (shSkin) {
-    // Tier 1+: 4 Corner Steel Armor Spikes + Protruding Central Spiked Boss
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        ctx.fillStyle = '#080a09';
-        ctx.beginPath();
-        ctx.moveTo(sx * w * 0.46, sy * h * 0.25);
-        ctx.lineTo(sx * w * 0.72, sy * h * 0.42);
-        ctx.lineTo(sx * w * 0.36, sy * h * 0.38);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = shSkin.trimColor;
-        ctx.beginPath();
-        ctx.moveTo(sx * w * 0.48, sy * h * 0.27);
-        ctx.lineTo(sx * w * 0.65, sy * h * 0.39);
-        ctx.lineTo(sx * w * 0.39, sy * h * 0.36);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-
+    const w = s * 10.5;
+    const h = s * 12.2;
     // Tier 2+: Twin Winged Energy Shield Blades & Top Crystal Crest
     if (shSkin.tier >= 2) {
       for (const side of [-1, 1]) {
@@ -4503,7 +5440,7 @@ export function drawShieldSprite(
       ctx.fill();
     }
 
-    // Tier 3: Towering 3-Spire Royal Crown + Broad Golden Guard Wings + 4 Orbiting Imperial Gems
+    // Tier 3: Towering 3-Spire Royal Crown + 4 Orbiting Imperial Gems
     if (shSkin.tier >= 3) {
       ctx.fillStyle = '#ffd43b';
       ctx.fillRect(Math.round(-w * 0.26), Math.round(-h * 0.64), Math.ceil(w * 0.12), Math.ceil(h * 0.16));
@@ -4975,18 +5912,64 @@ function drawPixelGrid(
   const startY = -Math.floor((h * s) / 2);
   const pxSize = Math.ceil(s);
   const biomeTheme = biomeId ? BIOME_OUTFIT_PALETTES[biomeId] : null;
+  let lastFill = '';
+
+  if (isFlashing) {
+    ctx.fillStyle = '#ffffff';
+    for (let r = 0; r < h; r++) {
+      const line = rows[r];
+      const py = Math.round(startY + r * s);
+      let c = 0;
+      while (c < w) {
+        if (line[c] === '.') {
+          c++;
+          continue;
+        }
+        const runStart = c;
+        c++;
+        while (c < w && line[c] !== '.') c++;
+        const x0 = Math.round(startX + runStart * s);
+        const x1 = Math.round(startX + c * s);
+        ctx.fillRect(x0, py, Math.max(pxSize, x1 - x0), pxSize);
+      }
+    }
+    return;
+  }
 
   for (let r = 0; r < h; r++) {
     const line = rows[r];
-    for (let c = 0; c < w; c++) {
+    const py = Math.round(startY + r * s);
+    let c = 0;
+    while (c < w) {
       const ch = line[c];
-      if (ch === '.') continue;
+      if (ch === '.') {
+        c++;
+        continue;
+      }
+      const runStart = c;
+      c++;
+      while (c < w && line[c] === ch) c++;
       const mapped = biomeTheme && biomeTheme[ch] ? biomeTheme[ch] : colorMap[ch];
-      ctx.fillStyle = isFlashing ? '#ffffff' : mapped || '#0b0d0c';
-      ctx.fillRect(Math.round(startX + c * s), Math.round(startY + r * s), pxSize, pxSize);
-      if (!isFlashing && frostTint && (r + c) % 3 === 0) {
-        ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
-        ctx.fillRect(Math.round(startX + c * s), Math.round(startY + r * s), pxSize, pxSize);
+      const fill = mapped || '#0b0d0c';
+      if (fill !== lastFill) {
+        ctx.fillStyle = fill;
+        lastFill = fill;
+      }
+      const x0 = Math.round(startX + runStart * s);
+      const x1 = Math.round(startX + c * s);
+      ctx.fillRect(x0, py, Math.max(pxSize, x1 - x0), pxSize);
+    }
+  }
+
+  if (frostTint) {
+    ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
+    for (let r = 0; r < h; r++) {
+      const line = rows[r];
+      const py = Math.round(startY + r * s);
+      for (let c = 0; c < w; c++) {
+        if (line[c] !== '.' && (r + c) % 3 === 0) {
+          ctx.fillRect(Math.round(startX + c * s), py, pxSize, pxSize);
+        }
       }
     }
   }
@@ -5567,49 +6550,38 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, e
     const by = e.y - e.radius - 13;
     const pct = Math.max(0, Math.min(1, e.hp / e.maxHp));
 
-    ctx.save();
-    // Drop shadow & dark obsidian metal casing
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-    ctx.fillRect(bx - 1.5, by - 1, bw + 3, bh + 3.5);
-    ctx.fillStyle = '#0c0f12';
+    // Crisp metal casing without per-enemy CanvasGradient or save/restore overhead
+    ctx.fillStyle = e.isBrute ? '#fcc419' : '#2b3038';
     ctx.fillRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
-    ctx.strokeStyle = e.isBrute ? '#fcc419' : '#3a424d';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx - 1.5, by - 1.5, bw + 3, bh + 3);
+    ctx.fillStyle = '#0c0f12';
+    ctx.fillRect(bx, by, bw, bh);
 
-    // Sleek gradient fill
     const fillW = bw * pct;
     if (fillW > 0.5) {
-      const grad = ctx.createLinearGradient(bx, by, bx + bw, by);
-      if (frosted) {
-        grad.addColorStop(0, '#3bc9db');
-        grad.addColorStop(1, '#a5f3fc');
-      } else if (e.poisonTimer > 0) {
-        grad.addColorStop(0, '#2b8a3e');
-        grad.addColorStop(1, '#8ce99a');
-      } else if (e.isBrute) {
-        grad.addColorStop(0, '#d9480f');
-        grad.addColorStop(0.55, '#ff922b');
-        grad.addColorStop(1, '#ffe066');
-      } else {
-        grad.addColorStop(0, '#9b111e');
-        grad.addColorStop(0.55, '#fa5252');
-        grad.addColorStop(1, '#ffa8a8');
-      }
-      ctx.fillStyle = grad;
+      ctx.fillStyle = frosted
+        ? '#3bc9db'
+        : e.poisonTimer > 0
+        ? '#37b24d'
+        : e.isBrute
+        ? '#ff922b'
+        : '#fa5252';
       ctx.fillRect(bx, by, fillW, bh);
 
       // Top glossy highlight sheen
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.fillRect(bx, by, fillW, 1.3);
+      ctx.fillStyle = frosted
+        ? '#a5f3fc'
+        : e.poisonTimer > 0
+        ? '#8ce99a'
+        : e.isBrute
+        ? '#ffe066'
+        : '#ffa8a8';
+      ctx.fillRect(bx, by, fillW, 1.5);
     }
 
-    // Center notch for elite readability
     if (e.isBrute) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillStyle = '#0c0f12';
       ctx.fillRect(bx + bw * 0.5 - 0.5, by, 1, bh);
     }
-    ctx.restore();
   }
 }
 
@@ -5617,15 +6589,6 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, e
  * Vẽ 6 Boss khổng lồ chi tiết cực cao với hào quang & hiệu ứng phase 2
  */
 function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: number, biomeId?: BiomeId) {
-  const pxGrid = (
-    c: CanvasRenderingContext2D,
-    rows: string[],
-    map: Record<string, string>,
-    sc: number,
-    fl: boolean,
-    fr = false
-  ) => drawPixelGrid(c, rows, map, sc, fl, fr, biomeId);
-
   const variant: BossVariant = e.bossVariant || 'overlord';
   const flash = e.hitFlash > 0;
   const frosted = e.slowTimer > 0;
@@ -5633,6 +6596,52 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
   const isLife2 = (e.bossLife || 1) === 2;
   const isPhase2 = e.hp < e.maxHp * 0.5 || isLife2;
   const flyLift = e.isFlyingBoss ? (e.bossFlightAlt || 42) + Math.sin(elapsed * 4.8 + e.id) * 8 : 0;
+
+  const drawHiResBoss = (
+    rows: string[],
+    colorMap: Record<string, string>,
+    bossScale: number,
+    customKey?: string
+  ) => {
+    const key = customKey || `boss_${variant}_${isLife2 ? 'l2' : 'l1'}_${biomeId || 'norm'}`;
+    const compiled = compileHiResGearGrid(key, rows, 'boss', variant);
+    const outline = colorMap.B || '#0b0d0c';
+    const pal = buildHiResPalette(colorMap, outline);
+    const ps = bossScale * 0.5;
+    const bw = rows[0].length;
+    const bh = rows.length;
+    const startX = -Math.floor((bw * 2 * ps) / 2);
+    const startY = -Math.floor((bh * 2 * ps) / 2);
+
+    if (flash) {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < compiled.spans.length; i++) {
+        const sp = compiled.spans[i];
+        const x0 = Math.round(startX + sp.c0 * ps);
+        const x1 = Math.round(startX + sp.c1 * ps);
+        const y0 = Math.round(startY + sp.r * ps);
+        const y1 = Math.round(startY + (sp.r + 1) * ps);
+        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+      }
+      return;
+    }
+
+    drawHiResSpans(ctx, compiled, startX, startY, ps, pal, outline);
+
+    if (frosted) {
+      ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
+      for (let i = 0; i < compiled.spans.length; i++) {
+        const sp = compiled.spans[i];
+        if ((sp.r + sp.c0) % 3 === 0) {
+          const x0 = Math.round(startX + sp.c0 * ps);
+          const x1 = Math.round(startX + sp.c1 * ps);
+          const y0 = Math.round(startY + sp.r * ps);
+          const y1 = Math.round(startY + (sp.r + 1) * ps);
+          ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+        }
+      }
+    }
+  };
 
   const auraColors: Record<BossVariant, string> = {
     overlord: 'rgba(224, 49, 49, 0.48)',
@@ -6035,8 +7044,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '...BKKKB....BKKKB...',
       '...BBBB......BBBB...',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#050508',
@@ -6047,9 +7055,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         K: isLife2 ? '#0b0910' : '#1c1921',
         D: '#09090d',
       },
-      s,
-      flash,
-      frosted
+      s
     );
 
     // Orbiting Abyssal Demon Scythes
@@ -6106,8 +7112,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6119,9 +7124,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         D: '#212529',
         K: '#14171a',
       },
-      s,
-      flash,
-      frosted
+      s
     );
   } else if (variant === 'shadow_blade') {
     const rows = [
@@ -6141,8 +7144,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6153,9 +7155,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         C: '#d0bfff',
         K: '#0f172a',
       },
-      s,
-      flash,
-      frosted
+      s
     );
     for (const side of [-1, 1]) {
       ctx.save();
@@ -6188,8 +7188,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '...BKKKBB..BKKKB....',
       '...BBBBBB..BBBBBB...',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6198,9 +7197,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         Y: '#ffd43b',
         W: '#fff9db',
       },
-      s,
-      flash,
-      frosted
+      s
     );
   } else if (variant === 'lich_king') {
     const rows = [
@@ -6219,8 +7216,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6230,9 +7226,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         M: '#1864ab',
         K: '#0c2340',
       },
-      s,
-      flash,
-      frosted
+      s
     );
     for (let o = 0; o < 3; o++) {
       const a = elapsed * 3.5 + (o * Math.PI * 2) / 3;
@@ -6275,8 +7269,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BGGGB..BGGGB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6289,9 +7282,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         D: '#1b4332',
         b: '#0b0d0c',
       },
-      s,
-      flash,
-      frosted
+      s
     );
   } else if (variant === 'boss_fire_dragon') {
     // Majestic Flapping Dragon Wings
@@ -6339,8 +7330,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6353,9 +7343,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         D: '#8a1414',
         K: '#14171a',
       },
-      s,
-      flash,
-      frosted
+      s
     );
 
     // Rising Lava Embers
@@ -6441,8 +7429,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b090c',
@@ -6453,9 +7440,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         M: '#9c1414',
         K: '#1c1821',
       },
-      dragonScale,
-      flash,
-      frosted
+      dragonScale
     );
 
     // Orbiting Twin Solar Fire Spheres
@@ -6509,8 +7494,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '....BKKKB..BKKKB....',
       '....BBBB....BBBB....',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6519,9 +7503,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         R: '#e03131',
         K: '#212529',
       },
-      s,
-      flash,
-      frosted
+      s
     );
   } else {
     const rows = [
@@ -6541,8 +7523,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
       '.....BPPPBBPPPB.....',
       '......BBBBBBBB......',
     ];
-    pxGrid(
-      ctx,
+    drawHiResBoss(
       rows,
       {
         B: '#0b0d0c',
@@ -6552,9 +7533,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
         C: '#99e9f2',
         W: '#ffffff',
       },
-      s,
-      flash,
-      frosted
+      s
     );
     for (let o = 0; o < 4; o++) {
       const a = elapsed * 3.2 + (o * Math.PI * 2) / 4;
@@ -6912,8 +7891,8 @@ export function drawVehicleAttachmentsOverlay(
   // Lưới điện Tesla
   if (equippedAttachments.tesla_grid) {
     ctx.save();
-    const pulse = 0.55 + Math.sin(elapsed * 14) * 0.35;
-    ctx.strokeStyle = `rgba(177, 151, 252, ${pulse.toFixed(2)})`;
+    ctx.globalAlpha = 0.55 + Math.sin(elapsed * 14) * 0.35;
+    ctx.strokeStyle = '#b197fc';
     ctx.lineWidth = 2.4;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
@@ -6925,34 +7904,45 @@ export function drawVehicleAttachmentsOverlay(
     }
     ctx.closePath();
     ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
     ctx.restore();
   }
 
-  // Mũi gai thép cản trước
+  // Mũi gai thép cản trước có vệt sáng mép dao
   if (equippedAttachments.ram_spikes) {
     ctx.save();
     ctx.rotate(aimAngle);
     for (let s = -2; s <= 2; s++) {
       const sy = s * 8;
+      const tipX = 48 - Math.abs(s) * 4;
       ctx.fillStyle = '#090a0c';
       ctx.beginPath();
       ctx.moveTo(26, sy - 4);
-      ctx.lineTo(48 - Math.abs(s) * 4, sy);
+      ctx.lineTo(tipX, sy);
       ctx.lineTo(26, sy + 4);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = s === 0 ? '#ffd43b' : '#dee2e6';
       ctx.beginPath();
       ctx.moveTo(27, sy - 2.5);
-      ctx.lineTo(45 - Math.abs(s) * 4, sy);
+      ctx.lineTo(tipX - 3, sy);
       ctx.lineTo(27, sy + 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(27, sy - 2.2);
+      ctx.lineTo(tipX - 4, sy - 0.3);
+      ctx.lineTo(27, sy - 0.3);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
   }
 
-  // Máy cưa hai bên hông xe
+  // Máy cưa hai bên hông xe với vành răng sắc & đinh tán tâm
   if (equippedAttachments.chainsaw) {
     for (const side of [-1, 1]) {
       ctx.save();
@@ -6961,10 +7951,19 @@ export function drawVehicleAttachmentsOverlay(
       const sy = Math.sin(perp) * 34;
       ctx.translate(sx, sy);
       ctx.rotate(angle * 4.5 * side);
+      ctx.fillStyle = '#090b0a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#343a40';
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#adb5bd';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.fillStyle = '#ff6b6b';
       for (let t = 0; t < 8; t++) {
         const ta = (t * Math.PI * 2) / 8;
@@ -6977,13 +7976,15 @@ export function drawVehicleAttachmentsOverlay(
       }
       ctx.fillStyle = '#ffd43b';
       ctx.beginPath();
-      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1.5, -1.5, 3, 3);
       ctx.restore();
     }
   }
 
-  // Tứ lưỡi liềm xoay 360 độ
+  // Tứ lưỡi liềm xoay 360 độ với lưỡi quang năng sắc nét
   if (equippedAttachments.spinning_scythes) {
     for (let i = 0; i < 4; i++) {
       const a = angle * 2.2 + (i * Math.PI) / 2;
@@ -7004,6 +8005,11 @@ export function drawVehicleAttachmentsOverlay(
       ctx.lineTo(0, 0);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 11.5, -0.32, Math.PI * 0.66);
+      ctx.stroke();
       ctx.restore();
     }
   }

@@ -281,6 +281,16 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
     };
   }, []);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !spinning) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [spinning, onClose]);
+
   const skinRatesSummary = useMemo(() => {
     const totalWeight = HERO_SKINS.reduce((s, sk) => s + sk.dropWeight, 0);
     // Skin category chance on a 3-of-a-kind roll (match3Prob = 0.32, skinWeightIn3 = 0.055) -> ~1.76% total skin chance per spin!
@@ -298,7 +308,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
 
   const handleSpin = () => {
     if (!canSpin) {
-      audioEngine.playerHurt();
+      audioEngine.uiError();
       return;
     }
 
@@ -361,7 +371,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
         PREVIEW_POOL[Math.floor(Math.random() * PREVIEW_POOL.length)],
         PREVIEW_POOL[Math.floor(Math.random() * PREVIEW_POOL.length)],
       ]);
-      audioEngine.pickupExp();
+      audioEngine.gachaTick();
     }, 90);
 
     const t1 = window.setTimeout(() => {
@@ -539,11 +549,11 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
       });
 
       if (matchCount === 3) {
-        audioEngine.levelUp();
+        audioEngine.gachaWin(true);
       } else if (matchCount === 2) {
-        audioEngine.upgrade();
+        audioEngine.gachaWin(false);
       } else {
-        audioEngine.playerHurt();
+        audioEngine.uiError();
       }
 
       setLastResult({
@@ -565,7 +575,7 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
 
   return (
     <div className="fixed inset-0 z-50 bg-black/82 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-4xl max-h-[92vh] pixel-panel border border-cyan-400/35 flex flex-col overflow-hidden">
+      <div className="w-full max-w-4xl max-h-[92vh] vip-glass-card border border-cyan-400/35 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-4 sm:px-5 py-3.5 bg-[#10171d]/90 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -736,7 +746,8 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
             {/* Hero Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
               {HEROES.map((h) => {
-                const ownedCnt = HERO_SKINS.filter((s) => s.heroId === h.id && state.unlockedSkins?.[s.id]).length;
+                const heroSkins = HERO_SKINS.filter((s) => s.heroId === h.id);
+                const ownedCnt = heroSkins.filter((s) => state.unlockedSkins?.[s.id]).length;
                 return (
                   <button
                     key={h.id}
@@ -747,14 +758,14 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                         : 'bg-white/5 border-white/10 text-gray-400 hover:text-white hover:border-white/25'
                     }`}
                   >
-                    {h.name} ({ownedCnt}/5)
+                    {h.name} ({ownedCnt}/{heroSkins.length})
                   </button>
                 );
               })}
             </div>
 
-            {/* 5 Skins for Selected Hero */}
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+            {/* Skins for Selected Hero */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {HERO_SKINS.filter((sk) => sk.heroId === inspectHeroId).map((sk) => {
                 const unlocked = !!state.unlockedSkins?.[sk.id];
                 const equipped = (state.equippedSkins?.[sk.heroId] || 'default') === sk.id;
@@ -779,7 +790,10 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
                     <div className="text-[9.5px] font-mono-num text-emerald-300 font-bold mt-0.5 tabular-nums">
                       +{sk.hpBonus} HP · +{Math.round(sk.dmgPctBonus * 100)}% ST · +{sk.speedBonus} Tốc
                     </div>
-                    <div className="text-[10px] text-gray-400 mt-0.5 line-clamp-2 flex-1">{sk.desc}</div>
+                    <div className="text-[9.5px] font-bold text-[#ffd43b] mt-1 leading-tight">
+                      ⚡ [G] {sk.skinSkill.name}
+                    </div>
+                    <div className="text-[9.5px] text-gray-300 mt-0.5 line-clamp-3 flex-1">{sk.skinSkill.activeSummary}</div>
 
                     {unlocked ? (
                       <button

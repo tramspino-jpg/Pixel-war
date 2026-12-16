@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { BookOpen, Car, Cloud, Compass, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, PackageOpen, Play, RotateCw, Shield, ShieldAlert, Skull, Sparkles, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, BookOpen, Car, Cloud, Compass, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import {
   BIOMES,
   DARK_COSMETIC_COSTS,
@@ -89,6 +89,9 @@ interface LobbyProps {
   isAdminUnlocked?: boolean;
   onSetAdminUnlocked?: (unlocked: boolean) => void;
   syncingCloud?: boolean;
+  cloudSyncError?: string | null;
+  onRetryCloudSync?: () => void;
+  onDismissCloudError?: () => void;
   onSignOut?: () => void;
   onLinkCloudSignIn?: () => void;
 }
@@ -111,6 +114,9 @@ export const Lobby: React.FC<LobbyProps> = ({
   isAdminUnlocked = false,
   onSetAdminUnlocked,
   syncingCloud,
+  cloudSyncError,
+  onRetryCloudSync,
+  onDismissCloudError,
   onSignOut,
   onLinkCloudSignIn,
 }) => {
@@ -124,6 +130,20 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [selectedCodexSkillId, setSelectedCodexSkillId] = useState<string>('hero_default_weapon');
   const [selectedLobbySkillId, setSelectedLobbySkillId] = useState<string | null>(null);
   const [comboDir, setComboDir] = useState<FacingDir>('right');
+  const [audioMixerOpen, setAudioMixerOpen] = useState(false);
+  const [sfxVol, setSfxVol] = useState(() => Math.round(audioEngine.getSfxVolume() * 100));
+  const [bgmVol, setBgmVol] = useState(() => Math.round(audioEngine.getBgmVolume() * 100));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (codexOpen) setCodexOpen(false);
+      else if (darkShopOpen) setDarkShopOpen(false);
+      else if (audioMixerOpen) setAudioMixerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [codexOpen, darkShopOpen, audioMixerOpen]);
 
   const curHero = getHeroById(state.selectedHeroId);
   const isUnlocked = !!state.unlockedHeroes?.[curHero.id];
@@ -180,9 +200,8 @@ export const Lobby: React.FC<LobbyProps> = ({
   const handleToggleSound = () => {
     onUpdateState((prev) => {
       const next = !prev.soundEnabled;
-      audioEngine.enabled = next;
-      if (!next) audioEngine.stopBgm();
-      else audioEngine.uiClick();
+      audioEngine.setEnabled(next);
+      if (next) audioEngine.uiClick();
       return { ...prev, soundEnabled: next };
     });
   };
@@ -227,58 +246,95 @@ export const Lobby: React.FC<LobbyProps> = ({
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Save Slot Segmented Control */}
-            <div className="flex items-center gap-1 bg-[#080c0e] border border-white/12 px-2 py-1 rounded-lg">
-              <span className="text-[11px] font-semibold text-[#8ea398] px-1">Slot</span>
-              {[1, 2, 3].map((slotNum) => (
-                <button
-                  key={slotNum}
-                  onClick={() => {
-                    audioEngine.uiClick();
-                    onUpdateState((prev) => {
-                      const curSlot = prev.activeSaveSlot || 1;
-                      if (curSlot === slotNum) return prev;
-                      const slots = { ...(prev.accountSlots || {}) };
-                      slots[curSlot] = { ...prev };
-                      const targetSlotState = slots[slotNum]
-                        ? { ...slots[slotNum], activeSaveSlot: slotNum }
-                        : { ...DEFAULT_PERSISTENT_STATE, activeSaveSlot: slotNum };
-                      return {
-                        ...targetSlotState,
-                        activeSaveSlot: slotNum,
-                        accountSlots: { ...slots, [curSlot]: { ...prev } },
-                      };
-                    });
-                  }}
-                  className={`px-2 py-0.5 text-xs font-mono-num font-bold rounded transition-colors cursor-pointer ${
-                    (state.activeSaveSlot || 1) === slotNum
-                      ? 'bg-[#ffd43b] text-[#111412]'
-                      : 'bg-white/[0.06] text-[#c2d1c8] hover:bg-white/12'
-                  }`}
-                >
-                  #{slotNum}
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  audioEngine.upgrade();
-                  onUpdateState((prev) => {
-                    const curSlot = prev.activeSaveSlot || 1;
-                    const slots = { ...(prev.accountSlots || {}) };
-                    slots[curSlot] = { ...prev };
-                    const newSlotNum = Math.max(2, Object.keys(slots).length + 2);
-                    return {
-                      ...DEFAULT_PERSISTENT_STATE,
-                      activeSaveSlot: newSlotNum,
-                      accountSlots: slots,
-                    };
-                  });
-                }}
-                className="ml-0.5 px-2 py-0.5 rounded bg-[#5f3dc4] hover:bg-[#7048e8] text-white text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-                title="Tạo acc mới để cày lại (giữ nguyên acc cũ)"
-              >
-                + Acc Mới
-              </button>
-            </div>
+            {(() => {
+              const curSlot = state.activeSaveSlot || 1;
+              const savedSlotsMap = state.accountSlots || {};
+              const visibleSlotNums = Array.from(
+                new Set([
+                  1,
+                  2,
+                  3,
+                  curSlot,
+                  ...Object.keys(savedSlotsMap)
+                    .map(Number)
+                    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 10),
+                ])
+              ).sort((a, b) => a - b);
+              const usedSet = new Set([curSlot, ...Object.keys(savedSlotsMap).map(Number)]);
+              const nextFreeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !usedSet.has(n));
+
+              return (
+                <div className="flex flex-wrap items-center gap-1 bg-[#080c0e] border border-white/12 px-2 py-1 rounded-lg">
+                  <span className="text-[11px] font-semibold text-[#8ea398] px-1">Slot</span>
+                  {visibleSlotNums.map((slotNum) => {
+                    const slotData = slotNum === curSlot ? state : savedSlotsMap[slotNum];
+                    const slotTip = slotData
+                      ? `Slot #${slotNum}: ${getHeroById(slotData.selectedHeroId).name} · ${slotData.coins.toLocaleString()} Xu`
+                      : `Slot #${slotNum}: Trống (chưa tạo nhân vật)`;
+                    return (
+                      <button
+                        key={slotNum}
+                        title={slotTip}
+                        onClick={() => {
+                          audioEngine.uiClick();
+                          onUpdateState((prev) => {
+                            const active = prev.activeSaveSlot || 1;
+                            if (active === slotNum) return prev;
+                            const slots = { ...(prev.accountSlots || {}) };
+                            const { accountSlots: _dropSlots, ...cleanCur } = prev;
+                            void _dropSlots;
+                            slots[active] = cleanCur as PersistentState;
+                            const targetSlotState = slots[slotNum]
+                              ? { ...slots[slotNum], activeSaveSlot: slotNum }
+                              : { ...DEFAULT_PERSISTENT_STATE, activeSaveSlot: slotNum };
+                            return {
+                              ...targetSlotState,
+                              activeSaveSlot: slotNum,
+                              accountSlots: slots,
+                            };
+                          });
+                        }}
+                        className={`px-2 py-0.5 text-xs font-mono-num font-bold rounded transition-colors cursor-pointer ${
+                          curSlot === slotNum
+                            ? 'bg-[#ffd43b] text-[#111412]'
+                            : slotData
+                            ? 'bg-white/[0.1] text-white hover:bg-white/20'
+                            : 'bg-white/[0.04] text-[#8ea398] hover:bg-white/10'
+                        }`}
+                      >
+                        #{slotNum}
+                      </button>
+                    );
+                  })}
+                  <button
+                    disabled={!nextFreeSlot}
+                    onClick={() => {
+                      if (!nextFreeSlot) return;
+                      audioEngine.equip();
+                      onUpdateState((prev) => {
+                        const active = prev.activeSaveSlot || 1;
+                        const slots = { ...(prev.accountSlots || {}) };
+                        const { accountSlots: _dropSlots, ...cleanCur } = prev;
+                        void _dropSlots;
+                        slots[active] = cleanCur as PersistentState;
+                        const used = new Set([active, ...Object.keys(slots).map(Number)]);
+                        const free = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => !used.has(n));
+                        if (!free) return prev;
+                        return {
+                          ...DEFAULT_PERSISTENT_STATE,
+                          activeSaveSlot: free,
+                          accountSlots: slots,
+                        };
+                      });
+                    }}
+                    className="ml-0.5 px-2 py-0.5 rounded bg-[#5f3dc4] hover:bg-[#7048e8] disabled:bg-[#2a2835] disabled:text-[#6c757d] text-white text-[11px] font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                    title={nextFreeSlot ? `Tạo acc mới tại Slot #${nextFreeSlot} (giữ nguyên acc cũ)` : 'Đã dùng hết tối đa 10 Slot'}
+                  >
+                    {nextFreeSlot ? `+ Acc Mới (#${nextFreeSlot})` : 'Đầy 10 Slot'}
+                  </button>
+                </div>
+              );
+            })()}
 
             {accountUser ? (
               <div
@@ -331,14 +387,88 @@ export const Lobby: React.FC<LobbyProps> = ({
               )
             )}
 
-            <button
-              onClick={handleToggleSound}
-              className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2529] text-white flex items-center justify-center shrink-0"
-              aria-label="Âm thanh"
-              title={state.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            >
-              {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#ff8787]" />}
-            </button>
+            <div className="relative flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={handleToggleSound}
+                className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2529] text-white flex items-center justify-center shrink-0"
+                aria-label="Âm thanh"
+                title={state.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+              >
+                {state.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-[#ff8787]" />}
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setAudioMixerOpen((o) => !o);
+                }}
+                className={`pixel-btn min-h-[36px] min-w-[36px] p-2 flex items-center justify-center shrink-0 ${
+                  audioMixerOpen ? 'bg-[#2b3f36] text-[#ffd43b]' : 'bg-[#1c2529] text-[#c2d1c8]'
+                }`}
+                aria-label="Chỉnh âm lượng"
+                title="Chỉnh âm lượng SFX & Nhạc nền"
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+              </button>
+
+              {audioMixerOpen && (
+                <div className="absolute right-0 top-11 z-50 w-64 vip-glass-card p-3.5 border border-[#ffd43b]/40 shadow-2xl space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                    <span className="font-arcade text-xs font-bold text-[#ffd43b]">BỘ CHỈNH ÂM THANH</span>
+                    <button
+                      type="button"
+                      onClick={() => setAudioMixerOpen(false)}
+                      className="text-white/60 hover:text-white cursor-pointer"
+                      aria-label="Đóng"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-[#ffe066] flex items-center gap-1">
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Hiệu ứng (SFX)</span>
+                      </span>
+                      <span className="font-mono-num text-white">{sfxVol}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={sfxVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setSfxVol(v);
+                        audioEngine.setSfxVolume(v / 100);
+                      }}
+                      className="w-full accent-[#ffd43b] cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-[#74c0fc] flex items-center gap-1">
+                        <Music className="w-3.5 h-3.5" />
+                        <span>Nhạc nền (BGM)</span>
+                      </span>
+                      <span className="font-mono-num text-white">{bgmVol}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={bgmVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setBgmVol(v);
+                        audioEngine.setBgmVolume(v / 100);
+                      }}
+                      className="w-full accent-[#74c0fc] cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
             <button
               onClick={onToggleFullscreen}
@@ -537,6 +667,40 @@ export const Lobby: React.FC<LobbyProps> = ({
 
       {/* Main Command Stage */}
       <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 flex flex-col justify-between gap-6">
+        {cloudSyncError && (
+          <div className="vip-glass-card border-[#ff6b6b]/60 bg-[#271016]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 text-[#ffd8d8]">
+              <AlertTriangle className="w-4 h-4 text-[#ff8787] shrink-0" />
+              <span>
+                <strong className="text-[#ffa8a8]">Chưa đồng bộ Cloud:</strong> {cloudSyncError} (Dữ liệu vẫn được lưu an toàn trên máy)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {onRetryCloudSync && (
+                <button
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onRetryCloudSync();
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-[#ffd43b] text-[#111412] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCw className="w-3 h-3" />
+                  <span>Lưu Cloud Lại</span>
+                </button>
+              )}
+              {onDismissCloudError && (
+                <button
+                  onClick={onDismissCloudError}
+                  className="p-1 rounded-md bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                  aria-label="Ẩn thông báo"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* 01. Hero Roster */}
         <section aria-label="Danh sách Tướng" className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -788,7 +952,7 @@ export const Lobby: React.FC<LobbyProps> = ({
         {/* 03. Two-Column Tactical Command Deck */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left 7 Cols: Hero Telemetry, Evolution, Ultimates & Skill Simulator */}
-          <div className="lg:col-span-7 pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-7 vip-glass-card p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
                 <div>
@@ -805,8 +969,8 @@ export const Lobby: React.FC<LobbyProps> = ({
                         VIP +{curSkin.hpBonus} HP · +{Math.round(curSkin.dmgPctBonus * 100)}% ST · +{curSkin.speedBonus} Tốc
                       </span>
                     ) : (
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[#9cb09e]">
-                        Chiến Thần Nam
+                      <span className="text-[11px] font-medium text-[#8fa699]">
+                        · Chiến Thần Nam
                       </span>
                     )}
                   </h2>
@@ -822,7 +986,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <User className="w-3.5 h-3.5" />
                     <span>Trang Bị Cận Cảnh</span>
                   </button>
-                  <div className="font-mono-num text-xs sm:text-sm font-bold px-3 py-1.5 bg-[#0b1012] border border-[#ffd43b]/35 rounded-lg text-[#ffd43b]">
+                  <div className="font-mono-num text-xs sm:text-sm font-bold px-3 py-1.5 bg-[#090e10] border border-[#ffd43b]/35 rounded-lg text-[#ffd43b]">
                     ★ {stars} / 5
                   </div>
                 </div>
@@ -830,19 +994,19 @@ export const Lobby: React.FC<LobbyProps> = ({
 
               {/* 4-Column Stat Telemetry Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="pixel-panel-soft p-2.5 text-center">
+                <div className="vip-stat-tile p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Máu Tối Đa</div>
                   <div className="font-mono-num text-lg font-bold text-[#ff8787] mt-0.5">{computed.maxHp}</div>
                 </div>
-                <div className="pixel-panel-soft p-2.5 text-center">
+                <div className="vip-stat-tile p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Tốc Chạy</div>
                   <div className="font-mono-num text-lg font-bold text-[#74c0fc] mt-0.5">{computed.speed}</div>
                 </div>
-                <div className="pixel-panel-soft p-2.5 text-center">
+                <div className="vip-stat-tile p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Sát Thương</div>
                   <div className="font-mono-num text-lg font-bold text-[#ffd43b] mt-0.5">{computed.baseDmg}</div>
                 </div>
-                <div className="pixel-panel-soft p-2.5 text-center">
+                <div className="vip-stat-tile p-2.5 text-center">
                   <div className="text-[11px] text-[#9cb09e]">Giáp Tổng</div>
                   <div className="font-mono-num text-lg font-bold text-[#69db7c] mt-0.5">
                     {Math.round(computed.armorPct * 100)}%
@@ -921,6 +1085,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                   </span>
                   <button
                     onClick={() => {
+                      audioEngine.uiClick();
                       setCodexFilter(curHero.id);
                       setCodexOpen(true);
                     }}
@@ -995,7 +1160,7 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
 
           {/* Right 5 Cols: Spotlight Loadout Combo & PLAY CTA */}
-          <div className="lg:col-span-5 pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-5 vip-glass-card p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-arcade text-base font-bold text-[#ffd43b] tracking-wide flex items-center gap-2">
@@ -1054,6 +1219,24 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
 
               <div className="space-y-2.5 text-xs">
+                {curSkin && (
+                  <div className="pixel-panel-soft p-3 space-y-1 border border-[#ffd43b]/35">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold truncate flex items-center gap-1.5" style={{ color: curSkin.badgeColor }}>
+                        <span className="tactical-kbd" style={{ color: curSkin.badgeColor }}>G</span>
+                        <span className="truncate">CHIÊU SKIN: {curSkin.skinSkill.name}</span>
+                      </span>
+                      <span className="font-mono-num text-[#9cb09e] shrink-0">
+                        x{curSkin.skinSkill.dmgMult} ST · {curSkin.skinSkill.cooldownSec}s
+                      </span>
+                    </div>
+                    <div className="text-[#dce8df] leading-snug">{curSkin.skinSkill.activeSummary}</div>
+                    <div className="text-[11px] text-[#69db7c]">
+                      ✦ Nội tại ({curSkin.skinSkill.passiveName}): {curSkin.skinSkill.passiveSummary}
+                    </div>
+                  </div>
+                )}
+
                 {/* Vehicle & [SPACE] Skill */}
                 <div className="pixel-panel-soft p-3 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
@@ -1065,7 +1248,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                       </span>
                     </span>
                     <button
-                      onClick={() => setShopMode('car')}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setShopMode('car');
+                      }}
                       className="px-2.5 py-1 rounded-md bg-[#1971c2] hover:bg-[#1c7ed6] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Đổi / Nâng Xe
@@ -1100,7 +1286,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                       </span>
                     </span>
                     <button
-                      onClick={() => setShopMode('gun')}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setShopMode('gun');
+                      }}
                       className="px-2.5 py-1 rounded-md bg-[#e67700] hover:bg-[#f08c00] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Súng Đôi / Nâng
@@ -1133,7 +1322,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                       CẬN CHIẾN [2]: {equippedMeleeLabel}
                     </span>
                     <button
-                      onClick={() => setShopMode('hero')}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setShopMode('hero');
+                      }}
                       className="px-2.5 py-1 rounded-md bg-[#f59f00] hover:bg-[#fcc419] text-[#111412] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Trang Bị Tướng
@@ -1144,7 +1336,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                       KHIÊN: {equippedShield ? `${equippedShield.sh.name} LV.${equippedShield.lv}` : 'Chưa trang bị'}
                     </span>
                     <button
-                      onClick={() => setShopMode('shield')}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setShopMode('shield');
+                      }}
                       className="px-2.5 py-1 rounded-md bg-[#0ca678] hover:bg-[#12b886] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Kho Khiên
@@ -1155,7 +1350,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                       GIÁP BOSS: {equippedArmor ? equippedArmor.name : 'Chưa mặc'}
                     </span>
                     <button
-                      onClick={() => setForgeOpen(true)}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setForgeOpen(true);
+                      }}
                       className="px-2.5 py-1 rounded-md bg-[#7048e8] hover:bg-[#7950f2] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
                     >
                       Lò Rèn &amp; Giáp
@@ -1257,7 +1455,7 @@ export const Lobby: React.FC<LobbyProps> = ({
       {/* Skill Codex Modal */}
       {codexOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-5xl max-h-[90vh] pixel-panel p-4 sm:p-6 flex flex-col gap-4 overflow-hidden">
+          <div className="w-full max-w-5xl max-h-[90vh] vip-glass-card p-4 sm:p-6 flex flex-col gap-4 overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h2 className="font-arcade text-lg sm:text-xl font-bold text-[#ffd43b]">
@@ -1304,7 +1502,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                 return (
                   <button
                     key={h.id}
-                    onClick={() => setCodexFilter(h.id)}
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setCodexFilter(h.id);
+                    }}
                     className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                       codexFilter === h.id ? 'bg-[#ffd43b] text-[#111412]' : 'bg-[#192224] text-white'
                     }`}
@@ -1314,7 +1515,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                 );
               })}
               <button
-                onClick={() => setCodexFilter('shared')}
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setCodexFilter('shared');
+                }}
                 className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                   codexFilter === 'shared' ? 'bg-[#69db7c] text-[#111412]' : 'bg-[#192224] text-white'
                 }`}
@@ -1322,7 +1526,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                 Kỹ Năng Chung ({sharedSkills.length})
               </button>
               <button
-                onClick={() => setCodexFilter('bestiary')}
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setCodexFilter('bestiary');
+                }}
                 className={`pixel-btn px-3 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 ${
                   codexFilter === 'bestiary' ? 'bg-[#ff8787] text-[#111412]' : 'bg-[#192224] text-white'
                 }`}
@@ -1425,7 +1632,7 @@ export const Lobby: React.FC<LobbyProps> = ({
       {/* Dark Shop Modal: Convert Skulls -> Dark Coins & Unlock Abyss Cosmetics */}
       {darkShopOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-3 sm:p-5">
-          <div className="w-full max-w-4xl max-h-[90vh] pixel-panel p-4 sm:p-6 flex flex-col gap-4 overflow-hidden bg-[#161018] border-[#ff2a4b]/50">
+          <div className="w-full max-w-4xl max-h-[90vh] vip-glass-card p-4 sm:p-6 flex flex-col gap-4 overflow-hidden bg-[#161018] border-[#ff2a4b]/50">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h2 className="font-arcade text-lg sm:text-xl font-bold text-[#ff4d6d]">

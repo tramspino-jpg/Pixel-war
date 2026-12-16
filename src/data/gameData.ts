@@ -12,12 +12,14 @@ import {
   HeroConfig,
   HeroId,
   HeroSkinConfig,
+  HeroSkinSkillConfig,
   LevelSkillConfig,
   PersistentState,
   RiskForgeItemKind,
   RolledSkillPerk,
   ShieldConfig,
   ShieldId,
+  SkinSkillEffectKind,
   SkillStarTier,
   SkillStarTierMeta,
   UnlockableGearSkill,
@@ -2522,7 +2524,7 @@ export const SKILL_POOL: LevelSkillConfig[] = [
 
 type RawHeroSkinEntry = Omit<
   HeroSkinConfig,
-  'hpBonus' | 'dmgPctBonus' | 'speedBonus' | 'critBonus' | 'armorBonus' | 'unlockCostCoins' | 'unlockCostDiamonds'
+  'hpBonus' | 'dmgPctBonus' | 'speedBonus' | 'critBonus' | 'armorBonus' | 'unlockCostCoins' | 'unlockCostDiamonds' | 'skinSkill'
 >;
 
 const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
@@ -2617,6 +2619,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { M: '#2b1038', m: '#14081c', R: '#ff2a4b', H: '#f783ac', Y: '#ff2a4b', D: '#09050d' },
     desc: 'Áo giáp hắc thạch nứt rạn năng lượng đỏ tím rực cháy quanh thân.',
   },
+  {
+    id: 'warrior_dragon_sovereign',
+    heroId: 'warrior',
+    name: 'Thiên Long Chiến Đế',
+    title: 'Vương Giả Tinh Vân Vũ Trụ',
+    rarityLabel: 'TỐI THƯỢNG',
+    badgeColor: '#ffd43b',
+    dropWeight: 1.3,
+    motif: 'cosmic',
+    capeColor: '#f59f00',
+    capeDarkColor: '#240b36',
+    auraColor: '#00f0ff',
+    wingColor: '#ffd43b',
+    trimColor: '#fff3bf',
+    eyeColor: '#00f0ff',
+    paletteOverrides: { M: '#3b0764', m: '#170426', R: '#ffd43b', H: '#00f0ff', Y: '#fff3bf', D: '#090312' },
+    desc: 'Chiến giáp Long Thần Vũ Trụ tối thượng với vương miện thiên hà và song dực tinh vân.',
+  },
 
   // RANGER (5 skins)
   {
@@ -2708,6 +2728,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     eyeColor: '#ff2a4b',
     paletteOverrides: { G: '#18141c', g: '#0a070d', L: '#ff6b6b', Y: '#ff2a4b', N: '#3b0712' },
     desc: 'Mũ trùm hắc ám viền nhật thực đỏ rực với cánh cung lửa địa ngục.',
+  },
+  {
+    id: 'ranger_starlight_seraph',
+    heroId: 'ranger',
+    name: 'Tinh Tú Thần Tiễn',
+    title: 'Cung Thủ Thiên Hà Tối Thượng',
+    rarityLabel: 'TỐI THƯỢNG',
+    badgeColor: '#00f0ff',
+    dropWeight: 1.0,
+    motif: 'cosmic',
+    capeColor: '#5f3dc4',
+    capeDarkColor: '#0e0826',
+    auraColor: '#ffd43b',
+    wingColor: '#00f0ff',
+    trimColor: '#fff3bf',
+    eyeColor: '#ffd43b',
+    paletteOverrides: { G: '#1e1b4b', g: '#0c0a24', L: '#00f0ff', Y: '#ffd43b', N: '#312e81' },
+    desc: 'Áo choàng tinh tú lấp lánh ánh sao băng với cánh thiên hà bắn tiễn xuyên không.',
   },
 
   // THIEF (5 skins)
@@ -2801,6 +2839,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { P: '#190a24', p: '#0c0512', v: '#e599f7', R: '#be4bdb', d: '#09030f' },
     desc: 'Hình thái tối thượng tan vào bóng đêm với 4 ấn ký hư không xoay quanh.',
   },
+  {
+    id: 'thief_eclipse_shinobi',
+    heroId: 'thief',
+    name: 'Nhật Thực Vô Ảnh',
+    title: 'Thần Ảnh Xuyên Không Gian',
+    rarityLabel: 'TỐI THƯỢNG',
+    badgeColor: '#f783ac',
+    dropWeight: 0.9,
+    motif: 'cosmic',
+    capeColor: '#9c36b5',
+    capeDarkColor: '#0b0314',
+    auraColor: '#ff4d94',
+    wingColor: '#00f0ff',
+    trimColor: '#ffd43b',
+    eyeColor: '#00f0ff',
+    paletteOverrides: { P: '#1b0b2e', p: '#090312', v: '#00f0ff', R: '#ff4d94', d: '#05020a' },
+    desc: 'Chiến giáp Nhẫn Giả Tinh Không ẩn hiện giữa nhật thực hồng tím và tia sáng lượng tử.',
+  },
 
   // WIZARD (5 skins)
   {
@@ -2892,6 +2948,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     eyeColor: '#ff2a4b',
     paletteOverrides: { P: '#1a0b2e', p: '#090314', v: '#ff2a4b', C: '#e599f7', Y: '#be4bdb' },
     desc: 'Bào hắc ám thêu ấn ký đỏ tím với hỏa ngục ma pháp quanh trượng.',
+  },
+  {
+    id: 'wizard_supernova_sage',
+    heroId: 'wizard',
+    name: 'Siêu Tân Tinh Đại Đế',
+    title: 'Pháp Sư Tinh Vân Tối Cao',
+    rarityLabel: 'TỐI THƯỢNG',
+    badgeColor: '#ffd43b',
+    dropWeight: 1.2,
+    motif: 'cosmic',
+    capeColor: '#364fc7',
+    capeDarkColor: '#0a0c2b',
+    auraColor: '#ffd43b',
+    wingColor: '#74c0fc',
+    trimColor: '#ff4d94',
+    eyeColor: '#ffd43b',
+    paletteOverrides: { P: '#18143b', p: '#0a071c', v: '#ffd43b', C: '#00f0ff', Y: '#ff66c4' },
+    desc: 'Áo bào Siêu Tân Tinh hội tụ năng lượng nghìn ngôi sao phát sáng rực rỡ.',
   },
 
   // PALADIN (5 skins)
@@ -2985,6 +3059,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { Y: '#1e1624', y: '#0b080f', R: '#ff2a4b', W: '#e599f7' },
     desc: 'Khi thánh kỵ sĩ hấp thụ hắc ám vực sâu tạo nên uy áp kinh hoàng.',
   },
+  {
+    id: 'paladin_eternal_aegis',
+    heroId: 'paladin',
+    name: 'Thánh Đế Vĩnh Hằng',
+    title: 'Chiến Giáp Thần Vũ Trụ',
+    rarityLabel: 'TỐI THƯỢNG',
+    badgeColor: '#38d9a9',
+    dropWeight: 0.65,
+    motif: 'cosmic',
+    capeColor: '#0ca678',
+    capeDarkColor: '#04241b',
+    auraColor: '#ffd43b',
+    wingColor: '#63e6be',
+    trimColor: '#ffffff',
+    eyeColor: '#00f0ff',
+    paletteOverrides: { Y: '#112a2e', y: '#071518', R: '#ffd43b', W: '#63e6be' },
+    desc: 'Thánh giáp ngọc lục bảo nạm sao vàng và khiên thánh quang vĩnh cửu.',
+  },
 
   // CELESTIAL_GOD (5 VIP skins)
   {
@@ -3076,6 +3168,24 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     eyeColor: '#ffffff',
     paletteOverrides: { Y: '#f3d9fa', y: '#ae3ec9', W: '#fff3bf' },
     desc: 'Skin hiếm bậc nhất của Thần Thiên Đàng hội tụ tinh hoa vũ trụ!',
+  },
+  {
+    id: 'celestial_genesis_prime',
+    heroId: 'celestial_god',
+    name: 'Thái Cổ Sáng Thế Chủ',
+    title: 'Chí Tôn Vũ Trụ Toàn Năng',
+    rarityLabel: 'VIP · TỐI THƯỢNG',
+    badgeColor: '#ffd43b',
+    dropWeight: 0.3,
+    motif: 'cosmic',
+    capeColor: '#f59f00',
+    capeDarkColor: '#24113b',
+    auraColor: '#00f0ff',
+    wingColor: '#fff9db',
+    trimColor: '#ffd43b',
+    eyeColor: '#ffffff',
+    paletteOverrides: { Y: '#fff3bf', y: '#7048e8', W: '#00f0ff' },
+    desc: 'Hình thái Sáng Thế Chủ tối thượng tỏa thánh quang bảy sắc và tinh cầu nguyên thủy.',
   },
 
   // ABYSS_SOVEREIGN (5 Ultra-VIP skins)
@@ -3169,7 +3279,395 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { K: '#09030f', R: '#e599f7', r: '#ff2a4b', d: '#3b0764' },
     desc: 'Skin hiếm bậc nhất toàn game với vòng ma trận vũ trụ và hào quang vương giả!',
   },
+  {
+    id: 'abyss_chaos_origin',
+    heroId: 'abyss_sovereign',
+    name: 'Khởi Nguyên Hỗn Mang',
+    title: 'Đế Vương Vực Thẳm Tối Thượng',
+    rarityLabel: 'SIÊU VIP · TỐI THƯỢNG',
+    badgeColor: '#ff2a4b',
+    dropWeight: 0.16,
+    motif: 'cosmic',
+    capeColor: '#c92a2a',
+    capeDarkColor: '#06010a',
+    auraColor: '#ffd43b',
+    wingColor: '#cc5de8',
+    trimColor: '#00f0ff',
+    eyeColor: '#ff2a4b',
+    paletteOverrides: { K: '#11031a', R: '#ff2a4b', r: '#00f0ff', d: '#36074a' },
+    desc: 'Skin tối thượng bậc nhất của Chúa Tể Hắc Ám kết hợp sức mạnh Hỗn Mang, Hư Không & Tinh Vân!',
+  },
 ];
+
+interface SkinSkillMetaEntry {
+  name: string;
+  passiveName: string;
+  activeSummary: string;
+  passiveSummary: string;
+  cooldownSec: number;
+  dmgMult: number;
+}
+
+const MOTIF_TO_EFFECT_KIND: Record<HeroSkinConfig['motif'], SkinSkillEffectKind> = {
+  blaze: 'blaze_meteor_storm',
+  frost: 'frost_glacial_nova',
+  divine: 'divine_holy_judgment',
+  cyber: 'cyber_rail_matrix',
+  void: 'void_abyss_vortex',
+  cosmic: 'cosmic_dragon_apocalypse',
+};
+
+const SKIN_SKILL_CUSTOM_META: Record<string, SkinSkillMetaEntry> = {
+  // WARRIOR
+  warrior_crimson_shogun: {
+    name: 'Huyết Long Trảm Viêm',
+    passiveName: 'Long Hồn Bùng Cháy',
+    activeSummary: 'Phóng vòng 14 cầu lửa Shogun xuyên giáp & sóng xung kích rực lửa (x4.2 ST).',
+    passiveSummary: 'Mỗi 3.6s tự động phóng 4 hỏa cầu xoắn quét quanh thân.',
+    cooldownSec: 10,
+    dmgMult: 4.2,
+  },
+  warrior_frost_valkyrie: {
+    name: 'Hàn Băng Tuyệt Kiếm',
+    passiveName: 'Sương Giá Hộ Thể',
+    activeSummary: 'Nổ sóng băng đóng băng quái 3.5s & bắn 16 thương băng xuyên thấu (x4.6 ST).',
+    passiveSummary: 'Mỗi 3.6s tự phóng 4 mũi thương băng làm chậm & xuyên quái.',
+    cooldownSec: 10,
+    dmgMult: 4.6,
+  },
+  warrior_golden_emperor: {
+    name: 'Hoàng Kim Thần Phán',
+    passiveName: 'Thánh Quang Đế Vương',
+    activeSummary: 'Giáng 8 cột ánh sáng hoàng kim lên Boss/quái mạnh & hồi +18% HP (x5.2 ST).',
+    passiveSummary: 'Mỗi 3.5s triệu hồi cột thánh quang giáng xuống kẻ địch gần.',
+    cooldownSec: 9.5,
+    dmgMult: 5.2,
+  },
+  warrior_cyber_ronin: {
+    name: 'Quang Tử Liên Trảm',
+    passiveName: 'Mạch Laser Samurai',
+    activeSummary: 'Quét 10 tia laser neon 360° & giật sét liên hoàn toàn vùng (x5.8 ST).',
+    passiveSummary: 'Mỗi 3.3s bắn 2 tia laser lượng tử khóa mục tiêu gần nhất.',
+    cooldownSec: 9,
+    dmgMult: 5.8,
+  },
+  warrior_abyss_berserker: {
+    name: 'Hắc Ngục Bạo Toái',
+    passiveName: 'Cuồng Nộ Hư Không',
+    activeSummary: 'Tạo 3 hố đen hút nghiền nát quái & phóng 16 lưỡi hái tử thần (x6.6 ST).',
+    passiveSummary: 'Mỗi 3.3s chém vòng 4 lưỡi hái hắc ám xuyên mọi mục tiêu.',
+    cooldownSec: 9,
+    dmgMult: 6.6,
+  },
+  warrior_dragon_sovereign: {
+    name: 'Thiên Long Hủy Diệt',
+    passiveName: 'Tinh Vân Long Khí',
+    activeSummary: 'Triệu hồi Bão Sao Băng Vũ Trụ + 12 Tia Thần Long + Bất tử 1.8s (x8.2 ST).',
+    passiveSummary: 'Mỗi 2.9s phóng 5 ngôi sao tinh vân nổ diện rộng.',
+    cooldownSec: 8.5,
+    dmgMult: 8.2,
+  },
+
+  // RANGER
+  ranger_autumn_lord: {
+    name: 'Bão Lá Phong Rực Cháy',
+    passiveName: 'Hỏa Tiễn Phong Diệp',
+    activeSummary: 'Bắn quạt 16 mũi tên lửa nổ liên hoàn theo hướng ngắm (x4.4 ST).',
+    passiveSummary: 'Mỗi 3.6s tự bắn 4 mũi tên lửa tự tìm quái.',
+    cooldownSec: 10,
+    dmgMult: 4.4,
+  },
+  ranger_arctic_stalker: {
+    name: 'Mưa Tên Băng Bắc Cực',
+    passiveName: 'Mũi Tên Hàn Băng',
+    activeSummary: 'Đóng băng diện rộng & phóng 18 tiễn pha lê xuyên thấu (x4.8 ST).',
+    passiveSummary: 'Mỗi 3.5s bắn 4 mũi tên băng làm chậm kẻ thù.',
+    cooldownSec: 9.5,
+    dmgMult: 4.8,
+  },
+  ranger_jade_phoenix: {
+    name: 'Ngọc Phượng Tái Sinh',
+    passiveName: 'Linh Vũ Phượng Hoàng',
+    activeSummary: 'Giáng 8 cột ngọc thánh quang, hồi +20% HP & tăng tốc bắn 3s (x5.4 ST).',
+    passiveSummary: 'Mỗi 3.4s giáng thánh quang lục bảo lên mục tiêu máu cao nhất.',
+    cooldownSec: 9.5,
+    dmgMult: 5.4,
+  },
+  ranger_neon_sniper: {
+    name: 'Ma Trận Bắn Tỉa Laser',
+    passiveName: 'Đạn Quang Học Tự Dẫn',
+    activeSummary: 'Bắn chùm 12 tia laser xuyên bản đồ & kích nổ xung điện EMP (x6.2 ST).',
+    passiveSummary: 'Mỗi 3.2s bắn tia laser tỉa chuẩn xác vào quái/Boss.',
+    cooldownSec: 9,
+    dmgMult: 6.2,
+  },
+  ranger_eclipse_hunter: {
+    name: 'Nhật Thực Xuyên Tâm',
+    passiveName: 'Mũi Tên Bóng Tối',
+    activeSummary: 'Mở hố đen nhật thực & phóng 18 phi tiêu bóng đêm xoáy ngược (x7.0 ST).',
+    passiveSummary: 'Mỗi 3.2s phóng 4 mũi tên hư không xuyên thấu.',
+    cooldownSec: 8.8,
+    dmgMult: 7.0,
+  },
+  ranger_starlight_seraph: {
+    name: 'Vũ Điệu Sao Băng Thần Tiễn',
+    passiveName: 'Mưa Sao Thiên Hà',
+    activeSummary: 'Trút bão tên sao băng đa sắc + 12 tia tinh vân xuyên màn hình (x8.8 ST).',
+    passiveSummary: 'Mỗi 2.9s phóng chùm sao băng tự dẫn đường.',
+    cooldownSec: 8.5,
+    dmgMult: 8.8,
+  },
+
+  // THIEF
+  thief_blood_oni: {
+    name: 'Huyết Ảnh Cuồng Đao',
+    passiveName: 'Dạ Xoa Huyết Sát',
+    activeSummary: 'Bùng nổ vòng lửa huyết sắc 16 đạn nổ & bất tử 1.2s (x4.6 ST).',
+    passiveSummary: 'Mỗi 3.5s phóng 4 đoản kiếm lửa quanh thân.',
+    cooldownSec: 9.5,
+    dmgMult: 4.6,
+  },
+  thief_glacier_shinobi: {
+    name: 'Bão Tuyết Ảo Ảnh',
+    passiveName: 'Phi Tiêu Băng Giá',
+    activeSummary: 'Đóng băng kẻ thù 3.5s & ném 18 phi tiêu băng quay vòng (x5.2 ST).',
+    passiveSummary: 'Mỗi 3.4s ném 4 phi tiêu băng làm chậm quái.',
+    cooldownSec: 9.2,
+    dmgMult: 5.2,
+  },
+  thief_celestial_assassin: {
+    name: 'Thánh Ảnh Phán Quyết',
+    passiveName: 'Quang Minh Ám Sát',
+    activeSummary: 'Giáng 9 cột sét hoàng đạo, hồi +18% HP & tăng tốc chạy (x5.8 ST).',
+    passiveSummary: 'Mỗi 3.3s giáng cột ánh sáng trừng phạt kẻ địch.',
+    cooldownSec: 9,
+    dmgMult: 5.8,
+  },
+  thief_cyber_phantom: {
+    name: 'Xung Nhịp Ma Trận 2099',
+    passiveName: 'Ảnh Ảo Plasma',
+    activeSummary: 'Tạo lưới 12 tia laser plasma & giật điện liên hoàn 10 mục tiêu (x6.6 ST).',
+    passiveSummary: 'Mỗi 3.1s phóng 2 tia laser chớp nhoáng vào kẻ địch gần.',
+    cooldownSec: 8.5,
+    dmgMult: 6.6,
+  },
+  thief_void_nightmare: {
+    name: 'Tuyệt Sát Ác Mộng',
+    passiveName: 'Ấn Ký Hư Không',
+    activeSummary: 'Triệu hồi 3 hố đen tuyệt diệt & bão phi tiêu bóng tối (x7.4 ST).',
+    passiveSummary: 'Mỗi 3.0s phóng 4 lưỡi hái bóng tối xoáy tròn.',
+    cooldownSec: 8.5,
+    dmgMult: 7.4,
+  },
+  thief_eclipse_shinobi: {
+    name: 'Nhật Thực Xuyên Không',
+    passiveName: 'Tinh Vân Phân Ảnh',
+    activeSummary: 'Kích nổ bão nhật thực 24 tia tinh không + bất tử 1.8s (x9.2 ST).',
+    passiveSummary: 'Mỗi 2.8s phóng 5 phi tiêu tinh vân xuyên giáp.',
+    cooldownSec: 8.2,
+    dmgMult: 9.2,
+  },
+
+  // WIZARD
+  wizard_pyro_archmage: {
+    name: 'Địa Ngục Thiên Thạch',
+    passiveName: 'Ngọn Lửa Vĩnh Cửu',
+    activeSummary: 'Gọi 16 cầu thiên thạch hỏa ngục nổ liên hoàn diện rộng (x4.5 ST).',
+    passiveSummary: 'Mỗi 3.5s bắn 4 hỏa cầu nổ vào nhóm quái đông.',
+    cooldownSec: 9.5,
+    dmgMult: 4.5,
+  },
+  wizard_starlight_oracle: {
+    name: 'Tinh Cầu Băng Ngân Hà',
+    passiveName: 'Ánh Sao Đóng Băng',
+    activeSummary: 'Đóng băng toàn vùng & phóng 18 luồng băng ngân hà (x5.0 ST).',
+    passiveSummary: 'Mỗi 3.4s bắn 4 tinh cầu băng làm chậm quái.',
+    cooldownSec: 9.2,
+    dmgMult: 5.0,
+  },
+  wizard_arcane_seraph: {
+    name: 'Ma Trận Cổ Ngữ Thần Thánh',
+    passiveName: 'Thánh Phép Tế Đàn',
+    activeSummary: 'Triệu hồi 10 cột thánh quang nổ sát thương lớn & hồi +20% HP (x5.6 ST).',
+    passiveSummary: 'Mỗi 3.3s giáng cột cổ ngữ lên Boss/quái mạnh nhất.',
+    cooldownSec: 9,
+    dmgMult: 5.6,
+  },
+  wizard_techno_mage: {
+    name: 'Lò Phản Ứng Lượng Tử',
+    passiveName: 'Tia Dữ Liệu Hạt Nhân',
+    activeSummary: 'Bắn 14 tia laser lượng tử đa hướng & giật sét siêu dẫn (x6.4 ST).',
+    passiveSummary: 'Mỗi 3.1s bắn 2 tia năng lượng hạt nhân.',
+    cooldownSec: 8.8,
+    dmgMult: 6.4,
+  },
+  wizard_eldritch_lich: {
+    name: 'Vực Sâu Ma Pháp Trận',
+    passiveName: 'Hồn Ma Vực Sâu',
+    activeSummary: 'Mở 4 vòng xoáy hư không hút quái & phóng bão đạn tà ma (x7.2 ST).',
+    passiveSummary: 'Mỗi 3.0s triệu hồi 4 quả cầu hắc ma tự tìm địch.',
+    cooldownSec: 8.5,
+    dmgMult: 7.2,
+  },
+  wizard_supernova_sage: {
+    name: 'Vụ Nổ Siêu Tân Tinh',
+    passiveName: 'Hào Quang Tân Tinh',
+    activeSummary: 'Kích nổ Siêu Tân Tinh toàn màn hình + 14 tia tinh vân (x9.0 ST).',
+    passiveSummary: 'Mỗi 2.8s phóng chùm 5 tia sáng tân tinh nổ lan.',
+    cooldownSec: 8.2,
+    dmgMult: 9.0,
+  },
+
+  // PALADIN
+  paladin_solar_templar: {
+    name: 'Mặt Trời Thánh Hỏa',
+    passiveName: 'Hộ Thể Thánh Viêm',
+    activeSummary: 'Nổ sóng lửa mặt trời 16 hướng & hồi +18% máu tức thì (x5.0 ST).',
+    passiveSummary: 'Mỗi 3.5s phóng 4 cầu lửa thái dương đẩy lùi quái.',
+    cooldownSec: 9.5,
+    dmgMult: 5.0,
+  },
+  paladin_glacial_crusader: {
+    name: 'Pháo Đài Tuyết Vĩnh Cửu',
+    passiveName: 'Băng Giáp Phản Kích',
+    activeSummary: 'Đóng băng kẻ thù 3.5s, tạo khiên bảo vệ & phóng 16 băng thương (x5.6 ST).',
+    passiveSummary: 'Mỗi 3.4s nổ vòng băng làm chậm kẻ địch xung quanh.',
+    cooldownSec: 9.2,
+    dmgMult: 5.6,
+  },
+  paladin_archangel_guard: {
+    name: 'Cánh Thiên Thần Cứu Rỗi',
+    passiveName: 'Thánh Quang Hộ Mệnh',
+    activeSummary: 'Giáng 10 cột thánh quang, xóa đạn địch, hồi +24% HP & bật khiên (x6.4 ST).',
+    passiveSummary: 'Mỗi 3.3s giáng thánh quang & hồi nhẹ HP.',
+    cooldownSec: 9,
+    dmgMult: 6.4,
+  },
+  paladin_mecha_aegis: {
+    name: 'Pháo Đài Titan Laser',
+    passiveName: 'Pháo Phụ Cơ Khí',
+    activeSummary: 'Quét 14 tia laser phòng thủ toàn diện & xung điện từ cực mạnh (x7.2 ST).',
+    passiveSummary: 'Mỗi 3.1s phóng 2 tia laser Titan bảo vệ thân chủ.',
+    cooldownSec: 8.8,
+    dmgMult: 7.2,
+  },
+  paladin_fallen_knight: {
+    name: 'Hắc Quang Sa Ngã',
+    passiveName: 'Uy Áp Sa Ngã',
+    activeSummary: 'Tạo 4 hố đen hắc quang nuốt chửng quái & phóng bão đao (x8.0 ST).',
+    passiveSummary: 'Mỗi 3.0s chém 4 luồng kiếm khí hắc ám.',
+    cooldownSec: 8.5,
+    dmgMult: 8.0,
+  },
+  paladin_eternal_aegis: {
+    name: 'Thánh Đế Vĩnh Hằng',
+    passiveName: 'Khiên Sao Vĩnh Cửu',
+    activeSummary: 'Triệu hồi bão tinh cầu vĩnh hằng + khiên bất tử 2s + hồi +25% HP (x9.8 ST).',
+    passiveSummary: 'Mỗi 2.8s phóng 5 sao ánh sáng bảo hộ xung quanh.',
+    cooldownSec: 8.2,
+    dmgMult: 9.8,
+  },
+
+  // CELESTIAL_GOD
+  celestial_phoenix_sovereign: {
+    name: 'Phượng Hoàng Lửa Thiên Đàng',
+    passiveName: 'Vũ Điệu Phượng Hoàng',
+    activeSummary: 'Phóng 20 cầu lửa phượng hoàng rực cháy & đốt cháy toàn vùng (x6.8 ST).',
+    passiveSummary: 'Mỗi 3.2s bắn 5 lông vũ hỏa phượng xuyên quái.',
+    cooldownSec: 9,
+    dmgMult: 6.8,
+  },
+  celestial_astral_frost: {
+    name: 'Ngân Hà Băng Bất Diệt',
+    passiveName: 'Sao Băng Hàn Thạch',
+    activeSummary: 'Đóng băng màn hình 3.5s & bắn 20 tia sao băng pha lê (x7.6 ST).',
+    passiveSummary: 'Mỗi 3.1s thả 5 sao băng băng giá.',
+    cooldownSec: 8.8,
+    dmgMult: 7.6,
+  },
+  celestial_emerald_seraph: {
+    name: 'Thiên Tôn Ngọc Lục Bảo',
+    passiveName: 'Sinh Mệnh Vô Tận',
+    activeSummary: 'Giáng 12 cột thánh quang sinh mệnh, xóa đạn & hồi +28% HP (x8.5 ST).',
+    passiveSummary: 'Mỗi 3.0s giáng thánh quang lục bảo lên kẻ địch mạnh.',
+    cooldownSec: 8.5,
+    dmgMult: 8.5,
+  },
+  celestial_cyber_deity: {
+    name: 'Thần Quang Lượng Tử Tối Cao',
+    passiveName: 'Ma Trận Sáng Tạo',
+    activeSummary: 'Phóng 16 tia laser thiên thần siêu dẫn & giật sét hủy diệt (x9.4 ST).',
+    passiveSummary: 'Mỗi 2.9s phóng 3 tia laser quang tử.',
+    cooldownSec: 8.2,
+    dmgMult: 9.4,
+  },
+  celestial_cosmic_infinity: {
+    name: 'Tinh Hoa Vô Cực',
+    passiveName: 'Vòng Xoay Vũ Trụ',
+    activeSummary: 'Mở 4 hố đen ánh sáng & giải phóng bão tinh cầu vũ trụ (x10.8 ST).',
+    passiveSummary: 'Mỗi 2.8s phóng 5 ngôi sao vô cực xuyên thấu.',
+    cooldownSec: 8.0,
+    dmgMult: 10.8,
+  },
+  celestial_genesis_prime: {
+    name: 'Sáng Thế Nguyên Thủy',
+    passiveName: 'Thần Khí Sáng Thế',
+    activeSummary: 'Bùng nổ Đại Sáng Thế xóa sạch đạn địch, +30% HP & 16 tia hủy diệt (x13.0 ST).',
+    passiveSummary: 'Mỗi 2.6s phóng 6 tinh tú sáng thế nổ diện rộng.',
+    cooldownSec: 7.8,
+    dmgMult: 13.0,
+  },
+
+  // ABYSS_SOVEREIGN
+  abyss_blood_emperor: {
+    name: 'Huyết Đế Bạo Huyết',
+    passiveName: 'Huyết Khí Vực Sâu',
+    activeSummary: 'Nổ 22 bom máu địa ngục & sóng xung kích huyết sắc (x8.8 ST).',
+    passiveSummary: 'Mỗi 3.0s phóng 5 cầu máu nổ lan.',
+    cooldownSec: 8.8,
+    dmgMult: 8.8,
+  },
+  abyss_frost_monarch: {
+    name: 'Hàn Thạch Vĩnh Cửu',
+    passiveName: 'Băng Ngục Tử Thần',
+    activeSummary: 'Đóng băng 4s & nã 22 mũi thương hàn thạch xuyên giáp Boss (x9.6 ST).',
+    passiveSummary: 'Mỗi 2.9s phóng 5 gai băng tử thần.',
+    cooldownSec: 8.5,
+    dmgMult: 9.6,
+  },
+  abyss_golden_tyrant: {
+    name: 'Hoàng Kim Đế Vương Phán Quyết',
+    passiveName: 'Uy Quyền Ma Thần',
+    activeSummary: 'Giáng 14 cột lôi hoàng kim hủy diệt & hồi +25% HP (x10.8 ST).',
+    passiveSummary: 'Mỗi 2.9s giáng cột ma quang hoàng kim lên Boss.',
+    cooldownSec: 8.2,
+    dmgMult: 10.8,
+  },
+  abyss_cyber_overlord: {
+    name: 'Hủy Diệt Cyber Vực Sâu',
+    passiveName: 'Lưỡi Hái Laser Kép',
+    activeSummary: 'Quét 18 tia laser tử thần đỏ-cyan & giật điện siêu cấp (x12.0 ST).',
+    passiveSummary: 'Mỗi 2.8s bắn 3 tia laser tử thần.',
+    cooldownSec: 8.0,
+    dmgMult: 12.0,
+  },
+  abyss_cosmic_annihilator: {
+    name: 'Hư Vô Diệt Thế',
+    passiveName: 'Ấn Ký Tận Thế',
+    activeSummary: 'Triệu hồi 5 hố đen tận thế & bão 24 lưỡi hái hắc ám (x13.5 ST).',
+    passiveSummary: 'Mỗi 2.7s phóng 5 lưỡi hái tận thế xuyên bản đồ.',
+    cooldownSec: 7.8,
+    dmgMult: 13.5,
+  },
+  abyss_chaos_origin: {
+    name: 'Khởi Nguyên Hỗn Mang Tối Thượng',
+    passiveName: 'Tinh Vân Hỗn Mang',
+    activeSummary: 'Siêu Bùng Nổ Hỗn Mang: xóa đạn địch, bất tử 2.2s & 20 tia vũ trụ (x16.5 ST).',
+    passiveSummary: 'Mỗi 2.5s phóng 6 tinh cầu hỗn mang truy kích Boss.',
+    cooldownSec: 7.5,
+    dmgMult: 16.5,
+  },
+};
 
 const HERO_SKIN_TIER_SCALE: Record<HeroId, number> = {
   warrior: 1.0,
@@ -3194,6 +3692,20 @@ export const HERO_SKINS: HeroSkinConfig[] = (() => {
     const armorBonus = Number((0.03 + tierIdx * 0.022).toFixed(3));
     const unlockCostDiamonds = Math.round((75 + tierIdx * 50) * Math.min(2.3, 0.85 + hScale * 0.35));
     const unlockCostCoins = Math.round((32000 + tierIdx * 26000) * Math.min(3.5, hScale));
+    const meta = SKIN_SKILL_CUSTOM_META[raw.id];
+    const effectKind = MOTIF_TO_EFFECT_KIND[raw.motif];
+    const skinSkill: HeroSkinSkillConfig = {
+      id: `sk_${raw.id}`,
+      name: meta?.name || `Tuyệt Kỹ ${raw.name}`,
+      keyLabel: 'G',
+      cooldownSec: meta?.cooldownSec || 9.5,
+      dmgMult: meta?.dmgMult || Number((4.5 + tierIdx * 1.2).toFixed(1)),
+      badgeColor: raw.badgeColor,
+      effectKind,
+      activeSummary: meta?.activeSummary || `Giải phóng tuyệt kỹ nguyên tố ${raw.motif} gây sát thương diện rộng.`,
+      passiveName: meta?.passiveName || `Hào Quang ${raw.name}`,
+      passiveSummary: meta?.passiveSummary || 'Tự động phóng đạn năng lượng hỗ trợ trong giao tranh.',
+    };
     return {
       ...raw,
       title: `Chiến Thần VIP (Nam) · ${raw.title}`,
@@ -3204,7 +3716,8 @@ export const HERO_SKINS: HeroSkinConfig[] = (() => {
       armorBonus,
       unlockCostCoins,
       unlockCostDiamonds,
-      desc: `${raw.desc} Hóa thân Chiến Thần Nam VIP đẳng cấp (+${hpBonus} HP, +${Math.round(dmgPctBonus * 100)}% ST, +${speedBonus} Tốc).`,
+      desc: `${raw.desc} Chiêu Mới [G]: ${skinSkill.name} (+${hpBonus} HP, +${Math.round(dmgPctBonus * 100)}% ST).`,
+      skinSkill,
     };
   });
 })();

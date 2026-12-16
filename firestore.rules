@@ -138,7 +138,7 @@ service cloud.firestore {
         data.attachmentLevels is map && data.attachmentLevels.size() <= 20 &&
         data.unlockedSkins is map && data.unlockedSkins.size() <= 60 &&
         data.equippedSkins is map && data.equippedSkins.size() <= 20 &&
-        (!('unlockedGearSkins' in data) || (data.unlockedGearSkins is map && data.unlockedGearSkins.size() <= 160)) &&
+        (!('unlockedGearSkins' in data) || (data.unlockedGearSkins is map && data.unlockedGearSkins.size() <= 200)) &&
         (!('equippedVehicleSkins' in data) || (data.equippedVehicleSkins is map && data.equippedVehicleSkins.size() <= 30)) &&
         (!('equippedShieldSkins' in data) || (data.equippedShieldSkins is map && data.equippedShieldSkins.size() <= 30)) &&
         (!('equippedGunSkins' in data) || (data.equippedGunSkins is map && data.equippedGunSkins.size() <= 40)) &&
@@ -271,8 +271,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /saves/{saveId} {
-        allow get: if isValidId(userId) && isValidId(saveId) && ((isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin());
-        allow list: if (isOwner(userId) && existing().ownerId == request.auth.uid) || isAdmin();
+        allow get: if isValidId(userId) && isValidId(saveId) && ((isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid)) || isAdmin());
+        allow list: if (isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid)) || isAdmin();
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
           isValidId(saveId) &&
@@ -323,8 +323,8 @@ service cloud.firestore {
     }
 
     match /custom_accounts/{accountId} {
-      allow get: if isValidId(accountId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
-      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
+      allow get: if isValidId(accountId) && (isAdmin() || (isVerifiedUser() && (resource == null || existing().ownerUid == request.auth.uid)));
+      allow list: if isAdmin() || (isVerifiedUser() && (resource == null || existing().ownerUid == request.auth.uid));
       allow create: if isVerifiedUser() &&
         isValidId(accountId) &&
         isValidCustomAccount(incoming()) &&
