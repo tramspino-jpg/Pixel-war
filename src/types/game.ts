@@ -562,6 +562,7 @@ export interface PersistentState {
   equippedAttachments: Record<string, boolean>;
   attachmentLevels: Record<string, number>;
   mossyChestsOpened: number;
+  defeatedBosses?: Record<string, number>;
 }
 
 export type BossPatternType =

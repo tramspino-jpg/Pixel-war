@@ -4351,6 +4351,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     spinning_scythes: 1,
   },
   mossyChestsOpened: 0,
+  defeatedBosses: {},
 };
 
 const STORAGE_KEY = 'lands_of_blight_save_v2';
@@ -4598,6 +4599,13 @@ export function loadPersistentState(): PersistentState {
           : 1,
       accountSlots: objOrEmpty<Record<number, PersistentState>>(parsed.accountSlots) as Record<number, PersistentState>,
       vehicleGunSlots: objOrEmpty<Record<string, GunId[]>>(parsed.vehicleGunSlots) as Record<string, GunId[]>,
+      defeatedBosses: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.defeatedBosses)).reduce<Record<string, number>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'number' && Number.isFinite(v)) acc[k] = Math.max(0, Math.floor(v));
+          return acc;
+        },
+        {}
+      ),
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {
