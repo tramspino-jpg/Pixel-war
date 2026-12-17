@@ -563,6 +563,16 @@ export interface PersistentState {
   attachmentLevels: Record<string, number>;
   mossyChestsOpened: number;
   defeatedBosses?: Record<string, number>;
+  dailyQuests?: DailyQuestProgressState;
+  totalKills?: number;
+  totalGachaPulls?: number;
+  claimedAchievements?: Record<string, boolean>;
+}
+
+export interface DailyQuestProgressState {
+  date: string;
+  progress: Record<string, number>;
+  claimed: Record<string, boolean>;
 }
 
 export type BossPatternType =
@@ -966,6 +976,8 @@ export interface ParticleEntity {
   color: string;
   life: number;
   maxLife: number;
+  particleKind?: 'pixel' | 'spark' | 'smoke' | 'crit_shard' | 'trail';
+  drag?: number;
 }
 
 export interface FloatingTextEntity {
@@ -1094,6 +1106,7 @@ export interface GameSession {
   kills: number;
   bossKills: number;
   portalBossKills?: number;
+  defeatedBosses?: Record<string, number>;
   comboKills: number;
   comboTimer: number;
   bestCombo: number;

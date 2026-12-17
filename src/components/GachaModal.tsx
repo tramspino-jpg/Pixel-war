@@ -9,6 +9,7 @@ import {
   SHIELDS,
   VEHICLE_ATTACHMENTS,
   VEHICLES,
+  getGachaGoldCostInfo,
   getHeroById,
   getRiskItemKey,
   getTodayDateKey,
@@ -302,12 +303,19 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
     });
   }, []);
 
+  const goldCostInfo = getGachaGoldCostInfo(state.coins || 0);
   const canPayKey = (state.gachaKeys || 0) >= 1;
-  const canPayDiamond = !canPayKey && (state.diamonds || 0) >= GACHA_DIAMOND_COST;
-  const canSpin = !spinning && remainingToday > 0 && (canPayKey || canPayDiamond);
+  const canPayDiamond = (state.diamonds || 0) >= GACHA_DIAMOND_COST;
+  const canPayGold = (state.coins || 0) >= goldCostInfo.cost;
 
-  const handleSpin = () => {
-    if (!canSpin) {
+  const handleSpin = (payMethod: 'key' | 'diamond' | 'gold') => {
+    const canWithMethod =
+      !spinning &&
+      remainingToday > 0 &&
+      ((payMethod === 'key' && canPayKey) ||
+        (payMethod === 'diamond' && canPayDiamond) ||
+        (payMethod === 'gold' && canPayGold));
+    if (!canWithMethod) {
       audioEngine.uiError();
       return;
     }
@@ -403,13 +411,16 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
         const prevCount = prev.gachaDailyDate === curDate ? prev.gachaDailyCount || 0 : 0;
         if (prevCount >= GACHA_DAILY_LIMIT) return prev;
 
-        const useKey = (prev.gachaKeys || 0) >= 1;
-        if (!useKey && (prev.diamonds || 0) < GACHA_DIAMOND_COST) return prev;
+        const { cost: dynamicGoldCost } = getGachaGoldCostInfo(prev.coins || 0);
+        if (payMethod === 'key' && (prev.gachaKeys || 0) < 1) return prev;
+        if (payMethod === 'diamond' && (prev.diamonds || 0) < GACHA_DIAMOND_COST) return prev;
+        if (payMethod === 'gold' && (prev.coins || 0) < dynamicGoldCost) return prev;
 
         let next: PersistentState = {
           ...prev,
-          gachaKeys: useKey ? Math.max(0, (prev.gachaKeys || 0) - 1) : prev.gachaKeys || 0,
-          diamonds: useKey ? prev.diamonds || 0 : Math.max(0, (prev.diamonds || 0) - GACHA_DIAMOND_COST),
+          gachaKeys: payMethod === 'key' ? Math.max(0, (prev.gachaKeys || 0) - 1) : prev.gachaKeys || 0,
+          diamonds: payMethod === 'diamond' ? Math.max(0, (prev.diamonds || 0) - GACHA_DIAMOND_COST) : prev.diamonds || 0,
+          coins: payMethod === 'gold' ? Math.max(0, (prev.coins || 0) - dynamicGoldCost) : prev.coins || 0,
           gachaDailyDate: curDate,
           gachaDailyCount: prevCount + 1,
         };
@@ -593,20 +604,24 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
           </div>
 
           <div className="flex flex-wrap items-center gap-2 font-mono-num tabular-nums">
-            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-amber-400/40 flex items-center gap-1.5 text-xs font-bold text-amber-300">
+            <div className="hud-glass px-2.5 py-1.5 combat-chamfer-sm border border-yellow-400/40 flex items-center gap-1.5 text-xs font-bold text-yellow-300">
+              <Coins className="w-3.5 h-3.5" />
+              <span>{(state.coins || 0).toLocaleString()}</span>
+            </div>
+            <div className="hud-glass px-2.5 py-1.5 combat-chamfer-sm border border-amber-400/40 flex items-center gap-1.5 text-xs font-bold text-amber-300">
               <KeyRound className="w-3.5 h-3.5" />
               <span>{state.gachaKeys || 0} Chìa</span>
             </div>
-            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-cyan-400/40 flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+            <div className="hud-glass px-2.5 py-1.5 combat-chamfer-sm border border-cyan-400/40 flex items-center gap-1.5 text-xs font-bold text-cyan-300">
               <Diamond className="w-3.5 h-3.5" />
               <span>{(state.diamonds || 0).toLocaleString()}</span>
             </div>
-            <div className="hud-glass px-2.5 py-1.5 rounded-lg border border-white/15 text-xs font-bold text-white">
+            <div className="hud-glass px-2.5 py-1.5 combat-chamfer-sm border border-white/15 text-xs font-bold text-white">
               Lượt: <span className={remainingToday > 0 ? 'text-emerald-300' : 'text-red-400'}>{usedToday}/{GACHA_DAILY_LIMIT}</span>
             </div>
             <button
               onClick={onClose}
-              className="pixel-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center"
+              className="combat-btn min-h-[38px] min-w-[38px] p-2 bg-[#c92a2a] text-white flex items-center justify-center"
               aria-label="Đóng"
             >
               <X className="w-4 h-4" />
@@ -660,35 +675,71 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
             </div>
 
             {/* Spin Controls */}
-            <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10">
+            <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-white/10">
               <div className="text-xs text-gray-300 space-y-0.5">
                 <div>
                   • Giết <b className="text-amber-300">1 Boss</b> rơi <b className="text-amber-300">1 Chìa Khóa Gacha</b> + Kim Cương.
                 </div>
                 <div>
-                  • Quái thường có tỷ lệ hiếm rớt <b className="text-cyan-300">Kim Cương</b> · Hết chìa có thể quay bằng <b className="text-cyan-300">{GACHA_DIAMOND_COST} Kim Cương</b>.
+                  • Có thể quay bằng <b className="text-amber-300">1 Chìa</b>, <b className="text-cyan-300">{GACHA_DIAMOND_COST} Kim Cương</b> hoặc{' '}
+                  <b className="text-yellow-300">
+                    {goldCostInfo.percent}% Xu đang có ({goldCostInfo.cost.toLocaleString()} Xu)
+                  </b>{' '}
+                  mỗi lượt.
                 </div>
               </div>
 
-              <button
-                onClick={handleSpin}
-                disabled={!canSpin}
-                className={`pixel-btn min-h-[44px] px-6 py-2.5 font-arcade text-sm font-bold tracking-wide shrink-0 whitespace-nowrap ${
-                  canSpin
-                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-[0_0_22px_rgba(255,146,43,0.4)] hover:brightness-110'
-                    : 'bg-[#2a312c] text-[#869689]'
-                }`}
-              >
-                {spinning
-                  ? 'ĐANG QUAY 3 Ô...'
-                  : remainingToday <= 0
-                  ? `HẾT LƯỢT HÔM NAY (${GACHA_DAILY_LIMIT}/${GACHA_DAILY_LIMIT})`
-                  : canPayKey
-                  ? 'QUAY GACHA (1 CHÌA KHÓA)'
-                  : (state.diamonds || 0) >= GACHA_DIAMOND_COST
-                  ? `QUAY GACHA (${GACHA_DIAMOND_COST} KIM CƯƠNG)`
-                  : `CẦN 1 CHÌA HOẶC ${GACHA_DIAMOND_COST} KIM CƯƠNG`}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  onClick={() => handleSpin('gold')}
+                  disabled={spinning || remainingToday <= 0 || !canPayGold}
+                  className={`combat-btn min-h-[44px] px-4 py-2 font-arcade text-xs sm:text-sm font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap ${
+                    !spinning && remainingToday > 0 && canPayGold
+                      ? 'bg-gradient-to-r from-[#ffd43b] via-[#fab005] to-[#f08c00] text-[#111412] shadow-[0_0_20px_rgba(255,212,59,0.35)] hover:brightness-110'
+                      : 'bg-[#2a312c] text-[#869689]'
+                  }`}
+                  title={`Tiêu hao ${goldCostInfo.percent}% lượng Xu hiện tại (tối thiểu 50 Xu)`}
+                >
+                  <Coins className="w-4 h-4 shrink-0" />
+                  <span>
+                    {spinning
+                      ? 'ĐANG QUAY...'
+                      : `QUAY ${goldCostInfo.percent}% (${goldCostInfo.cost.toLocaleString()} XU)`}
+                  </span>
+                </button>
+
+                <button
+                  onClick={() => handleSpin('diamond')}
+                  disabled={spinning || remainingToday <= 0 || !canPayDiamond}
+                  className={`combat-btn min-h-[44px] px-4 py-2 font-arcade text-xs sm:text-sm font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap ${
+                    !spinning && remainingToday > 0 && canPayDiamond
+                      ? 'bg-gradient-to-r from-[#22d3ee] to-[#0284c7] text-[#04141c] shadow-[0_0_20px_rgba(34,211,238,0.32)] hover:brightness-110'
+                      : 'bg-[#2a312c] text-[#869689]'
+                  }`}
+                >
+                  <Diamond className="w-4 h-4 shrink-0" />
+                  <span>{spinning ? 'ĐANG QUAY...' : `QUAY ${GACHA_DIAMOND_COST} KC`}</span>
+                </button>
+
+                <button
+                  onClick={() => handleSpin('key')}
+                  disabled={spinning || remainingToday <= 0 || !canPayKey}
+                  className={`combat-btn min-h-[44px] px-4 py-2 font-arcade text-xs sm:text-sm font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap ${
+                    !spinning && remainingToday > 0 && canPayKey
+                      ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-[0_0_22px_rgba(255,146,43,0.4)] hover:brightness-110'
+                      : 'bg-[#2a312c] text-[#869689]'
+                  }`}
+                >
+                  <KeyRound className="w-4 h-4 shrink-0" />
+                  <span>
+                    {spinning
+                      ? 'ĐANG QUAY...'
+                      : remainingToday <= 0
+                      ? `HẾT LƯỢT (${GACHA_DAILY_LIMIT}/${GACHA_DAILY_LIMIT})`
+                      : 'QUAY 1 CHÌA'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
 

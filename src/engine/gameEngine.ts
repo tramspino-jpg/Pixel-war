@@ -57,6 +57,7 @@ import {
   drawGachaKeyPickup,
   drawGunSprite,
   drawHeldSwordSprite,
+  drawHeroClassAuraEffects,
   drawHeroSprite,
   drawMossyChestSprite,
   drawMysticCircle,
@@ -353,7 +354,7 @@ function findHighestHpEnemy(
 }
 
 const MAX_FLOATING_TEXTS = 28;
-const MAX_PARTICLES = 140;
+const MAX_PARTICLES = 340;
 const MAX_PROJECTILES_CAP = 210;
 const MAX_ENEMY_PROJECTILES_CAP = 190;
 const MAX_SHOCKWAVES = 18;
@@ -382,6 +383,89 @@ function pushFloatingTextSafe(session: GameSession, ft: GameSession['floatingTex
 function pushParticleSafe(session: GameSession, pt: GameSession['particles'][number]) {
   if (session.particles.length >= MAX_PARTICLES) return;
   session.particles.push(pt);
+}
+
+function getEnemyPixelThemeColors(enemy: EnemyEntity): [string, string, string] {
+  if (enemy.isBoss) return ['#ffd43b', '#ff6b6b', '#fff3bf'];
+  switch (enemy.archetype) {
+    case 'skeleton_knight': return ['#dee2e6', '#868e96', '#f8f9fa'];
+    case 'blood_bat': return ['#ff4d6d', '#c92a2a', '#ffa8a8'];
+    case 'slime_venom': return ['#51cf66', '#2b8a3e', '#b2f2bb'];
+    case 'bomber_mob': return ['#ff922b', '#fa5252', '#495057'];
+    case 'necromancer_mob': return ['#be4bdb', '#7048e8', '#eebefa'];
+    case 'golem_stone': return ['#adb5bd', '#495057', '#ffe066'];
+    case 'frost_wraith': return ['#4dabf7', '#22b8cf', '#d0ebff'];
+    case 'archer_mob': return ['#94d82d', '#5c940d', '#d8f5a2'];
+    case 'thrower_kunai': return ['#20c997', '#0ca678', '#c3fae8'];
+    case 'thrower_hammer': return ['#f08c00', '#d9480f', '#ffec99'];
+    case 'brute': return ['#ff6b6b', '#a61e4d', '#ffc9c9'];
+    default: return ['#69db7c', '#2f9e44', '#b2f2bb'];
+  }
+}
+
+function spawnPixelExplosion(
+  session: GameSession,
+  x: number,
+  y: number,
+  radiusScale: number,
+  primaryColor: string,
+  isHuge = false
+) {
+  const loadRatio = session.particles.length / MAX_PARTICLES;
+  if (loadRatio > 0.94) return;
+  const budgetScale = loadRatio > 0.72 ? 0.5 : 1;
+  const sparkCount = Math.max(3, Math.round((isHuge ? 16 : 8) * budgetScale));
+  const blockCount = Math.max(3, Math.round((isHuge ? 14 : 7) * budgetScale));
+  const smokeCount = Math.max(2, Math.round((isHuge ? 8 : 4) * budgetScale));
+
+  for (let i = 0; i < sparkCount; i++) {
+    const a = (i / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const spd = (140 + Math.random() * 190) * radiusScale;
+    pushParticleSafe(session, {
+      x,
+      y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      size: isHuge ? 7 : 5,
+      color: i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#ffd43b' : primaryColor,
+      life: 0.22 + Math.random() * 0.14,
+      maxLife: 0.36,
+      particleKind: 'spark',
+      drag: 6.5,
+    });
+  }
+  for (let i = 0; i < blockCount; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = (65 + Math.random() * 135) * radiusScale;
+    pushParticleSafe(session, {
+      x: x + (Math.random() - 0.5) * 8,
+      y: y + (Math.random() - 0.5) * 8,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      size: isHuge ? 8 : 6,
+      color: i % 2 === 0 ? '#ff922b' : '#fa5252',
+      life: 0.28 + Math.random() * 0.18,
+      maxLife: 0.46,
+      particleKind: 'pixel',
+      drag: 4.8,
+    });
+  }
+  for (let i = 0; i < smokeCount; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = (25 + Math.random() * 55) * radiusScale;
+    pushParticleSafe(session, {
+      x: x + (Math.random() - 0.5) * 12,
+      y: y + (Math.random() - 0.5) * 12,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 24,
+      size: isHuge ? 10 : 7,
+      color: i % 2 === 0 ? '#495057' : '#343a40',
+      life: 0.38 + Math.random() * 0.2,
+      maxLife: 0.58,
+      particleKind: 'smoke',
+      drag: 3.4,
+    });
+  }
 }
 
 function pushProjectileSafe(session: GameSession, pr: GameSession['projectiles'][number]) {
@@ -504,6 +588,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     kills: 0,
     bossKills: 0,
     portalBossKills: 0,
+    defeatedBosses: {},
     comboKills: 0,
     comboTimer: 0,
     bestCombo: 0,
@@ -830,6 +915,40 @@ function damageEnemy(
 
   enemy.hp -= finalDmg;
   enemy.hitFlash = 0.09;
+  const ptLoad = session.particles.length;
+  if ((finalCrit || executed) && ptLoad < MAX_PARTICLES * 0.88) {
+    const shardCount = executed ? 6 : 4;
+    for (let sIdx = 0; sIdx < shardCount; sIdx++) {
+      const ang = (sIdx / shardCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
+      const spd = 120 + Math.random() * 140;
+      pushParticleSafe(session, {
+        x: enemy.x + (Math.random() - 0.5) * 8,
+        y: enemy.y + (Math.random() - 0.5) * 8,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        size: executed ? 6 : 5,
+        color: executed ? (sIdx % 2 === 0 ? '#ff2a4b' : '#ffffff') : sIdx % 2 === 0 ? '#ffd43b' : '#ff922b',
+        life: 0.24 + Math.random() * 0.1,
+        maxLife: 0.34,
+        particleKind: 'crit_shard',
+        drag: 7.2,
+      });
+    }
+  } else if (ptLoad < MAX_PARTICLES * 0.65 && Math.random() < 0.35) {
+    const ang = Math.random() * Math.PI * 2;
+    pushParticleSafe(session, {
+      x: enemy.x + (Math.random() - 0.5) * 6,
+      y: enemy.y + (Math.random() - 0.5) * 6,
+      vx: Math.cos(ang) * 95,
+      vy: Math.sin(ang) * 95,
+      size: 3,
+      color: '#fff3bf',
+      life: 0.16,
+      maxLife: 0.16,
+      particleKind: 'pixel',
+      drag: 6,
+    });
+  }
   const nowMs = performance.now();
   if (nowMs - lastDamageAudioMs >= 45) {
     lastDamageAudioMs = nowMs;
@@ -921,6 +1040,9 @@ function damageEnemy(
     if (session.comboKills > session.bestCombo) session.bestCombo = session.comboKills;
     if (enemy.isBoss) {
       session.bossKills += 1;
+      const bossKey = enemy.bossVariant || 'overlord';
+      if (!session.defeatedBosses) session.defeatedBosses = {};
+      session.defeatedBosses[bossKey] = (session.defeatedBosses[bossKey] || 0) + 1;
       if (enemy.isSummonedBoss) {
         session.portalBossKills = (session.portalBossKills || 0) + 1;
       }
@@ -1122,19 +1244,46 @@ function damageEnemy(
       }
     }
 
-    const burstCount = enemy.isBoss ? 34 : 10;
+    const [c1, c2, c3] = getEnemyPixelThemeColors(enemy);
+    const ptHeadroom = session.particles.length < MAX_PARTICLES * 0.85;
+    const burstCount = enemy.isBoss ? 38 : ptHeadroom ? 12 : 6;
     for (let k = 0; k < burstCount; k++) {
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 45 + Math.random() * 140;
-      session.particles.push({
+      const ang = (k / burstCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const spd = (enemy.isBoss ? 90 : 55) + Math.random() * (enemy.isBoss ? 220 : 145);
+      const isCritFinish = finalCrit || executed || enemy.isBoss;
+      const pKind =
+        k % 4 === 0
+          ? isCritFinish
+            ? 'crit_shard'
+            : 'spark'
+          : k % 5 === 0
+            ? 'smoke'
+            : 'pixel';
+      pushParticleSafe(session, {
+        x: enemy.x + (Math.random() - 0.5) * (enemy.isBoss ? 18 : 6),
+        y: enemy.y + (Math.random() - 0.5) * (enemy.isBoss ? 18 : 6),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - (pKind === 'smoke' ? 20 : 0),
+        size: enemy.isBoss ? (k % 2 === 0 ? 7 : 5) : k % 3 === 0 ? 5 : 4,
+        color: pKind === 'smoke' ? '#343a40' : k % 3 === 0 ? c1 : k % 3 === 1 ? c2 : c3,
+        life: pKind === 'smoke' ? 0.48 : 0.34 + Math.random() * 0.14,
+        maxLife: 0.48,
+        particleKind: pKind,
+        drag: pKind === 'smoke' ? 3.5 : 5.4,
+      });
+    }
+    if (finalCrit || executed || enemy.isBoss) {
+      pushParticleSafe(session, {
         x: enemy.x,
         y: enemy.y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        size: enemy.isBoss ? 6 : 4,
-        color: enemy.isBoss ? '#ffd43b' : enemy.archetype === 'bomber_mob' ? '#ff922b' : '#69db7c',
-        life: 0.42,
-        maxLife: 0.42,
+        vx: 0,
+        vy: -12,
+        size: enemy.isBoss ? 11 : 7,
+        color: executed ? '#ff4d6d' : '#fff3bf',
+        life: 0.24,
+        maxLife: 0.24,
+        particleKind: 'spark',
+        drag: 4,
       });
     }
   }
@@ -9651,6 +9800,32 @@ export function stepGame(
         life: 0.22,
         maxLife: 0.22,
       });
+      const classSparkColor =
+        session.heroId === 'warrior'
+          ? Math.random() < 0.5 ? '#ff6b6b' : '#ffd43b'
+          : session.heroId === 'ranger'
+          ? Math.random() < 0.5 ? '#51cf66' : '#a9e34b'
+          : session.heroId === 'thief'
+          ? Math.random() < 0.5 ? '#7950f2' : '#20c997'
+          : session.heroId === 'wizard'
+          ? Math.random() < 0.5 ? '#74c0fc' : '#b197fc'
+          : session.heroId === 'paladin'
+          ? Math.random() < 0.5 ? '#ffd43b' : '#ffffff'
+          : session.heroId === 'celestial_god'
+          ? Math.random() < 0.5 ? '#74c0fc' : '#ffd43b'
+          : Math.random() < 0.5 ? '#ff1e3c' : '#7209b7';
+
+      pushParticleSafe(session, {
+        x: p.x + (Math.random() - 0.5) * 14,
+        y: p.y + (Math.random() - 0.5) * 10,
+        vx: -p.dashDirX * (40 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        vy: -p.dashDirY * (40 + Math.random() * 80) + (Math.random() - 0.5) * 40,
+        size: 3.5,
+        color: classSparkColor,
+        life: 0.28,
+        maxLife: 0.28,
+        particleKind: 'spark',
+      });
     }
 
     const dashDmg = Math.max(8, Math.round(getCurrentDamage(session, persist).amount * 0.6));
@@ -10672,6 +10847,48 @@ export function stepGame(
       pr.spin = (pr.spin || 0) + dt * 20;
     }
 
+    if (session.particles.length < MAX_PARTICLES * 0.78) {
+      const isHeavyTrail =
+        pr.projKind === 'homing_rocket' ||
+        pr.projKind === 'nuke' ||
+        pr.projKind === 'fire_breath' ||
+        pr.projKind === 'phoenix_flame' ||
+        pr.projKind === 'rail_beam' ||
+        pr.projKind === 'cryo_shard' ||
+        pr.projKind === 'abyss_orb' ||
+        pr.projKind === 'sniper_piercer' ||
+        pr.projKind === 'laser_bullet';
+      const trailChance = isHeavyTrail ? 0.56 : pr.isCrit || (pr.starTier || 0) >= 2 ? 0.34 : 0.2;
+      if (Math.random() < trailChance) {
+        const isFireTrail =
+          pr.projKind === 'homing_rocket' ||
+          pr.projKind === 'nuke' ||
+          pr.projKind === 'fire_breath' ||
+          pr.projKind === 'phoenix_flame' ||
+          pr.isFireball;
+        const trailColor =
+          isFireTrail
+            ? Math.random() < 0.45
+              ? '#ffd43b'
+              : '#ff922b'
+            : pr.projKind === 'cryo_shard'
+              ? '#a5f3fc'
+              : pr.glowColor || pr.color || '#ffe066';
+        pushParticleSafe(session, {
+          x: pr.x - pr.vx * 0.014 + (Math.random() - 0.5) * 4,
+          y: pr.y - pr.vy * 0.014 + (Math.random() - 0.5) * 4,
+          vx: -pr.vx * 0.08 + (Math.random() - 0.5) * 28,
+          vy: -pr.vy * 0.08 + (Math.random() - 0.5) * 28,
+          size: pr.projKind === 'nuke' ? 6 : isHeavyTrail ? 4 : 3,
+          color: trailColor,
+          life: isHeavyTrail ? 0.22 : 0.14,
+          maxLife: isHeavyTrail ? 0.22 : 0.14,
+          particleKind: isFireTrail && Math.random() < 0.26 ? 'smoke' : 'trail',
+          drag: 5.5,
+        });
+      }
+    }
+
     let removeProj = pr.life <= 0;
     const candCount = queryEnemyGrid(pr.x, pr.y, pr.radius, _projGridBuf);
     for (let ci = 0; ci < candCount; ci++) {
@@ -10754,6 +10971,9 @@ export function stepGame(
             if (odx * odx + ody * ody <= maxR * maxR) {
               damageEnemy(session, other, aoeDmg, false, cb);
             }
+          }
+          if (pr.projKind !== 'bomb' && pr.projKind !== 'homing_rocket' && pr.projKind !== 'nuke') {
+            spawnPixelExplosion(session, pr.x, pr.y, Math.min(1.1, Math.max(0.55, aoeR / 68)), pr.color || '#ff922b', false);
           }
         }
 
@@ -10847,12 +11067,7 @@ export function stepGame(
             damageEnemy(session, e, pr.dmg, pr.isCrit, cb);
           }
         }
-        const pCount = isNuke ? 20 : 8;
-        for (let k = 0; k < pCount; k++) {
-          const a = Math.random() * Math.PI * 2;
-          const spd = isNuke ? 140 + Math.random() * 190 : 145;
-          pushParticleSafe(session, { x: pr.x, y: pr.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, size: isNuke ? 9 : 6, color: k % 2 === 0 ? pr.color : '#ffd43b', life: isNuke ? 0.55 : 0.35, maxLife: isNuke ? 0.55 : 0.35 });
-        }
+        spawnPixelExplosion(session, pr.x, pr.y, isNuke ? 1.45 : 0.95, pr.color || '#ff6b6b', isNuke);
       }
       swapPop(session.projectiles, i);
     }
@@ -12666,6 +12881,11 @@ export function stepGame(
 
   for (let i = session.particles.length - 1; i >= 0; i--) {
     const pt = session.particles[i];
+    if (pt.drag && pt.drag > 0) {
+      const damp = Math.max(0, 1 - pt.drag * dt);
+      pt.vx *= damp;
+      pt.vy *= damp;
+    }
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
     pt.life -= dt;
@@ -14056,6 +14276,22 @@ export function renderGameSession(
         ctx.restore();
       }
 
+      // Hiệu ứng Hào quang Trận pháp Tộc Hệ dưới gầm xe / nhân vật (Ground Layer)
+      if (!isDying) {
+        drawHeroClassAuraEffects(
+          ctx,
+          session.heroId,
+          p.x,
+          p.y + 4,
+          1.85,
+          session.elapsed,
+          true,
+          'ground',
+          heroStars,
+          getHeroSkinById(persist.equippedSkins?.[session.heroId] || 'default')
+        );
+      }
+
       // 10★ Vòng Tròn Kỳ Bí xoay quanh bản thân
       if (p.hasMysticCircle && !isDying) {
         drawMysticCircle(ctx, p.x, p.y, 112 * p.starAoeMult, session.mysticCircleAngle, session.elapsed);
@@ -14338,6 +14574,22 @@ export function renderGameSession(
           persist.equippedGunSkins?.[gId] || 'default'
         );
         ctx.restore();
+      }
+
+      // Hiệu ứng Cổ vật & Khí tượng bay quanh Nhân vật / Xe chiến đấu (Ambient Layer)
+      if (!isDying) {
+        drawHeroClassAuraEffects(
+          ctx,
+          session.heroId,
+          p.x,
+          p.y,
+          1.85,
+          session.elapsed,
+          true,
+          'ambient',
+          heroStars,
+          getHeroSkinById(persist.equippedSkins?.[session.heroId] || 'default')
+        );
       }
       ctx.restore();
     }
@@ -14994,15 +15246,58 @@ export function renderGameSession(
       ctx.fillRect(-3, -3, 6, 6);
     } else if (pr.projKind === 'saw_disc') {
       ctx.rotate(pr.spin || 0);
-      ctx.fillStyle = '#ffa94d';
+      const r = pr.radius;
+      // Outer serrated 10-tooth buzzsaw silhouette
+      ctx.fillStyle = '#090b0a';
       ctx.beginPath();
-      ctx.arc(0, 0, pr.radius, 0, Math.PI * 2);
+      for (let t = 0; t < 10; t++) {
+        const a0 = (t * Math.PI * 2) / 10;
+        const aTip = a0 + 0.24;
+        const aNext = ((t + 1) * Math.PI * 2) / 10;
+        if (t === 0) ctx.moveTo(Math.cos(a0) * (r * 0.72), Math.sin(a0) * (r * 0.72));
+        ctx.lineTo(Math.cos(aTip) * (r * 1.18), Math.sin(aTip) * (r * 1.18));
+        ctx.lineTo(Math.cos(aNext) * (r * 0.72), Math.sin(aNext) * (r * 0.72));
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Lit metallic serrated blade disc & fiery edge tips
+      ctx.fillStyle = '#ff922b';
+      ctx.beginPath();
+      for (let t = 0; t < 10; t++) {
+        const a0 = (t * Math.PI * 2) / 10;
+        const aTip = a0 + 0.22;
+        const aNext = ((t + 1) * Math.PI * 2) / 10;
+        if (t === 0) ctx.moveTo(Math.cos(a0) * (r * 0.7), Math.sin(a0) * (r * 0.7));
+        ctx.lineTo(Math.cos(aTip) * (r * 1.06), Math.sin(aTip) * (r * 1.06));
+        ctx.lineTo(Math.cos(aNext) * (r * 0.7), Math.sin(aNext) * (r * 0.7));
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Steel inner body & beveled flange ring
+      ctx.fillStyle = '#adb5bd';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#212529';
-      ctx.fillRect(-4, -4, 8, 8);
+
+      // Cooling vent slots & bolted arbor hub
+      ctx.fillStyle = '#181a1c';
+      for (let v = 0; v < 4; v++) {
+        const va = (v * Math.PI) / 2;
+        ctx.fillRect(Math.cos(va) * r * 0.36 - 1.5, Math.sin(va) * r * 0.36 - 1.5, 3, 3);
+      }
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(3, r * 0.26), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111412';
+      ctx.fillRect(-2, -2, 4, 4);
     } else if (pr.projKind === 'phoenix_flame') {
       ctx.rotate(pr.angle || 0);
       ctx.globalAlpha = 0.28;
@@ -15272,13 +15567,75 @@ export function renderGameSession(
   let lastParticleColor = '';
   for (const pt of session.particles) {
     if (pt.x < minCamX || pt.x > maxCamX || pt.y < minCamY || pt.y > maxCamY) continue;
-    if (pt.color !== lastParticleColor) {
-      lastParticleColor = pt.color;
-      ctx.fillStyle = lastParticleColor;
+    const tRatio = Math.max(0, Math.min(1, pt.life / Math.max(0.01, pt.maxLife)));
+    const fade = tRatio < 0.4 ? Math.max(0.12, tRatio / 0.4) : 1;
+    const px = Math.round(pt.x);
+    const py = Math.round(pt.y);
+    const kind = pt.particleKind || 'pixel';
+
+    if (kind === 'smoke') {
+      ctx.globalAlpha = fade * 0.62;
+      const sz = Math.max(3, Math.round(pt.size * (0.65 + (1 - tRatio) * 0.6)));
+      const half = Math.floor(sz / 2);
+      if (pt.color !== lastParticleColor) {
+        lastParticleColor = pt.color;
+        ctx.fillStyle = lastParticleColor;
+      }
+      ctx.fillRect(px - half, py - half, sz, sz);
+    } else if (kind === 'spark') {
+      ctx.globalAlpha = fade;
+      const arm = Math.max(2, Math.round(pt.size * (0.55 + tRatio * 0.55)));
+      const thick = Math.max(2, Math.floor(arm * 0.42));
+      if (pt.color !== lastParticleColor) {
+        lastParticleColor = pt.color;
+        ctx.fillStyle = lastParticleColor;
+      }
+      ctx.fillRect(px - arm, py - Math.floor(thick / 2), arm * 2, thick);
+      ctx.fillRect(px - Math.floor(thick / 2), py - arm, thick, arm * 2);
+      ctx.fillStyle = '#ffffff';
+      lastParticleColor = '#ffffff';
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+    } else if (kind === 'crit_shard') {
+      ctx.globalAlpha = fade;
+      const sz = Math.max(3, Math.round(pt.size * (0.5 + tRatio * 0.6)));
+      const half = Math.floor(sz / 2);
+      if (pt.color !== lastParticleColor) {
+        lastParticleColor = pt.color;
+        ctx.fillStyle = lastParticleColor;
+      }
+      ctx.fillRect(px - half, py - half, sz, sz);
+      // Pixel diamond/shard wing offsets
+      const stepX = pt.vx >= 0 ? 2 : -2;
+      const stepY = pt.vy >= 0 ? 2 : -2;
+      ctx.fillRect(px - stepX - 1, py - stepY - 1, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      lastParticleColor = '#ffffff';
+      ctx.fillRect(px, py, 2, 2);
+    } else if (kind === 'trail') {
+      ctx.globalAlpha = fade * 0.85;
+      const sz = Math.max(2, Math.round(pt.size * (0.45 + tRatio * 0.55)));
+      const half = Math.floor(sz / 2);
+      if (pt.color !== lastParticleColor) {
+        lastParticleColor = pt.color;
+        ctx.fillStyle = lastParticleColor;
+      }
+      ctx.fillRect(px - half, py - half, sz, sz);
+    } else {
+      ctx.globalAlpha = fade;
+      const sz = Math.max(2, Math.round(pt.size * (0.6 + tRatio * 0.4)));
+      const half = Math.floor(sz / 2);
+      if (pt.color !== lastParticleColor) {
+        lastParticleColor = pt.color;
+        ctx.fillStyle = lastParticleColor;
+      }
+      ctx.fillRect(px - half, py - half, sz, sz);
+      if (sz >= 5) {
+        ctx.fillStyle = '#ffffff';
+        lastParticleColor = '#ffffff';
+        ctx.globalAlpha = fade * 0.55;
+        ctx.fillRect(px - half, py - half, 2, 2);
+      }
     }
-    const fade = pt.life < pt.maxLife * 0.38 ? Math.max(0.1, pt.life / Math.max(0.01, pt.maxLife * 0.38)) : 1;
-    ctx.globalAlpha = fade;
-    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
   }
   ctx.globalAlpha = 1;
 
@@ -16210,30 +16567,55 @@ function renderFirstPersonGameSession(
     }
   }
 
-  // Attachments (Chainsaws, barbed wire, spiked plates)
+  // Attachments (Detailed Chainsaw Teeth, Flange Hubs & Double-Strand Barbed Wire)
   if (attach.chainsaw) {
     for (const side of [-1, 1]) {
       const sx = viewW / 2 + side * (viewW * 0.36);
       const sy = viewH - 50 + Math.sin(session.elapsed * 35) * 3;
-      ctx.fillStyle = '#ced4da';
+      ctx.fillStyle = '#090b0a';
+      ctx.fillRect(sx - 28, sy - 13, 56, 26);
+      ctx.fillStyle = '#343a40';
       ctx.fillRect(sx - 24, sy - 10, 48, 20);
       ctx.strokeStyle = '#ff922b';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.strokeRect(sx - 24, sy - 10, 48, 20);
-      // Spinning saw teeth
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(sx - 12 + Math.sin(session.elapsed * 50) * 8, sy - 6, 8, 12);
+      // Animated serrated saw teeth & inner hub bolts
+      for (let tx = -18; tx <= 18; tx += 9) {
+        const shift = ((session.elapsed * 60 * side + tx) % 36 + 36) % 36 - 18;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sx + shift - 2, sy - 12, 5, 5);
+        ctx.fillStyle = '#ff6b6b';
+        ctx.fillRect(sx + shift - 2, sy + 7, 5, 5);
+      }
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(sx - 4, sy - 4, 8, 8);
     }
   }
   if (attach.barbedWire) {
-    ctx.strokeStyle = '#adb5bd';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#090b0a';
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(viewW * 0.15, viewH - 40);
-    for (let x = viewW * 0.15; x < viewW * 0.85; x += 20) {
-      ctx.lineTo(x, viewH - 42 + Math.sin(x) * 6);
+    for (let x = viewW * 0.15; x < viewW * 0.85; x += 18) {
+      ctx.lineTo(x, viewH - 42 + Math.sin(x * 0.14) * 6);
     }
     ctx.stroke();
+
+    ctx.strokeStyle = '#ced4da';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    for (let x = viewW * 0.17; x < viewW * 0.83; x += 28) {
+      const by = viewH - 42 + Math.sin(x * 0.14) * 6;
+      ctx.strokeStyle = '#ff8787';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, by - 4);
+      ctx.lineTo(x + 4, by + 4);
+      ctx.moveTo(x + 4, by - 4);
+      ctx.lineTo(x - 4, by + 4);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 

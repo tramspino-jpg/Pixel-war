@@ -7,6 +7,7 @@ import {
   FacingDir,
   GunId,
   HeroId,
+  HeroSkinConfig,
   ShieldId,
   SpikeWallEntity,
   VehicleAuxGunId,
@@ -123,62 +124,68 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
   octx.fillStyle = pal[0];
   octx.fillRect(0, 0, size, size);
 
-  // Subtle 1K high-definition stone/ice/coral/sand micro-tiles, bevel highlights & depth shadows
+  // Crisp 1K high-definition stone/ice/coral/sand tiles, micro-bevel highlights & depth shadows
   const cell = 16;
   for (let gx = 0; gx < size; gx += cell) {
     for (let gy = 0; gy < size; gy += cell) {
       const r = hash2D(gx * 3 + 11, gy * 5 + 23);
-      octx.fillStyle = r < 0.35 ? pal[0] : r < 0.72 ? pal[1] : pal[2];
+      octx.fillStyle = r < 0.34 ? pal[0] : r < 0.72 ? pal[1] : pal[2];
       octx.fillRect(gx, gy, cell, cell);
+      // 8x8 inner pixel facet variation for richer natural ground
+      const subR = hash2D(gx * 7 + 31, gy * 11 + 47);
+      if (subR > 0.62) {
+        octx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+        octx.fillRect(gx + (subR > 0.8 ? 8 : 0), gy + (subR > 0.72 ? 8 : 0), 8, 8);
+      }
       // Crisp micro-bevel top highlight & bottom shade for tactile terrain depth
-      if (r > 0.56) {
+      if (r > 0.54) {
         octx.fillStyle =
           biomeId === 'inferno'
-            ? 'rgba(255, 110, 48, 0.09)'
+            ? 'rgba(255, 110, 48, 0.11)'
             : biomeId === 'ice'
-            ? 'rgba(220, 245, 255, 0.13)'
+            ? 'rgba(220, 245, 255, 0.15)'
             : biomeId === 'ocean'
-            ? 'rgba(72, 230, 185, 0.1)'
-            : 'rgba(255, 228, 120, 0.11)';
+            ? 'rgba(72, 230, 185, 0.12)'
+            : 'rgba(255, 228, 120, 0.12)';
         octx.fillRect(gx + 1, gy + 1, cell - 3, 2);
-        octx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+        octx.fillStyle = 'rgba(0, 0, 0, 0.16)';
         octx.fillRect(gx + 1, gy + cell - 2, cell - 2, 2);
       }
-      if (r > 0.8) {
+      if (r > 0.82) {
         octx.fillStyle =
           biomeId === 'inferno'
-            ? 'rgba(255, 130, 50, 0.12)'
+            ? 'rgba(255, 140, 52, 0.14)'
             : biomeId === 'ice'
-            ? 'rgba(235, 250, 255, 0.16)'
+            ? 'rgba(235, 250, 255, 0.18)'
             : biomeId === 'ocean'
-            ? 'rgba(102, 232, 210, 0.12)'
-            : 'rgba(255, 232, 130, 0.12)';
+            ? 'rgba(102, 232, 210, 0.14)'
+            : 'rgba(255, 232, 130, 0.14)';
         octx.fillRect(gx + 3, gy + 4, 6, 4);
       }
     }
   }
 
-  // Crisp 1K geological fractures / ripples / veins with recessed edge contrast
+  // Crisp 1K geological fractures / glacial shards / ocean caustics / sandstone dunes
   octx.lineWidth = 1.5;
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 210; i++) {
     const sx = hash2D(i * 19, 3) * size;
     const sy = hash2D(i * 37, 9) * size;
     octx.strokeStyle =
       biomeId === 'inferno'
         ? i % 4 === 0
-          ? 'rgba(255, 96, 30, 0.28)'
-          : 'rgba(0, 0, 0, 0.34)'
+          ? 'rgba(255, 96, 30, 0.32)'
+          : 'rgba(0, 0, 0, 0.36)'
         : biomeId === 'ice'
         ? i % 3 === 0
-          ? 'rgba(235, 250, 255, 0.34)'
-          : 'rgba(65, 145, 220, 0.26)'
+          ? 'rgba(235, 250, 255, 0.38)'
+          : 'rgba(65, 145, 220, 0.28)'
         : biomeId === 'ocean'
         ? i % 3 === 0
-          ? 'rgba(150, 242, 215, 0.2)'
-          : 'rgba(6, 22, 34, 0.26)'
+          ? 'rgba(150, 242, 215, 0.24)'
+          : 'rgba(6, 22, 34, 0.28)'
         : i % 3 === 0
-        ? 'rgba(255, 220, 90, 0.18)'
-        : 'rgba(42, 24, 8, 0.22)';
+        ? 'rgba(255, 220, 90, 0.22)'
+        : 'rgba(42, 24, 8, 0.24)';
     octx.beginPath();
     octx.moveTo(sx, sy);
     let cx = sx;
@@ -191,20 +198,20 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
     octx.stroke();
   }
 
-  // Fine 1K mineral speckles & specular flecks
-  for (let i = 0; i < 1600; i++) {
+  // Fine 1K mineral speckles, glowing magma embers / ice sparkles / coral grains
+  for (let i = 0; i < 2200; i++) {
     const px = Math.floor(hash2D(i * 7, 13) * size);
     const py = Math.floor(hash2D(i * 11, 29) * size);
     octx.fillStyle =
       i % 5 === 0
         ? biomeId === 'inferno'
-          ? 'rgba(255, 190, 75, 0.26)'
+          ? 'rgba(255, 190, 75, 0.3)'
           : biomeId === 'ice'
-          ? 'rgba(255, 255, 255, 0.38)'
+          ? 'rgba(255, 255, 255, 0.42)'
           : biomeId === 'ocean'
-          ? 'rgba(150, 242, 215, 0.28)'
-          : 'rgba(255, 236, 153, 0.26)'
-        : 'rgba(0, 0, 0, 0.2)';
+          ? 'rgba(150, 242, 215, 0.32)'
+          : 'rgba(255, 236, 153, 0.3)'
+        : 'rgba(0, 0, 0, 0.22)';
     octx.fillRect(px, py, 2, 2);
   }
 
@@ -810,7 +817,7 @@ export function drawWorldBackground(
   }
 }
 
-// ===== 4X HI-RES PIXEL ART ENGINE (SUPER-CRISP GEAR & VEHICLES) =====
+// ===== 5X / 4X HI-RES PIXEL ART ENGINE WITH ZERO-LAG BITMAP CACHING =====
 interface HiResSpan {
   r: number;
   c0: number;
@@ -822,6 +829,7 @@ interface CompiledHiResSprite {
   w: number;
   h: number;
   spans: HiResSpan[];
+  usedChars: string[];
 }
 
 const shadeColorCache = new Map<string, string>();
@@ -864,6 +872,16 @@ function shadeHexColor(hex: string, factor: number): string {
 }
 
 const hiResGearCache = new Map<string, CompiledHiResSprite>();
+const hiResHeroCache = new Map<string, CompiledHiResSprite>();
+const hiResEnemyCache = new Map<string, CompiledHiResSprite>();
+
+function extractUsedChars(spans: HiResSpan[]): string[] {
+  const seen = new Set<string>();
+  for (let i = 0; i < spans.length; i++) {
+    seen.add(spans[i].ch);
+  }
+  return Array.from(seen).sort();
+}
 
 function compileHiResGearGrid(
   cacheKey: string,
@@ -876,14 +894,15 @@ function compileHiResGearGrid(
 
   const bh = baseRows.length;
   const bw = baseRows[0].length;
-  const hw = bw * 2;
-  const hh = bh * 2;
+  const scale = 5; // 5x Ultra-Detailed Resolution for Vehicles, Guns, Shields & Bosses
+  const hw = bw * scale;
+  const hh = bh * scale;
   const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
 
   const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? baseRows[r][c] : '.');
   const isSolid = (ch: string) => ch !== '.';
 
-  // Step 1: 2x Scale + Corner Chamfering (removes staircase blockiness!)
+  // Step 1: 5x Penta-Res Upscale + Smooth 2-Step Chamfered Contours
   for (let r = 0; r < bh; r++) {
     for (let c = 0; c < bw; c++) {
       const ch = at(r, c);
@@ -893,31 +912,45 @@ function compileHiResGearGrid(
       const w = at(r, c - 1);
       const e = at(r, c + 1);
 
-      let tl = ch;
-      let tr = ch;
-      let bl = ch;
-      let br = ch;
-
-      if (ch === 'B') {
-        if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) tl = '.';
-        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) tr = '.';
-        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) bl = '.';
-        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) br = '.';
-        // Smooth inner diagonal bridge
-        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) tl = '.';
-        if (!isSolid(n) && !isSolid(e) && !isSolid(w) && isSolid(s)) tr = '.';
-      } else {
-        // Fill crisp 1-subpixel diagonal fillet against adjacent material
-        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) tl = 'B';
-        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) tr = 'B';
+      const rr = r * scale;
+      const cc = c * scale;
+      for (let dr = 0; dr < scale; dr++) {
+        for (let dc = 0; dc < scale; dc++) {
+          grid[rr + dr][cc + dc] = ch;
+        }
       }
 
-      const rr = r * 2;
-      const cc = c * 2;
-      grid[rr][cc] = tl;
-      grid[rr][cc + 1] = tr;
-      grid[rr + 1][cc] = bl;
-      grid[rr + 1][cc + 1] = br;
+      if (ch === 'B') {
+        if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) {
+          grid[rr][cc] = '.';
+          grid[rr][cc + 1] = '.';
+          grid[rr + 1][cc] = '.';
+        }
+        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
+          grid[rr][cc + scale - 1] = '.';
+          grid[rr][cc + scale - 2] = '.';
+          grid[rr + 1][cc + scale - 1] = '.';
+        }
+        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
+          grid[rr + scale - 1][cc] = '.';
+          grid[rr + scale - 1][cc + 1] = '.';
+          grid[rr + scale - 2][cc] = '.';
+        }
+        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
+          grid[rr + scale - 1][cc + scale - 1] = '.';
+          grid[rr + scale - 1][cc + scale - 2] = '.';
+          grid[rr + scale - 2][cc + scale - 1] = '.';
+        }
+        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) {
+          grid[rr][cc] = '.';
+          grid[rr][cc + scale - 1] = '.';
+        }
+      } else {
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + scale - 1] = 'B';
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + scale - 1][cc] = 'B';
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + scale - 1][cc + scale - 1] = 'B';
+      }
     }
   }
 
@@ -936,8 +969,10 @@ function compileHiResGearGrid(
     if (r >= 0 && r < hh && c >= 0 && c < hw) grid[r][c] = ch;
   };
   const getPx = (r: number, c: number) => (r >= 0 && r < hh && c >= 0 && c < hw ? grid[r][c] : '.');
+  const sx = (c: number) => Math.round((c * scale) / 4);
+  const sy = (r: number) => Math.round((r * scale) / 4);
 
-  // Step 2: 3D Metallic Beveling, Glass Glare & Tire Treads on original material pass
+  // Step 2: 5x 3D Metallic Beveling, Glass Glare & Tire Treads
   const orig = grid.map((row) => [...row]);
   for (let r = 1; r < hh - 1; r++) {
     for (let c = 1; c < hw - 1; c++) {
@@ -946,332 +981,397 @@ function compileHiResGearGrid(
       const up = orig[r - 1][c];
       const dn = orig[r + 1][c];
       const lf = orig[r][c - 1];
+      const rt = orig[r][c + 1];
 
-      // Specular top-left bevel
+      // Specular top-left bevel (2-pixel crisp rim at 5x)
       if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'T' || ch === 'S' || ch === 'P' || ch === 'D' || ch === 'G' || ch === 'C' || ch === 'R')) {
         grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : 'h';
-      } else if ((lf === 'B' || lf === '.') && ch === 'M') {
+      } else if (orig[r - 2]?.[c] === 'B' && (ch === 'M' || ch === 'T' || ch === 'S')) {
+        grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : 'h';
+      } else if ((lf === 'B' || lf === '.') && (ch === 'M' || ch === 'S')) {
         grid[r][c] = 'h';
       }
-      // Deep lower shadow bevel
+
+      // Deep lower/trailing shadow bevel
       if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'T' || ch === 'P' || ch === 'S' || ch === 's' || ch === 'N' || ch === 'R' || ch === 'G')) {
         grid[r][c] = ch === 'N' ? 'n' : ch === 'T' || ch === 'S' ? 'z' : 'd';
+      } else if ((rt === 'B' || orig[r + 2]?.[c] === 'B') && (ch === 'M' || ch === 'P' || ch === 'G')) {
+        grid[r][c] = 'd';
       }
+
       // Crisp sky-blue diagonal reflection streaks on windshields/windows
       if (ch === 'W' && (kind === 'veh_side' || kind === 'veh_front' || kind === 'veh_back')) {
-        if ((r + c) % 4 === 0) grid[r][c] = 'W';
-        else if ((r + c) % 4 === 2) grid[r][c] = 'g';
+        const mod = (r + c) % 8;
+        if (mod === 0 || mod === 1) grid[r][c] = 'W';
+        else if (mod === 3 || mod === 4) grid[r][c] = 'g';
       }
+
       // Tire outer rubber lug notches on bottom wheel rows
-      if (ch === 'K' && r >= hh - 10) {
-        if ((up === 'B' || dn === 'B') && (r + c) % 2 === 0) {
+      if (ch === 'K' && r >= hh - 10 * (scale / 2)) {
+        if ((up === 'B' || dn === 'B' || lf === 'B' || rt === 'B') && (r + c) % 3 === 0) {
           grid[r][c] = 'q';
         }
       }
     }
   }
 
-  // Step 3: Archetype-Specific High-Resolution Micro-Sculpting
+  // Step 3: Ultra-Detailed 5x (120x70 / 90x70 / 120x60) Micro-Sculpting
   if (kind === 'veh_side') {
-    // Detailed hood vents, door panel seam, metallic rivets & wheel well arches
-    for (let c = 10; c < hw - 8; c++) {
-      // Crisp dark waist panel seam
-      const p11 = getPx(11, c);
-      if (p11 !== '.' && p11 !== 'B' && p11 !== 'W' && p11 !== 'g') {
-        if (c % 6 === 0) setPx(11, c, 'H');
+    for (let c = sx(18); c < hw - sx(14); c++) {
+      const pBelt = getPx(sy(23), c);
+      if (pBelt !== '.' && pBelt !== 'B' && pBelt !== 'W' && pBelt !== 'g') {
+        setPx(sy(23), c, c % 9 === 0 ? 'H' : 'd');
       }
-      // Armor plate micro-rivets along lower chassis
-      if (c % 5 === 0) {
-        const p14 = getPx(14, c);
-        if (p14 !== '.' && p14 !== 'B') setPx(14, c, 'H');
+      const pSkirt = getPx(sy(31), c);
+      if (pSkirt !== '.' && pSkirt !== 'B') {
+        setPx(sy(31), c, c % 8 === 0 ? 'H' : 'q');
       }
     }
-    // Vertical door seam & door handle on cars/trucks
     if (!id.startsWith('tank_') && id !== 'titan_tank' && id !== 'phantom_hover') {
-      for (let r = 8; r <= 14; r++) {
-        const p = getPx(r, 22);
-        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, 22, 'd');
+      for (let r = sy(14); r <= sy(30); r++) {
+        const p = getPx(r, sx(44));
+        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, sx(44), 'q');
       }
-      if (getPx(10, 20) !== '.' && getPx(10, 20) !== 'B') {
-        setPx(10, 19, 'H');
-        setPx(10, 20, 'H');
+      for (let r = sy(16); r <= sy(28); r++) {
+        const p = getPx(r, sx(64));
+        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, sx(64), 'd');
       }
-      // Front hood cooling vents
-      for (const vc of [34, 36, 38]) {
-        if (getPx(10, vc) !== '.' && getPx(10, vc) !== 'B') setPx(10, vc, 'q');
+      if (getPx(sy(20), sx(39)) !== '.' && getPx(sy(20), sx(39)) !== 'B') {
+        setPx(sy(19), sx(38), 'H');
+        setPx(sy(19), sx(39), 'W');
+        setPx(sy(19), sx(40), 'H');
+        setPx(sy(20), sx(39), 'q');
       }
-    } else if (id.startsWith('tank_') || id === 'titan_tank' || id === 'inferno_drill') {
-      // Tank side-skirt ERA plates + road-wheel hub nuts
-      for (let c = 6; c < hw - 6; c += 4) {
-        if (getPx(15, c) !== '.') setPx(15, c, 'H');
-        if (getPx(19, c) !== '.') setPx(19, c, 'H');
-        if (getPx(19, c + 1) !== '.') setPx(19, c + 1, 'z');
+      if (getPx(sy(17), sx(57)) !== '.' && getPx(sy(17), sx(57)) !== 'B') {
+        setPx(sy(16), sx(56), 'B');
+        setPx(sy(16), sx(57), 'W');
+        setPx(sy(16), sx(58), 'B');
+        setPx(sy(17), sx(57), 'T');
       }
-    }
-    // Rear twin exhaust bezel + front multi-pixel headlight lens
-    if (getPx(11, hw - 4) !== '.' && getPx(11, hw - 4) !== 'B') {
-      setPx(10, hw - 4, 'W');
-      setPx(11, hw - 3, 'E');
-    }
-    if (getPx(11, 3) !== '.' && getPx(11, 3) !== 'B') {
-      setPx(11, 2, 'R');
-      setPx(12, 2, 'q');
-    }
-  } else if (kind === 'veh_front' || kind === 'veh_back') {
-    const mid = Math.floor(hw / 2);
-    // Radiator grille slats (front) or rear diffuser louvers (back)
-    for (let c = mid - 5; c <= mid + 5; c++) {
-      if (getPx(20, c) !== '.' && getPx(20, c) !== 'B') {
-        setPx(20, c, c % 2 === 0 ? 'q' : 'H');
-      }
-      if (getPx(21, c) !== '.' && getPx(21, c) !== 'B') {
-        setPx(21, c, c % 2 === 0 ? 'q' : 'z');
-      }
-    }
-    // Roof tactical sensor bar / rivets
-    for (const rc of [mid - 4, mid + 3]) {
-      if (getPx(3, rc) !== '.' && getPx(3, rc) !== 'B') setPx(3, rc, 'H');
-    }
-    // Twin multi-pixel fender flares & tire tread lines
-    for (let r = 10; r <= 22; r += 2) {
-      if (getPx(r, 3) === 'K') setPx(r, 3, 'q');
-      if (getPx(r, hw - 4) === 'K') setPx(r, hw - 4, 'q');
-    }
-  } else if (kind === 'gun') {
-    // 1. Crisp top Picatinny rail notches for firearms (cols 14..34)
-    const isMelee = id === 'shock_baton' || id === 'void_katana';
-    if (!isMelee) {
-      for (let c = 14; c <= 34; c += 2) {
-        if (getPx(4, c) === 'B' && getPx(5, c) !== '.' && getPx(5, c) !== 'B') {
-          setPx(4, c, 'S');
-          setPx(3, c, 'B');
+      for (const vc of [sx(67), sx(71), sx(75), sx(79)]) {
+        if (getPx(sy(20), vc) !== '.' && getPx(sy(20), vc) !== 'B') {
+          setPx(sy(20), vc, 'q');
+          setPx(sy(20), vc + 1, 'q');
+          setPx(sy(21), vc, 'H');
         }
       }
-      // 2. Crisp Trigger + Curved Trigger Guard in lower receiver cutout
-      for (let c = 13; c <= 20; c++) {
-        if (getPx(12, c) === '.' || getPx(12, c) === 'B') {
-          if (getPx(11, c) === 'B') {
-            if (c >= 14 && c <= 19) setPx(14, c, 'B');
+      for (const wc of [sx(18), hw - sx(22)]) {
+        for (let dc = -sx(6); dc <= sx(6); dc++) {
+          const arcR = sy(34) + Math.floor(Math.abs(dc) * 0.7);
+          if (getPx(arcR, wc + dc) !== '.' && getPx(arcR, wc + dc) !== 'B') {
+            setPx(arcR, wc + dc, Math.abs(dc) % 3 === 0 ? 'H' : 'q');
           }
         }
       }
-      if (getPx(11, 14) === 'B' && getPx(13, 14) === '.') {
-        setPx(12, 14, 'B');
-        setPx(13, 14, 'B');
-        setPx(12, 17, 'S'); // crisp metallic trigger shoe!
-        setPx(13, 17, 'z');
-        setPx(13, 19, 'B');
-        setPx(12, 19, 'B');
+    } else if (id.startsWith('tank_') || id === 'titan_tank' || id === 'inferno_drill') {
+      for (let c = sx(12); c < hw - sx(12); c += sx(7)) {
+        for (let r = sy(27); r <= sy(34); r++) {
+          if (getPx(r, c) !== '.' && getPx(r, c) !== 'B') setPx(r, c, 'q');
+        }
+        if (getPx(sy(28), c + sx(3)) !== '.' && getPx(sy(28), c + sx(3)) !== 'B') setPx(sy(28), c + sx(3), 'W');
+        if (getPx(sy(38), c + sx(2)) !== '.' && getPx(sy(38), c + sx(2)) !== 'B') {
+          setPx(sy(38), c + sx(2), 'H');
+          setPx(sy(39), c + sx(2), 'z');
+        }
       }
-      // 3. Checkered ergonomic grip texture
-      for (let r = 14; r <= 21; r++) {
-        for (let c = 8; c <= 16; c++) {
+      for (let c = sx(14); c <= sx(26); c += 4) {
+        if (getPx(sy(16), c) !== '.' && getPx(sy(16), c) !== 'B') setPx(sy(16), c, 'q');
+      }
+    }
+    if (getPx(sy(22), hw - sx(8)) !== '.' && getPx(sy(22), hw - sx(8)) !== 'B') {
+      setPx(sy(21), hw - sx(8), 'W');
+      setPx(sy(21), hw - sx(7), 'W');
+      setPx(sy(22), hw - sx(7), 'E');
+      setPx(sy(22), hw - sx(6), 'E');
+      setPx(sy(23), hw - sx(7), 'H');
+    }
+    if (getPx(sy(23), sx(6)) !== '.' && getPx(sy(23), sx(6)) !== 'B') {
+      setPx(sy(22), sx(5), 'R');
+      setPx(sy(23), sx(5), 'R');
+      setPx(sy(25), sx(4), 'H');
+      setPx(sy(26), sx(4), 'q');
+      setPx(sy(27), sx(4), 'H');
+    }
+  } else if (kind === 'veh_front' || kind === 'veh_back') {
+    const mid = Math.floor(hw / 2);
+    for (let r = sy(36); r <= sy(42); r++) {
+      for (let c = mid - sx(12); c <= mid + sx(12); c++) {
+        if (getPx(r, c) !== '.' && getPx(r, c) !== 'B') {
+          setPx(r, c, (r + c) % 2 === 0 ? 'q' : r === sy(36) ? 'H' : 'z');
+        }
+      }
+    }
+    for (let r = sy(24); r <= sy(34); r++) {
+      if (getPx(r, mid - sx(8)) !== '.' && getPx(r, mid - sx(8)) !== 'B') setPx(r, mid - sx(8), 'H');
+      if (getPx(r, mid + sx(8)) !== '.' && getPx(r, mid + sx(8)) !== 'B') setPx(r, mid + sx(8), 'H');
+    }
+    for (const rc of [mid - sx(9), mid + sx(8)]) {
+      if (getPx(sy(6), rc) !== '.' && getPx(sy(6), rc) !== 'B') {
+        setPx(sy(6), rc, 'H');
+        setPx(sy(6), rc + 1, 'W');
+      }
+    }
+    for (let r = sy(18); r <= sy(46); r += 4) {
+      if (getPx(r, sx(6)) === 'K') setPx(r, sx(6), 'q');
+      if (getPx(r, sx(7)) === 'K') setPx(r, sx(7), 'q');
+      if (getPx(r, hw - sx(7)) === 'K') setPx(r, hw - sx(7), 'q');
+      if (getPx(r, hw - sx(8)) === 'K') setPx(r, hw - sx(8), 'q');
+    }
+  } else if (kind === 'gun') {
+    const isMelee = id === 'shock_baton' || id === 'void_katana';
+    if (!isMelee) {
+      for (let c = sx(26); c <= sx(72); c += 4) {
+        if (getPx(sy(9), c) === 'B' && getPx(sy(11), c) !== '.' && getPx(sy(11), c) !== 'B') {
+          setPx(sy(8), c, 'S');
+          setPx(sy(8), c + 1, 'H');
+          setPx(sy(7), c, 'B');
+          setPx(sy(7), c + 1, 'B');
+        }
+      }
+      if (getPx(sy(23), sx(28)) === 'B' && getPx(sy(26), sx(28)) === '.') {
+        for (let r = sy(24); r <= sy(28); r++) setPx(r, sx(27), 'B');
+        for (let c = sx(27); c <= sx(39); c++) setPx(sy(28), c, 'B');
+        for (let r = sy(24); r <= sy(28); r++) setPx(r, sx(39), 'B');
+        setPx(sy(24), sx(34), 'S');
+        setPx(sy(25), sx(34), 'W');
+        setPx(sy(26), sx(33), 'S');
+        setPx(sy(27), sx(33), 'z');
+        setPx(sy(23), sx(25), 'H');
+      }
+      for (let r = sy(28); r <= sy(42); r++) {
+        for (let c = sx(16); c <= sx(32); c++) {
           const cur = getPx(r, c);
           if ((cur === 'N' || cur === 'K' || cur === 'D' || cur === 'Y') && (r + c) % 2 === 0) {
             setPx(r, c, cur === 'N' ? 'n' : cur === 'Y' ? 'y' : 'q');
           }
         }
       }
-      // 4. Ejection port / bolt carrier handle + barrel cooling vents
-      if (getPx(7, 20) !== '.' && getPx(7, 20) !== 'B') {
-        setPx(7, 19, 'W');
-        setPx(7, 20, 'S');
-        setPx(7, 21, 'z');
-        setPx(8, 20, 'q');
+      if (getPx(sy(14), sx(40)) !== '.' && getPx(sy(14), sx(40)) !== 'B') {
+        for (let ec = sx(38); ec <= sx(44); ec++) {
+          setPx(sy(13), ec, 'W');
+          setPx(sy(14), ec, 'S');
+          setPx(sy(15), ec, 'q');
+        }
       }
-      for (let vc = 28; vc <= 38; vc += 3) {
-        if (getPx(7, vc) !== '.' && getPx(7, vc) !== 'B') {
-          setPx(7, vc, 'q');
-          setPx(7, vc + 1, 'H');
+      for (let vc = sx(54); vc <= sx(78); vc += sx(4)) {
+        if (getPx(sy(15), vc) !== '.' && getPx(sy(15), vc) !== 'B') {
+          setPx(sy(14), vc, 'q');
+          setPx(sy(15), vc, 'q');
+          setPx(sy(14), vc + 1, 'H');
         }
       }
     }
 
-    // 5. Gun-specific ultra-detailed 48x24 sculpting
     if (id === 'pistol_silver') {
-      // Rear slide serrations + front fiber-optic sight + mag basepad
-      for (const sc of [10, 12, 14, 16]) {
-        setPx(6, sc, 'q');
-        setPx(7, sc, 'z');
+      for (const sc of [sx(20), sx(23), sx(26), sx(29), sx(32)]) {
+        for (let sr = sy(11); sr <= sy(16); sr++) {
+          setPx(sr, sc, sr % 2 === 0 ? 'q' : 'z');
+        }
       }
-      setPx(3, 41, 'B');
-      setPx(4, 41, 'E');
-      setPx(22, 9, 'H');
-      setPx(22, 11, 'H');
+      setPx(sy(6), sx(82), 'B');
+      setPx(sy(7), sx(82), 'L');
+      setPx(sy(8), sx(82), 'W');
+      for (let c = sx(16); c <= sx(26); c++) setPx(sy(44), c, c % 2 === 0 ? 'H' : 'z');
     } else if (id === 'shotgun_storm') {
-      // Grooved pump forend + 4 brass/red shells on receiver + double barrel muzzle
-      for (const rc of [24, 26, 28, 30]) {
-        setPx(10, rc, 'n');
-        setPx(11, rc, 'Y');
+      for (let rc = sx(46); rc <= sx(62); rc += sx(3)) {
+        setPx(sy(20), rc, 'n');
+        setPx(sy(21), rc, 'Y');
+        setPx(sy(22), rc, 'n');
       }
-      for (const sc of [15, 17, 19, 21]) {
-        setPx(8, sc, 'R');
-        setPx(9, sc, 'Y');
+      for (const sc of [sx(29), sx(33), sx(37), sx(41)]) {
+        setPx(sy(15), sc, 'R');
+        setPx(sy(16), sc, 'R');
+        setPx(sy(17), sc, 'Y');
       }
-      setPx(7, 45, 'q');
-      setPx(9, 45, 'q');
+      setPx(sy(14), sx(90), 'q');
+      setPx(sy(18), sx(90), 'q');
     } else if (id === 'smg_viper') {
-      // Suppressor micro-ports + green holo dot sight + ammo window
-      for (let vc = 34; vc <= 42; vc += 2) {
-        setPx(7, vc, 'q');
-        setPx(9, vc, 'q');
+      for (let vc = sx(68); vc <= sx(84); vc += sx(3)) {
+        setPx(sy(14), vc, 'q');
+        setPx(sy(18), vc, 'q');
       }
-      setPx(2, 18, 'L');
-      setPx(2, 19, 'W');
-      setPx(16, 24, 'Y');
-      setPx(17, 24, 'Y');
+      setPx(sy(4), sx(36), 'L');
+      setPx(sy(4), sx(37), 'W');
+      setPx(sy(5), sx(36), 'L');
+      for (let wr = sy(31); wr <= sy(37); wr += 2) {
+        setPx(wr, sx(48), 'Y');
+        setPx(wr, sx(49), 'Y');
+      }
     } else if (id === 'flame_blaster' || id === 'flamethrower_continuous') {
-      // Pressure gauge dial on tank + perforated heat shroud + brass igniter
-      setPx(15, 31, 'B');
-      setPx(15, 32, 'W');
-      setPx(16, 32, 'R');
-      for (let vc = 28; vc <= 38; vc += 2) {
-        setPx(8, vc, 'B');
+      for (let r = sy(29); r <= sy(33); r++) {
+        for (let c = sx(61); c <= sx(65); c++) {
+          setPx(r, c, r === sy(29) || r === sy(33) || c === sx(61) || c === sx(65) ? 'B' : 'W');
+        }
       }
-      setPx(10, 44, 'O');
-      setPx(11, 44, 'Y');
+      setPx(sy(31), sx(63), 'R');
+      setPx(sy(30), sx(64), 'R');
+      for (let vc = sx(54); vc <= sx(76); vc += sx(3)) {
+        setPx(sy(15), vc, 'B');
+        setPx(sy(16), vc, 'B');
+      }
+      setPx(sy(20), sx(88), 'O');
+      setPx(sy(21), sx(89), 'Y');
+      setPx(sy(22), sx(88), 'W');
     } else if (id === 'plasma_cannon' || id === 'laser_cannon_super' || id === 'cryo_laser_beam') {
-      // 3 crisp glowing containment coils + dark cooling collars
-      for (const cc of [22, 28, 34]) {
-        setPx(5, cc, 'B');
-        setPx(6, cc, 'W');
-        setPx(7, cc, 'c');
-        setPx(8, cc, 'W');
-        setPx(9, cc, 'c');
-        setPx(10, cc, 'B');
+      for (const cc of [sx(44), sx(56), sx(68)]) {
+        for (let cr = sy(10); cr <= sy(21); cr++) {
+          setPx(cr, cc, 'B');
+          setPx(cr, cc + 1, cr % 3 === 0 ? 'W' : 'c');
+          setPx(cr, cc + 2, 'B');
+        }
       }
-      setPx(8, 43, 'W');
-      setPx(9, 43, 'W');
+      setPx(sy(16), sx(86), 'W');
+      setPx(sy(17), sx(87), 'W');
     } else if (id === 'railgun_hyper') {
-      // Twin split parallel electromagnetic rails + exposed plasma track + 4 accelerator rings
-      for (let c = 20; c <= 45; c++) {
-        setPx(8, c, c % 3 === 0 ? 'W' : 'c');
-        setPx(9, c, c % 2 === 0 ? 'W' : 'C');
+      for (let c = sx(40); c <= sx(90); c++) {
+        setPx(sy(16), c, c % 4 === 0 ? 'W' : 'c');
+        setPx(sy(17), c, c % 2 === 0 ? 'W' : 'C');
+        setPx(sy(18), c, c % 4 === 2 ? 'W' : 'c');
       }
-      for (const rc of [24, 30, 36, 42]) {
-        setPx(5, rc, 'S');
-        setPx(6, rc, 'W');
-        setPx(11, rc, 'W');
-        setPx(12, rc, 'S');
+      for (const rc of [sx(48), sx(60), sx(72), sx(84)]) {
+        setPx(sy(10), rc, 'S');
+        setPx(sy(11), rc, 'W');
+        setPx(sy(22), rc, 'W');
+        setPx(sy(23), rc, 'S');
       }
     } else if (id === 'gatling_vulcan') {
-      // 4 crisp distinct rotating barrels with 1-px shadow separator lines & 2 clamp collars
-      for (let c = 18; c <= 43; c++) {
-        setPx(6, c, 'W');
-        setPx(7, c, 'B');
-        setPx(8, c, 'S');
-        setPx(9, c, 'B');
-        setPx(10, c, 'S');
-        setPx(11, c, 'z');
+      for (let c = sx(36); c <= sx(86); c++) {
+        setPx(sy(12), c, 'W');
+        setPx(sy(13), c, 'S');
+        setPx(sy(14), c, 'B');
+        setPx(sy(15), c, 'S');
+        setPx(sy(16), c, 'W');
+        setPx(sy(17), c, 'B');
+        setPx(sy(18), c, 'S');
+        setPx(sy(19), c, 'B');
+        setPx(sy(20), c, 'S');
+        setPx(sy(21), c, 'z');
       }
-      for (const bc of [26, 36]) {
-        for (let br = 5; br <= 12; br++) {
+      for (const bc of [sx(52), sx(72)]) {
+        for (let br = sy(10); br <= sy(24); br++) {
           setPx(br, bc, br % 2 === 0 ? 'Y' : 'H');
           setPx(br, bc + 1, 'z');
         }
       }
-      // Brass ammo drum ribs
-      for (let r = 15; r <= 19; r += 2) {
-        setPx(r, 11, 'W');
-        setPx(r, 13, 'W');
+      for (let r = sy(30); r <= sy(39); r += sy(3)) {
+        setPx(r, sx(22), 'W');
+        setPx(r, sx(26), 'W');
       }
     } else if (id === 'cryo_launcher') {
-      // Faceted ice prism emitter + cryo tank sight glass
-      setPx(7, 25, 'W');
-      setPx(8, 27, 'W');
-      setPx(15, 30, 'W');
-      setPx(16, 30, 'c');
-      setPx(17, 30, 'W');
+      for (let r = sy(13); r <= sy(17); r++) setPx(r, sx(50) + (r - sy(13)), 'W');
+      setPx(sy(30), sx(60), 'W');
+      setPx(sy(31), sx(60), 'c');
+      setPx(sy(32), sx(60), 'W');
+      setPx(sy(33), sx(60), 'c');
     } else if (id === 'homing_missile') {
-      // Rocket warhead noseband + quad tail fins
-      for (let r = 6; r <= 11; r++) {
-        setPx(r, 41, 'W');
-        setPx(r, 43, 'R');
-        setPx(r, 45, 'Y');
+      for (let r = sy(12); r <= sy(22); r++) {
+        setPx(r, sx(82), 'W');
+        setPx(r, sx(85), 'R');
+        setPx(r, sx(88), 'Y');
       }
-      setPx(5, 37, 'H');
-      setPx(12, 37, 'H');
+      setPx(sy(10), sx(74), 'H');
+      setPx(sy(24), sx(74), 'H');
     } else if (id === 'tesla_coil') {
-      // Copper coil windings + spark spheres
-      for (const wc of [12, 16, 20, 24, 28]) {
-        for (let wr = 6; wr <= 10; wr++) {
+      for (const wc of [sx(24), sx(32), sx(40), sx(48), sx(56)]) {
+        for (let wr = sy(12); wr <= sy(20); wr++) {
           setPx(wr, wc, wr % 2 === 0 ? 'Y' : 'y');
+          setPx(wr, wc + 1, 'B');
         }
       }
-      setPx(7, 36, 'W');
-      setPx(8, 38, 'v');
+      setPx(sy(14), sx(72), 'W');
+      setPx(sy(15), sx(74), 'v');
     } else if (id === 'abyss_reaper_cannon') {
-      // Glowing demonic eye socket + jagged rune vents
-      setPx(7, 21, 'B');
-      setPx(7, 22, 'R');
-      setPx(7, 23, 'W');
-      setPx(8, 22, 'R');
-      for (const vc of [29, 33, 37]) {
-        setPx(6, vc, 'P');
-        setPx(10, vc, 'R');
+      setPx(sy(14), sx(42), 'B');
+      setPx(sy(14), sx(44), 'R');
+      setPx(sy(14), sx(46), 'W');
+      setPx(sy(15), sx(44), 'R');
+      for (const vc of [sx(58), sx(66), sx(74)]) {
+        setPx(sy(12), vc, 'P');
+        setPx(sy(20), vc, 'R');
       }
     } else if (id === 'void_katana') {
-      // Razor 1-px top blade edge, dark fuller groove & diamond tsuka wrap
-      for (let c = 16; c <= 42; c++) {
-        const rEdge = Math.max(2, Math.round(10 - (c - 16) * 0.28));
+      for (let c = sx(32); c <= sx(84); c++) {
+        const rEdge = Math.max(5, Math.round(sy(20) - (c - sx(32)) * 0.28));
         setPx(rEdge, c, 'W');
-        setPx(rEdge + 1, c, 'P');
-        setPx(rEdge + 2, c, 'q');
+        setPx(rEdge + 1, c, 'W');
+        setPx(rEdge + 2, c, 'P');
+        setPx(rEdge + 3, c, 'q');
       }
-      for (let c = 4; c <= 13; c += 2) {
-        setPx(8, c, 'W');
-        setPx(9, c + 1, 'y');
+      for (let c = sx(8); c <= sx(26); c += sx(3)) {
+        setPx(sy(16), c, 'W');
+        setPx(sy(17), c + 1, 'y');
+        setPx(sy(18), c + 2, 'W');
       }
     } else if (id === 'shock_baton') {
-      // Ribbed insulated rubber handle + glowing stun prong tips
-      for (let c = 5; c <= 14; c += 2) {
-        setPx(8, c, 'q');
-        setPx(9, c, 'S');
+      for (let c = sx(10); c <= sx(28); c += sx(3)) {
+        setPx(sy(16), c, 'q');
+        setPx(sy(17), c, 'S');
+        setPx(sy(18), c, 'q');
       }
-      setPx(5, 43, 'W');
-      setPx(6, 44, 'c');
-      setPx(10, 44, 'c');
-      setPx(11, 43, 'W');
+      setPx(sy(10), sx(86), 'W');
+      setPx(sy(12), sx(88), 'c');
+      setPx(sy(20), sx(88), 'c');
+      setPx(sy(22), sx(86), 'W');
     }
   } else if (kind === 'shield') {
-    // Crisp rim highlights, central boss bevels & corner rivets for shields
-    for (let c = 4; c < hw - 4; c++) {
-      if (getPx(2, c) !== '.' && getPx(2, c) !== 'B') setPx(2, c, 'H');
+    const midC = Math.floor(hw / 2);
+    const midR = Math.floor(hh / 2);
+    for (let c = sx(6); c < hw - sx(6); c++) {
+      if (getPx(sy(4), c) !== '.' && getPx(sy(4), c) !== 'B') setPx(sy(4), c, 'H');
+      if (getPx(sy(5), c) !== '.' && getPx(sy(5), c) !== 'B') setPx(sy(5), c, c % 7 === 0 ? 'W' : 'h');
     }
-    // Specular diagonal reflection glint across upper shield face
-    for (let i = 0; i < 6; i++) {
-      const gr = 6 + i;
-      const gc = Math.floor(hw * 0.35) + i;
-      if (getPx(gr, gc) !== '.' && getPx(gr, gc) !== 'B') setPx(gr, gc, 'W');
+    for (let i = 0; i < Math.min(18, Math.floor(hw * 0.28)); i++) {
+      const gr = sy(10) + i;
+      const gc = Math.floor(hw * 0.28) + i;
+      if (getPx(gr, gc) !== '.' && getPx(gr, gc) !== 'B') setPx(gr, gc, i % 3 === 0 ? 'W' : 'H');
+      if (getPx(gr + 1, gc) !== '.' && getPx(gr + 1, gc) !== 'B') setPx(gr + 1, gc, 'h');
     }
-    // Corner metallic rivets
-    for (const [rr, cc] of [[4, 4], [4, hw - 5], [Math.floor(hh * 0.6), 5], [Math.floor(hh * 0.6), hw - 6]]) {
-      if (getPx(rr, cc) !== '.' && getPx(rr, cc) !== 'B') setPx(rr, cc, 'H');
+    for (const [rr, cc] of [
+      [sy(8), sx(8)], [sy(8), hw - sx(9)],
+      [Math.floor(hh * 0.35), sx(7)], [Math.floor(hh * 0.35), hw - sx(8)],
+      [Math.floor(hh * 0.62), sx(9)], [Math.floor(hh * 0.62), hw - sx(10)],
+      [hh - sy(10), midC],
+    ]) {
+      if (getPx(rr, cc) !== '.' && getPx(rr, cc) !== 'B') {
+        setPx(rr, cc, 'W');
+        setPx(rr + 1, cc, 'q');
+      }
+    }
+    if (getPx(midR, midC) !== '.' && getPx(midR, midC) !== 'B') {
+      setPx(midR - 1, midC - 1, 'W');
+      setPx(midR - 1, midC, '1');
+      setPx(midR + 1, midC + 1, 'z');
     }
   } else if (kind === 'boss') {
-    // Ultra-detailed boss facial visor, crown crest highlights, and shoulder bevels
     const mid = Math.floor(hw / 2);
-    // Horn / crown top tips
-    for (const hc of [mid - 6, mid - 2, mid + 2, mid + 6]) {
-      if (getPx(2, hc) !== '.' && getPx(2, hc) !== 'B') setPx(2, hc, 'H');
+    for (const hc of [mid - sx(12), mid - sx(6), mid + sx(6), mid + sx(12)]) {
+      for (let r = sy(3); r <= sy(7); r++) {
+        if (getPx(r, hc) !== '.' && getPx(r, hc) !== 'B') setPx(r, hc, r % 2 === 0 ? 'H' : 'W');
+      }
     }
-    // Glowing eye sockets specular glint
-    for (let r = 8; r <= 14; r++) {
-      for (let c = mid - 8; c <= mid + 8; c++) {
-        if (getPx(r, c) === 'W') {
-          // Sharp white pupil core
-          if (getPx(r, c - 1) === 'W' || getPx(r, c + 1) === 'W') setPx(r, c, 'W');
+    for (let r = Math.floor(hh * 0.14); r <= Math.floor(hh * 0.36); r++) {
+      for (let c = mid - sx(18); c <= mid + sx(18); c++) {
+        const cur = getPx(r, c);
+        if ((cur === 'W' || cur === 'R' || cur === 'Y' || cur === 'C') && getPx(r - 1, c) !== cur && getPx(r - 1, c) !== 'B') {
+          if (getPx(r, c - 1) === cur && getPx(r, c + 1) === cur) setPx(r, c, '1');
         }
       }
     }
-    // Shoulder pauldron armor bevels
-    for (let c = 2; c <= 8; c++) {
-      if (getPx(14, c) !== '.' && getPx(14, c) !== 'B') setPx(14, c, 'H');
-      if (getPx(14, hw - 1 - c) !== '.' && getPx(14, hw - 1 - c) !== 'B') setPx(14, hw - 1 - c, 'H');
+    for (let c = sx(4); c <= sx(16); c += 4) {
+      for (const rProbe of [Math.floor(hh * 0.28), Math.floor(hh * 0.34)]) {
+        if (getPx(rProbe, c) !== '.' && getPx(rProbe, c) !== 'B') setPx(rProbe, c, 'H');
+        if (getPx(rProbe, hw - 1 - c) !== '.' && getPx(rProbe, hw - 1 - c) !== 'B') setPx(rProbe, hw - 1 - c, 'H');
+      }
+    }
+    for (let r = Math.floor(hh * 0.44); r <= Math.floor(hh * 0.68); r += 5) {
+      for (let c = mid - sx(10); c <= mid + sx(10); c++) {
+        const cur = getPx(r, c);
+        if (cur !== '.' && cur !== 'B' && cur !== 'W') setPx(r, c, c % 5 === 0 ? 'H' : 'q');
+      }
     }
   }
 
-  // Step 4: Run-length merge horizontal spans per row for zero-GC batched rendering
+  // Step 4: Run-length merge horizontal spans per row for zero-GC cached bitmap generation
   const spans: HiResSpan[] = [];
   for (let r = 0; r < hh; r++) {
     let c = 0;
@@ -1288,8 +1388,310 @@ function compileHiResGearGrid(
     }
   }
 
-  const compiled: CompiledHiResSprite = { w: hw, h: hh, spans };
+  const compiled: CompiledHiResSprite = { w: hw, h: hh, spans, usedChars: extractUsedChars(spans) };
   hiResGearCache.set(cacheKey, compiled);
+  return compiled;
+}
+
+function compileHiResHeroGrid(
+  cacheKey: string,
+  baseRows: string[],
+  heroId: HeroId,
+  dir: FacingDir
+): CompiledHiResSprite {
+  const cached = hiResHeroCache.get(cacheKey);
+  if (cached) return cached;
+
+  const bh = baseRows.length;
+  const bw = baseRows[0].length;
+  const scale = 5; // 18x22 -> 90x110 5x Penta-Res ultra-crisp hero sprite!
+  const hw = bw * scale;
+  const hh = bh * scale;
+  const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
+
+  const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? baseRows[r][c] : '.');
+  const isSolid = (ch: string) => ch !== '.';
+
+  // Step 1: 5x Upscale + Smooth 2-step Chamfered Silhouette
+  for (let r = 0; r < bh; r++) {
+    for (let c = 0; c < bw; c++) {
+      const ch = at(r, c);
+      if (ch === '.') continue;
+      const n = at(r - 1, c);
+      const s = at(r + 1, c);
+      const w = at(r, c - 1);
+      const e = at(r, c + 1);
+
+      const rr = r * scale;
+      const cc = c * scale;
+      for (let dr = 0; dr < scale; dr++) {
+        for (let dc = 0; dc < scale; dc++) {
+          grid[rr + dr][cc + dc] = ch;
+        }
+      }
+
+      if (ch === 'B') {
+        if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) {
+          grid[rr][cc] = '.';
+          grid[rr][cc + 1] = '.';
+          grid[rr + 1][cc] = '.';
+        }
+        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
+          grid[rr][cc + scale - 1] = '.';
+          grid[rr][cc + scale - 2] = '.';
+          grid[rr + 1][cc + scale - 1] = '.';
+        }
+        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
+          grid[rr + scale - 1][cc] = '.';
+          grid[rr + scale - 1][cc + 1] = '.';
+          grid[rr + scale - 2][cc] = '.';
+        }
+        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
+          grid[rr + scale - 1][cc + scale - 1] = '.';
+          grid[rr + scale - 1][cc + scale - 2] = '.';
+          grid[rr + scale - 2][cc + scale - 1] = '.';
+        }
+        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) {
+          grid[rr][cc] = '.';
+          grid[rr][cc + scale - 1] = '.';
+        }
+      } else {
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + scale - 1] = 'B';
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + scale - 1][cc] = 'B';
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + scale - 1][cc + scale - 1] = 'B';
+      }
+    }
+  }
+
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c + 1] === 'B' && grid[r + 1][c + 1] !== '.' && grid[r + 1][c + 1] !== 'B') {
+        grid[r][c] = 'B';
+      } else if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c - 1] === 'B' && grid[r + 1][c - 1] !== '.' && grid[r + 1][c - 1] !== 'B') {
+        grid[r][c] = 'B';
+      }
+    }
+  }
+
+  const setPx = (r: number, c: number, ch: string) => {
+    if (r >= 0 && r < hh && c >= 0 && c < hw) grid[r][c] = ch;
+  };
+  const getPx = (r: number, c: number) => (r >= 0 && r < hh && c >= 0 && c < hw ? grid[r][c] : '.');
+  const sx = (c: number) => Math.round((c * scale) / 4);
+  const sy = (r: number) => Math.round((r * scale) / 4);
+
+  // Step 2: 5x 3D Specular Armor Bevels, Hair/Helm Highlights & Expressive Eye Glints
+  const orig = grid.map((row) => [...row]);
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      const ch = orig[r][c];
+      if (ch === '.' || ch === 'B') continue;
+      const up = orig[r - 1][c];
+      const dn = orig[r + 1][c];
+      const lf = orig[r][c - 1];
+      const rt = orig[r][c + 1];
+
+      if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'Y' || ch === 'R' || ch === 'P' || ch === 'G' || ch === 'K' || ch === 'C')) {
+        grid[r][c] = ch === 'Y' ? '1' : ch === 'R' ? 'H' : ch === 'P' || ch === 'C' ? 'v' : ch === 'G' ? 'L' : ch === 'K' ? 'D' : 'W';
+      } else if (orig[r - 2]?.[c] === 'B' && (ch === 'M' || ch === 'Y' || ch === 'C')) {
+        grid[r][c] = ch === 'Y' ? '1' : ch === 'C' ? 'v' : 'W';
+      } else if ((lf === 'B' || lf === '.') && (ch === 'M' || ch === 'Y')) {
+        grid[r][c] = ch === 'Y' ? '1' : 'W';
+      } else if (ch === 'N' && (up === 'B' || up === 'G') && (r + c) % 3 === 0) {
+        grid[r][c] = 'y';
+      }
+
+      if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'Y' || ch === 'R' || ch === 'G' || ch === 'S' || ch === 'C')) {
+        grid[r][c] = ch === 'S' ? 's' : ch === 'Y' ? 'y' : ch === 'R' ? 'r' : ch === 'G' ? 'g' : ch === 'C' ? 'P' : 'm';
+      } else if (orig[r + 2]?.[c] === 'B' && (ch === 'M' || ch === 'G' || ch === 'R')) {
+        grid[r][c] = ch === 'R' ? 'r' : ch === 'G' ? 'g' : 'm';
+      }
+
+      // Expressive 5x hero eyes: crisp specular catchlight + sharp brow ridge
+      if (dir !== 'up' && ch === 'E') {
+        if (up !== 'E' && rt !== 'E') {
+          setPx(r, c, 'W');
+          setPx(r + 1, c, 'W');
+        }
+        if (up === 'S') {
+          setPx(r - 1, c, heroId === 'ranger' ? 'N' : 'd');
+        }
+      }
+      if (dir !== 'up' && ch === 'S' && (dn === 'B' || lf === 'B' || rt === 'B')) {
+        setPx(r, c, 's');
+      }
+    }
+  }
+
+  // Step 3: Class-Signature Micro-Sculpting at 90x110 (5x Penta-Res v2)
+  if (heroId === 'warrior') {
+    // Red battle plume specular line + helm brow
+    for (let r = sy(4); r <= sy(13); r++) {
+      if (getPx(r, sx(35)) === 'R') setPx(r, sx(35), 'H');
+      if (getPx(r, sx(36)) === 'R') setPx(r, sx(36), 'W');
+    }
+    // Visor eye slit specular glint
+    if (dir !== 'up') {
+      setPx(sy(27), sx(29), 'W');
+      setPx(sy(27), sx(42), 'W');
+    }
+    // Heavy steel chest plate bevels & golden lion waist buckle
+    if (getPx(sy(43), sx(35)) !== '.' && getPx(sy(43), sx(35)) !== 'B') {
+      setPx(sy(42), sx(35), '1');
+      setPx(sy(43), sx(35), '1');
+      setPx(sy(44), sx(35), '1');
+      setPx(sy(43), sx(34), 'Y');
+      setPx(sy(43), sx(36), 'Y');
+      setPx(sy(42), sx(34), 'Y');
+      setPx(sy(44), sx(36), 'Y');
+    }
+    // Steel shoulder pauldron rivets & knee plate guards
+    setPx(sy(40), sx(13), 'W');
+    setPx(sy(40), sx(14), '1');
+    setPx(sy(40), sx(57), 'W');
+    setPx(sy(40), sx(58), '1');
+    setPx(sy(64), sx(22), 'W');
+    setPx(sy(64), sx(23), 'W');
+    setPx(sy(64), sx(48), 'W');
+    setPx(sy(64), sx(49), 'W');
+  } else if (heroId === 'ranger') {
+    // Diagonal leather quiver shoulder strap with silver rivets
+    for (let i = 0; i < 15; i++) {
+      const br = sy(38) + i;
+      const bc = sx(26) + i;
+      if (getPx(br, bc) !== '.' && getPx(br, bc) !== 'B') {
+        setPx(br, bc, i % 3 === 0 ? '1' : 'N');
+        setPx(br + 1, bc, 'n');
+      }
+    }
+    // Emerald hood eagle clasp & auburn hair fringe highlights
+    setPx(sy(15), sx(35), '1');
+    setPx(sy(15), sx(36), 'L');
+    setPx(sy(16), sx(35), 'Y');
+    setPx(sy(22), sx(28), 'y');
+    setPx(sy(22), sx(43), 'y');
+    // Piercing hunter eye specular catchlights & archer bracers
+    if (dir !== 'up') {
+      setPx(sy(29), sx(30), 'W');
+      setPx(sy(29), sx(41), 'W');
+    }
+    setPx(sy(52), sx(16), '1');
+    setPx(sy(52), sx(55), '1');
+  } else if (heroId === 'thief') {
+    // Folded crimson scarf pleats & gold cowl headband trim
+    for (let c = sx(20); c <= sx(52); c += sx(4)) {
+      if (getPx(sy(29), c) === 'R') setPx(sy(29), c, 'H');
+      if (getPx(sy(30), c) === 'R') setPx(sy(30), c, 'r');
+    }
+    setPx(sy(13), sx(35), 'W');
+    setPx(sy(13), sx(36), '1');
+    setPx(sy(14), sx(35), '1');
+    // Lethal amber/gold assassin eye glints
+    if (dir !== 'up') {
+      setPx(sy(28), sx(29), 'W');
+      setPx(sy(28), sx(30), 'v');
+      setPx(sy(28), sx(41), 'v');
+      setPx(sy(28), sx(42), 'W');
+    }
+    // Crossed throwing kunai grips on chest harness
+    setPx(sy(39), sx(25), 'W');
+    setPx(sy(40), sx(26), '1');
+    setPx(sy(39), sx(46), 'W');
+    setPx(sy(40), sx(45), '1');
+  } else if (heroId === 'wizard') {
+    // Celestial Zodiac runes along collar & embroidered robe hem
+    for (let c = sx(20); c <= sx(51); c += 4) {
+      if (getPx(sy(17), c) === 'Y') setPx(sy(17), c, '1');
+      if (getPx(sy(18), c) === 'Y') setPx(sy(18), c, '1');
+    }
+    for (let c = sx(22); c <= sx(49); c += 5) {
+      setPx(sy(86), c, '1');
+      setPx(sy(86), c + 1, 'v');
+    }
+    // Arcane mana crystal pendant on chest
+    setPx(sy(43), sx(35), 'W');
+    setPx(sy(43), sx(36), 'C');
+    setPx(sy(44), sx(35), 'C');
+    setPx(sy(44), sx(36), 'W');
+    setPx(sy(45), sx(35), 'v');
+    setPx(sy(45), sx(36), 'v');
+  } else if (heroId === 'paladin') {
+    // Silver crusader sallet helmet crest & cross visor
+    for (let r = sy(4); r <= sy(12); r++) {
+      if (getPx(r, sx(35)) === 'R' || getPx(r, sx(35)) === 'M') setPx(r, sx(35), 'H');
+      if (getPx(r, sx(36)) === 'R' || getPx(r, sx(36)) === 'M') setPx(r, sx(36), '1');
+    }
+    // Grand 3D Embossed Golden Crusader Cross on Steel Breastplate
+    for (let r = sy(38); r <= sy(52); r++) {
+      if (getPx(r, sx(35)) !== '.' && getPx(r, sx(35)) !== 'B') setPx(r, sx(35), '1');
+      if (getPx(r, sx(36)) !== '.' && getPx(r, sx(36)) !== 'B') setPx(r, sx(36), 'Y');
+    }
+    for (let c = sx(24); c <= sx(47); c++) {
+      if (getPx(sy(43), c) !== '.' && getPx(sy(43), c) !== 'B') setPx(sy(43), c, '1');
+      if (getPx(sy(44), c) !== '.' && getPx(sy(44), c) !== 'B') setPx(sy(44), c, 'Y');
+    }
+    // Massive silver steel lion pauldrons with gold rivets
+    setPx(sy(39), sx(12), '1');
+    setPx(sy(39), sx(13), 'Y');
+    setPx(sy(39), sx(58), '1');
+    setPx(sy(39), sx(59), 'Y');
+  } else if (heroId === 'celestial_god') {
+    // Coronal solar crown peaks + sunburst halo
+    for (let c = sx(24); c <= sx(47); c += 3) {
+      if (getPx(sy(5), c) === '1' || getPx(sy(5), c) === 'Y') setPx(sy(5), c, 'W');
+    }
+    setPx(sy(12), sx(35), 'W');
+    setPx(sy(12), sx(36), '1');
+    // 4-Point Solar Diamond Star Reactor Core on Chest
+    setPx(sy(43), sx(35), '1');
+    setPx(sy(43), sx(36), 'W');
+    setPx(sy(44), sx(34), 'C');
+    setPx(sy(44), sx(35), 'W');
+    setPx(sy(44), sx(36), 'W');
+    setPx(sy(44), sx(37), 'C');
+    setPx(sy(45), sx(35), 'C');
+    setPx(sy(45), sx(36), '1');
+    // Starlight conduits on greaves
+    setPx(sy(70), sx(22), 'W');
+    setPx(sy(70), sx(49), 'W');
+  } else if (heroId === 'abyss_sovereign') {
+    // 4 Demonic Horns with glowing crimson tips
+    setPx(sy(1), sx(8), 'W');
+    setPx(sy(1), sx(9), 'H');
+    setPx(sy(1), sx(62), 'H');
+    setPx(sy(1), sx(63), 'W');
+    setPx(sy(4), sx(12), 'H');
+    setPx(sy(4), sx(59), 'H');
+    // Pulsing Void Eye Core on Chest
+    setPx(sy(42), sx(35), 'W');
+    setPx(sy(42), sx(36), 'H');
+    setPx(sy(43), sx(34), 'H');
+    setPx(sy(43), sx(35), 'K');
+    setPx(sy(43), sx(36), 'K');
+    setPx(sy(43), sx(37), 'H');
+    setPx(sy(44), sx(35), 'H');
+    setPx(sy(44), sx(36), 'W');
+  }
+
+  const spans: HiResSpan[] = [];
+  for (let r = 0; r < hh; r++) {
+    let c = 0;
+    while (c < hw) {
+      const ch = grid[r][c];
+      if (ch === '.') {
+        c++;
+        continue;
+      }
+      let c1 = c + 1;
+      while (c1 < hw && grid[r][c1] === ch) c1++;
+      spans.push({ r, c0: c, c1, ch });
+      c = c1;
+    }
+  }
+
+  const compiled: CompiledHiResSprite = { w: hw, h: hh, spans, usedChars: extractUsedChars(spans) };
+  hiResHeroCache.set(cacheKey, compiled);
   return compiled;
 }
 
@@ -1302,11 +1704,16 @@ function buildHiResPalette(baseMap: Record<string, string>, outline: string): Re
     d: shadeHexColor(M, -0.34),
     H: shadeHexColor(T, 0.38),
     z: shadeHexColor(T, -0.36),
+    '1': '#fff9db',
     g: '#74c0fc',
     q: '#2b3038',
     B: outline,
   };
 }
+
+const hiResBitmapCache = new WeakMap<CompiledHiResSprite, Map<string, HTMLCanvasElement>>();
+const hiResFlashBitmapCache = new WeakMap<CompiledHiResSprite, HTMLCanvasElement>();
+const hiResFrostBitmapCache = new WeakMap<CompiledHiResSprite, HTMLCanvasElement>();
 
 function drawHiResSpans(
   ctx: CanvasRenderingContext2D,
@@ -1317,6 +1724,58 @@ function drawHiResSpans(
   palette: Record<string, string>,
   outline: string
 ) {
+  if (typeof document !== 'undefined') {
+    let palMap = hiResBitmapCache.get(compiled);
+    if (!palMap) {
+      palMap = new Map<string, HTMLCanvasElement>();
+      hiResBitmapCache.set(compiled, palMap);
+    }
+    let palKey = '';
+    const chars = compiled.usedChars;
+    for (let i = 0; i < chars.length; i++) {
+      palKey += (palette[chars[i]] || outline) + '|';
+    }
+    let bmp = palMap.get(palKey);
+    if (!bmp) {
+      const off = document.createElement('canvas');
+      off.width = compiled.w;
+      off.height = compiled.h;
+      const octx = off.getContext('2d');
+      if (octx) {
+        let lastFill = '';
+        const spans = compiled.spans;
+        for (let i = 0; i < spans.length; i++) {
+          const sp = spans[i];
+          const fill = palette[sp.ch] || outline;
+          if (fill !== lastFill) {
+            octx.fillStyle = fill;
+            lastFill = fill;
+          }
+          octx.fillRect(sp.c0, sp.r, sp.c1 - sp.c0, 1);
+        }
+        if (palMap.size >= 32) {
+          const oldestKey = palMap.keys().next().value;
+          if (oldestKey !== undefined) palMap.delete(oldestKey);
+        }
+        palMap.set(palKey, off);
+        bmp = off;
+      }
+    }
+    if (bmp) {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        bmp,
+        Math.round(startX),
+        Math.round(startY),
+        Math.max(1, Math.round(compiled.w * ps)),
+        Math.max(1, Math.round(compiled.h * ps))
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+      return;
+    }
+  }
+
   let lastFill = '';
   const spans = compiled.spans;
   for (let i = 0; i < spans.length; i++) {
@@ -1331,6 +1790,110 @@ function drawHiResSpans(
     const y0 = Math.round(startY + sp.r * ps);
     const y1 = Math.round(startY + (sp.r + 1) * ps);
     ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  }
+}
+
+function drawHiResWhiteFlash(
+  ctx: CanvasRenderingContext2D,
+  compiled: CompiledHiResSprite,
+  startX: number,
+  startY: number,
+  ps: number
+) {
+  if (typeof document !== 'undefined') {
+    let bmp = hiResFlashBitmapCache.get(compiled);
+    if (!bmp) {
+      const off = document.createElement('canvas');
+      off.width = compiled.w;
+      off.height = compiled.h;
+      const octx = off.getContext('2d');
+      if (octx) {
+        octx.fillStyle = '#ffffff';
+        const spans = compiled.spans;
+        for (let i = 0; i < spans.length; i++) {
+          const sp = spans[i];
+          octx.fillRect(sp.c0, sp.r, sp.c1 - sp.c0, 1);
+        }
+        hiResFlashBitmapCache.set(compiled, off);
+        bmp = off;
+      }
+    }
+    if (bmp) {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        bmp,
+        Math.round(startX),
+        Math.round(startY),
+        Math.max(1, Math.round(compiled.w * ps)),
+        Math.max(1, Math.round(compiled.h * ps))
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+      return;
+    }
+  }
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < compiled.spans.length; i++) {
+    const sp = compiled.spans[i];
+    const x0 = Math.round(startX + sp.c0 * ps);
+    const x1 = Math.round(startX + sp.c1 * ps);
+    const y0 = Math.round(startY + sp.r * ps);
+    const y1 = Math.round(startY + (sp.r + 1) * ps);
+    ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+  }
+}
+
+function drawHiResFrostOverlay(
+  ctx: CanvasRenderingContext2D,
+  compiled: CompiledHiResSprite,
+  startX: number,
+  startY: number,
+  ps: number
+) {
+  if (typeof document !== 'undefined') {
+    let bmp = hiResFrostBitmapCache.get(compiled);
+    if (!bmp) {
+      const off = document.createElement('canvas');
+      off.width = compiled.w;
+      off.height = compiled.h;
+      const octx = off.getContext('2d');
+      if (octx) {
+        octx.fillStyle = 'rgba(116, 192, 252, 0.44)';
+        const spans = compiled.spans;
+        for (let i = 0; i < spans.length; i++) {
+          const sp = spans[i];
+          if ((sp.r + sp.c0) % 3 === 0) {
+            octx.fillRect(sp.c0, sp.r, sp.c1 - sp.c0, 1);
+          }
+        }
+        hiResFrostBitmapCache.set(compiled, off);
+        bmp = off;
+      }
+    }
+    if (bmp) {
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        bmp,
+        Math.round(startX),
+        Math.round(startY),
+        Math.max(1, Math.round(compiled.w * ps)),
+        Math.max(1, Math.round(compiled.h * ps))
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+      return;
+    }
+  }
+  ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
+  for (let i = 0; i < compiled.spans.length; i++) {
+    const sp = compiled.spans[i];
+    if ((sp.r + sp.c0) % 3 === 0) {
+      const x0 = Math.round(startX + sp.c0 * ps);
+      const x1 = Math.round(startX + sp.c1 * ps);
+      const y0 = Math.round(startY + sp.r * ps);
+      const y1 = Math.round(startY + (sp.r + 1) * ps);
+      ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
+    }
   }
 }
 
@@ -2119,8 +2682,8 @@ export function drawVehicleSprite(
 
   const h = rows.length;
   const w = rows[0].length;
-  const ps = s * 0.5;
-  const pxSize = Math.max(1, Math.ceil(ps));
+  const ps = s * 0.2;
+  const pxSize = Math.max(1, Math.ceil(s * 0.45));
   const hoverOffset = vehId === 'phantom_hover' ? Math.sin(wheelPhase * 0.7) * 2.5 : 0;
   const viewKind: 'veh_side' | 'veh_front' | 'veh_back' =
     dir === 'down' ? 'veh_front' : dir === 'up' ? 'veh_back' : 'veh_side';
@@ -2155,49 +2718,64 @@ export function drawVehicleSprite(
 
   drawHiResSpans(ctx, compiledVeh, startX, startY, ps, hiPal, outline);
 
-  // High-Res Rotating Wheel Hubs, Spokes & Caterpillar Track Rollers (Side View)
+  // 4x High-Res Rotating Alloy Rims, Calipers, 6 Split-Spokes & Track Rollers (Side View)
   if (!isVertical && vehId !== 'phantom_hover') {
     const isTracked = veh.isTank || vehId === 'inferno_drill';
     const rot = (wheelPhase || 0) * 1.6;
     if (isTracked) {
       const linkOffset = (((wheelPhase || 0) * 1.8) % 2 + 2) % 2;
-      const trackStartC = vehId === 'inferno_drill' ? 2 : 2;
+      const trackStartC = 2;
       const trackEndC = vehId === 'inferno_drill' ? 18 : 21;
+      const treadW = Math.max(1, Math.round(s * 0.55));
+      const treadH = Math.max(1, Math.round(s * 0.48));
       for (let c = trackStartC; c < trackEndC; c += 2) {
         const lx = Math.round(startX + (c + linkOffset * 0.5) * s);
         ctx.fillStyle = hiPal.H;
-        ctx.fillRect(lx, Math.round(startY + (h - 3.6) * s), Math.max(1, Math.round(ps * 1.1)), Math.max(1, Math.round(ps * 0.9)));
+        ctx.fillRect(lx, Math.round(startY + (h - 3.6) * s), treadW, treadH);
         ctx.fillStyle = hiPal.S;
-        ctx.fillRect(lx, Math.round(startY + (h - 2.3) * s), Math.max(1, Math.round(ps * 1.2)), Math.max(1, Math.round(ps * 1.1)));
+        ctx.fillRect(lx, Math.round(startY + (h - 2.3) * s), Math.max(1, Math.round(s * 0.6)), Math.max(1, Math.round(s * 0.55)));
       }
     } else {
       const wheelCenters = [4.5, w - 5.5];
       const wheelY = startY + (h - 2.5) * s;
-      const rimR = s * 1.35;
+      const rimR = s * 1.38;
       for (let wi = 0; wi < wheelCenters.length; wi++) {
         const wx = startX + wheelCenters[wi] * s;
-        // Machined alloy outer rim circle
+        // Tire sidewall shoulder & deep alloy barrel
         ctx.fillStyle = hiPal.q;
         ctx.beginPath();
-        ctx.arc(wx, wheelY, rimR * 1.25, 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, rimR * 1.28, 0, Math.PI * 2);
         ctx.fill();
+        // Drilled metallic brake rotor + performance brake caliper behind spokes
+        ctx.fillStyle = hiPal.z;
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, rimR * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = stars >= 2 ? hiPal.E : '#e03131';
+        ctx.fillRect(Math.round(wx - rimR * 0.68), Math.round(wheelY - rimR * 0.34), Math.max(1, Math.round(s * 0.46)), Math.max(2, Math.round(s * 0.72)));
+        // Machined outer alloy lip
         ctx.strokeStyle = hiPal.S;
-        ctx.lineWidth = Math.max(1, ps * 0.9);
+        ctx.lineWidth = Math.max(1, s * 0.42);
         ctx.beginPath();
-        ctx.arc(wx, wheelY, rimR * 0.92, 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, rimR * 0.96, 0, Math.PI * 2);
         ctx.stroke();
-        // 4 Rotating crisp spokes + bright lug hub
+        // 6 Rotating crisp split-spokes
         ctx.strokeStyle = hiPal.W;
-        ctx.lineWidth = Math.max(1, ps * 0.72);
+        ctx.lineWidth = Math.max(1, s * 0.34);
         ctx.beginPath();
-        for (let spk = 0; spk < 2; spk++) {
-          const sa = rot + (spk * Math.PI) / 2;
-          ctx.moveTo(wx + Math.cos(sa) * rimR * 0.8, wheelY + Math.sin(sa) * rimR * 0.8);
-          ctx.lineTo(wx - Math.cos(sa) * rimR * 0.8, wheelY - Math.sin(sa) * rimR * 0.8);
+        for (let spk = 0; spk < 3; spk++) {
+          const sa = rot + (spk * Math.PI) / 3;
+          ctx.moveTo(wx + Math.cos(sa) * rimR * 0.86, wheelY + Math.sin(sa) * rimR * 0.86);
+          ctx.lineTo(wx - Math.cos(sa) * rimR * 0.86, wheelY - Math.sin(sa) * rimR * 0.86);
         }
         ctx.stroke();
+        // Center-lock hub nut + glint
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, Math.max(1.2, s * 0.38), 0, Math.PI * 2);
+        ctx.fill();
         ctx.fillStyle = hiPal.E;
-        ctx.fillRect(Math.round(wx - ps * 0.6), Math.round(wheelY - ps * 0.6), Math.max(1, Math.round(ps * 1.2)), Math.max(1, Math.round(ps * 1.2)));
+        ctx.fillRect(Math.round(wx - s * 0.22), Math.round(wheelY - s * 0.22), Math.max(1, Math.round(s * 0.44)), Math.max(1, Math.round(s * 0.44)));
       }
     }
   }
@@ -3226,8 +3804,8 @@ export function drawGunSprite(
   const rows = grids[gunId] || grids.pistol_silver;
   const h = rows.length;
   const w = rows[0].length;
-  const ps = s * 0.5;
-  const pxSize = Math.max(1, Math.ceil(ps));
+  const ps = s * 0.2;
+  const pxSize = Math.max(1, Math.ceil(s * 0.45));
   const compiledGun = compileHiResGearGrid(`gun_${gunId}`, rows, 'gun', gunId);
   const gunPalette = buildHiResPalette(
     {
@@ -3255,7 +3833,7 @@ export function drawGunSprite(
     ctx.fillStyle = stars >= 2 ? '#ffd43b' : '#e2e8f0';
     ctx.fillRect(Math.round(startX + (w - 0.5) * s), Math.round(startY + 3.2 * s), Math.ceil(s * 2), Math.ceil(s * 2.1));
     ctx.fillStyle = '#090b0a';
-    ctx.fillRect(Math.round(startX + (w + 0.2) * s), Math.round(startY + 3.7 * s), Math.max(1, Math.round(ps * 1.1)), Math.max(1, Math.round(s * 1.0)));
+    ctx.fillRect(Math.round(startX + (w + 0.2) * s), Math.round(startY + 3.7 * s), Math.max(1, Math.round(s * 0.55)), Math.max(1, Math.round(s * 1.0)));
     ctx.fillStyle = '#475569';
     ctx.fillRect(Math.round(startX + 13 * s), Math.round(startY + 6 * s), Math.ceil(6 * s), Math.ceil(s * 1.1));
     ctx.fillStyle = '#cbd5e1';
@@ -3421,6 +3999,636 @@ export function drawGunSprite(
 }
 
 /**
+ * Signature Animated Class Aura & Elemental Visual Effects for each of the 7 Heroes
+ * Rendered on the ground underneath the hero (floor runes, sigils, vortexes, light pillars)
+ * and in the air around the hero (orbiting relics, rising embers, leaves, lightning arcs, soul skulls).
+ */
+export function drawHeroClassAuraEffects(
+  ctx: CanvasRenderingContext2D,
+  heroId: HeroId,
+  cx: number,
+  cy: number,
+  s: number,
+  animTime: number,
+  inVehicle = false,
+  layer: 'ground' | 'ambient' = 'ground',
+  stars = 0,
+  skinCfg?: HeroSkinConfig | null
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const starBoost = 1 + Math.min(0.35, stars * 0.07);
+  const auraColor = skinCfg
+    ? skinCfg.auraColor
+    : heroId === 'warrior'
+    ? '#ff6b6b'
+    : heroId === 'ranger'
+    ? '#51cf66'
+    : heroId === 'thief'
+    ? '#7950f2'
+    : heroId === 'wizard'
+    ? '#74c0fc'
+    : heroId === 'paladin'
+    ? '#ffd43b'
+    : heroId === 'celestial_god'
+    ? '#ffe066'
+    : '#ff1e3c';
+  const trimColor = skinCfg
+    ? skinCfg.trimColor
+    : heroId === 'warrior'
+    ? '#ffd43b'
+    : heroId === 'ranger'
+    ? '#a9e34b'
+    : heroId === 'thief'
+    ? '#20c997'
+    : heroId === 'wizard'
+    ? '#b197fc'
+    : heroId === 'paladin'
+    ? '#fff9db'
+    : heroId === 'celestial_god'
+    ? '#74c0fc'
+    : '#ff8787';
+
+  if (layer === 'ground') {
+    if (heroId === 'warrior') {
+      // 1. Warrior: Molten Rage Magma Floor Rune + Burning Spikes + Magma Cracks
+      const baseR = 14 * s * starBoost;
+      const ry = 4.2 * s * starBoost;
+      // Outer Burning Ring
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(1.8, s * 0.7);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 8 Rotating Serrated Flame Teeth
+      for (let k = 0; k < 8; k++) {
+        const ang = animTime * 1.4 + (k * Math.PI) / 4;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const rIn = baseR * 0.88;
+        const rOut = baseR * (1.18 + Math.sin(animTime * 4 + k) * 0.08);
+        const p1x = (cosA - sinA * 0.12) * rIn;
+        const p1y = (sinA + cosA * 0.12) * ry * 0.88;
+        const p2x = (cosA + sinA * 0.12) * rIn;
+        const p2y = (sinA - cosA * 0.12) * ry * 0.88;
+        const tipX = cosA * rOut;
+        const tipY = sinA * ry * 1.18;
+
+        ctx.fillStyle = k % 2 === 0 ? trimColor : auraColor;
+        ctx.beginPath();
+        ctx.moveTo(p1x, p1y);
+        ctx.lineTo(tipX, tipY);
+        ctx.lineTo(p2x, p2y);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Inner Rotating Lava Wheel Sigil
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      ctx.setLineDash([3 * s, 3 * s]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.62, ry * 0.62, animTime * -0.8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Molten Cracks
+      ctx.strokeStyle = '#ffa94d';
+      ctx.lineWidth = Math.max(1, s * 0.4);
+      for (const ca of [0.4, 1.8, 3.6, 5.0]) {
+        const a = animTime * 0.3 + ca;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * baseR * 0.2, Math.sin(a) * ry * 0.2);
+        ctx.lineTo(Math.cos(a + 0.2) * baseR * 0.65, Math.sin(a + 0.2) * ry * 0.65);
+        ctx.lineTo(Math.cos(a - 0.1) * baseR * 0.95, Math.sin(a - 0.1) * ry * 0.95);
+        ctx.stroke();
+      }
+
+      // War-cry Shockwave Pulse
+      const pulseT = (animTime * 1.1) % 1;
+      const pulseR = baseR * (0.6 + pulseT * 0.85);
+      ctx.strokeStyle = auraColor;
+      ctx.globalAlpha = Math.max(0, (1 - pulseT) * 0.65);
+      ctx.lineWidth = Math.max(1.5, s * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, pulseR, pulseR * 0.32, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (heroId === 'ranger') {
+      // 2. Ranger: Dual Concentric Swirling Emerald Gale Vortex + Wind Currents
+      const baseR = 15 * s * starBoost;
+      const ry = 4.5 * s * starBoost;
+
+      // Outer Wind Ring
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(1.6, s * 0.65);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dual Swirling Spiral Wind Currents
+      for (let arm = 0; arm < 2; arm++) {
+        const startAng = animTime * 3.2 + arm * Math.PI;
+        ctx.strokeStyle = arm === 0 ? trimColor : '#20c997';
+        ctx.lineWidth = Math.max(1.5, s * 0.55);
+        ctx.beginPath();
+        for (let step = 0; step <= 10; step++) {
+          const t = step / 10;
+          const a = startAng + t * Math.PI * 0.85;
+          const r = baseR * (0.28 + t * 0.72);
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * ry * (0.28 + t * 0.72);
+          if (step === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // Rotating Wind Stream Dashes
+      ctx.strokeStyle = '#a9e34b';
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      ctx.setLineDash([4 * s, 4 * s]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.75, ry * 0.75, animTime * 2.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (heroId === 'thief') {
+      // 3. Thief: Billowing Shadow Smoke Phantoms & Pooling Nether Venom Mist
+      const baseR = 14 * s * starBoost;
+      const ry = 4.2 * s * starBoost;
+
+      // Dark Pooling Nether Mist
+      ctx.fillStyle = 'rgba(24, 28, 36, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 5 Billowing Shadow Smoke Phantom Clouds swirling on floor
+      for (let k = 0; k < 5; k++) {
+        const a = animTime * 2.1 + (k * Math.PI * 2) / 5;
+        const px = Math.cos(a) * baseR * 0.85;
+        const py = Math.sin(a) * ry * 0.85;
+        const puffR = (3.2 + Math.sin(animTime * 3.5 + k) * 1.1) * s;
+        ctx.fillStyle = k % 2 === 0 ? 'rgba(95, 61, 196, 0.38)' : 'rgba(28, 25, 23, 0.42)';
+        ctx.beginPath();
+        ctx.arc(px, py, puffR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Toxic Venom Perimeter Line
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = Math.max(1.4, s * 0.55);
+      ctx.setLineDash([2 * s, 4 * s]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 1.05, ry * 1.05, animTime * -1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (heroId === 'wizard') {
+      // 4. Wizard: 12-Point Arcane Zodiac Magic Circle & Celestial Seal
+      const baseR = 16 * s * starBoost;
+      const ry = 4.8 * s * starBoost;
+
+      // Dual Concentric Arcane Rings
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(1.8, s * 0.7);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 12 Rotating Arcane Rune Nodes
+      for (let k = 0; k < 12; k++) {
+        const a = animTime * 0.8 + (k * Math.PI * 2) / 12;
+        const nx = Math.cos(a) * baseR * 0.86;
+        const ny = Math.sin(a) * ry * 0.86;
+        ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? auraColor : trimColor;
+        ctx.fillRect(Math.round(nx - s * 0.4), Math.round(ny - s * 0.4), Math.ceil(s * 0.8), Math.ceil(s * 0.8));
+      }
+
+      // Inner Inscribed Rotating Hexagram Seal
+      ctx.strokeStyle = '#66d9e8';
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      for (const triRot of [0, Math.PI]) {
+        ctx.beginPath();
+        for (let pt = 0; pt < 3; pt++) {
+          const a = -animTime * 1.2 + triRot + (pt * Math.PI * 2) / 3;
+          const tx = Math.cos(a) * baseR * 0.65;
+          const ty = Math.sin(a) * ry * 0.65;
+          if (pt === 0) ctx.moveTo(tx, ty);
+          else ctx.lineTo(tx, ty);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+    } else if (heroId === 'paladin') {
+      // 5. Paladin: Descending Heavenly Light Shafts & Sacred Golden Cross Mandala
+      const baseR = 15 * s * starBoost;
+      const ry = 4.5 * s * starBoost;
+
+      // 3 Vertical Descending Pillars of Sacred Sunlight from the Heavens
+      ctx.save();
+      for (const [bx, bw, alpha] of [
+        [-7 * s, 4 * s, 0.22],
+        [0, 6 * s, 0.32],
+        [7 * s, 4 * s, 0.22],
+      ]) {
+        const beamGrad = ctx.createLinearGradient(0, -32 * s, 0, 0);
+        beamGrad.addColorStop(0, 'rgba(255, 249, 219, 0)');
+        beamGrad.addColorStop(0.4, `rgba(255, 212, 59, ${alpha * 0.6})`);
+        beamGrad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(bx - bw * 0.5, -32 * s);
+        ctx.lineTo(bx + bw * 0.5, -32 * s);
+        ctx.lineTo(bx + bw * 0.9, 0);
+        ctx.lineTo(bx - bw * 0.9, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Outer Golden Holy Ring with 8 Crosslet Nodes
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(2.0, s * 0.75);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let k = 0; k < 8; k++) {
+        const a = animTime * 0.9 + (k * Math.PI) / 4;
+        const nx = Math.cos(a) * baseR;
+        const ny = Math.sin(a) * ry;
+        ctx.fillStyle = '#fff9db';
+        ctx.fillRect(Math.round(nx - s * 0.5), Math.round(ny - s * 0.5), Math.ceil(s * 1.0), Math.ceil(s * 1.0));
+      }
+
+      // Sacred Crusader Cross on the Floor
+      ctx.fillStyle = '#ffd43b';
+      const cArmW = Math.max(2, s * 0.85);
+      const cArmH = baseR * 0.68;
+      ctx.fillRect(-cArmW / 2, -cArmH * (ry / baseR), cArmW, cArmH * 2 * (ry / baseR));
+      ctx.fillRect(-cArmH * 0.8, -cArmW * 0.4, cArmH * 1.6, cArmW * 0.8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-cArmW * 0.35, -cArmW * 0.35, cArmW * 0.7, cArmW * 0.7);
+    } else if (heroId === 'celestial_god') {
+      // 6. Celestial God: Prismatic Solar Galaxy Mandala + 12 Radiant Sunburst Rays
+      const baseR = 17 * s * starBoost;
+      const ry = 5.2 * s * starBoost;
+
+      // Dual Concentric Golden Corona Rings
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(2.0, s * 0.8);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.78, ry * 0.78, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 12 Radiant Sunburst Rays
+      for (let k = 0; k < 12; k++) {
+        const a = animTime * 1.1 + (k * Math.PI * 2) / 12;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        const rIn = baseR * 0.85;
+        const rOut = baseR * (1.15 + (k % 2 === 0 ? 0.12 : 0));
+        ctx.strokeStyle = k % 2 === 0 ? '#ffd43b' : '#74c0fc';
+        ctx.lineWidth = Math.max(1.4, s * 0.55);
+        ctx.beginPath();
+        ctx.moveTo(cosA * rIn, sinA * ry * 0.85);
+        ctx.lineTo(cosA * rOut, sinA * ry * (1.15 + (k % 2 === 0 ? 0.12 : 0)));
+        ctx.stroke();
+      }
+
+      // Brilliant Platinum Solar Core
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.42, ry * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (heroId === 'abyss_sovereign') {
+      // 7. Abyss Sovereign: Crimson Abyss Singularity Black Hole + Writhing Void Tendrils
+      const baseR = 17 * s * starBoost;
+      const ry = 5.2 * s * starBoost;
+
+      // Event Horizon Core Black Hole
+      ctx.fillStyle = '#0a050f';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.65, ry * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 4 Spiral Accretion Inward Arms of Void Crimson Fire
+      for (let arm = 0; arm < 4; arm++) {
+        const startAng = animTime * -2.8 + (arm * Math.PI) / 2;
+        ctx.strokeStyle = arm % 2 === 0 ? auraColor : '#7950f2';
+        ctx.lineWidth = Math.max(1.8, s * 0.7);
+        ctx.beginPath();
+        for (let step = 0; step <= 8; step++) {
+          const t = step / 8;
+          const a = startAng + t * Math.PI * 0.75;
+          const r = baseR * (0.3 + t * 0.7);
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * ry * (0.3 + t * 0.7);
+          if (step === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      // Outer Jagged Crimson Runic Ring
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(1.8, s * 0.7);
+      ctx.setLineDash([4 * s, 3 * s]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, animTime * 1.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 5 Writhing Shadow Tendrils around the rim
+      for (let k = 0; k < 5; k++) {
+        const a = animTime * 1.5 + (k * Math.PI * 2) / 5;
+        const tx = Math.cos(a) * baseR;
+        const ty = Math.sin(a) * ry;
+        const wig = Math.sin(animTime * 6 + k) * 3 * s;
+        ctx.strokeStyle = '#ff1e3c';
+        ctx.lineWidth = Math.max(1.2, s * 0.45);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.quadraticCurveTo(tx + wig, ty - 4 * s, tx + wig * 1.5, ty - 7 * s);
+        ctx.stroke();
+      }
+    }
+  } else {
+    // layer === 'ambient'
+    if (heroId === 'warrior') {
+      // 1. Warrior: Rising Magma Fire Embers & Rage Cleave Weapon Flare
+      for (let i = 0; i < 7; i++) {
+        const prog = (animTime * 1.5 + i * 0.35) % 1;
+        const ex = Math.sin(animTime * 3 + i * 1.8) * (8 + (i % 3) * 3) * s;
+        const ey = (inVehicle ? 4 * s : 8 * s) - prog * 26 * s;
+        const eAlpha = Math.sin(prog * Math.PI);
+        const eCol = i % 3 === 0 ? '#ffd43b' : i % 3 === 1 ? '#ff922b' : '#ff6b6b';
+        ctx.fillStyle = eCol;
+        ctx.globalAlpha = Math.max(0, eAlpha * 0.85);
+        ctx.fillRect(Math.round(ex - s * 0.45), Math.round(ey - s * 0.45), Math.ceil(s * 0.9), Math.ceil(s * 0.9));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(ex - s * 0.2), Math.round(ey - s * 0.2), Math.ceil(s * 0.4), Math.ceil(s * 0.4));
+      }
+
+      // Rage Cleave Flame Flare
+      const flareBob = Math.sin(animTime * 4.5) * 1.5 * s;
+      ctx.save();
+      ctx.translate(-7 * s, -2 * s + flareBob);
+      ctx.fillStyle = '#ff922b';
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(2, 2.5 * s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(1, 1.4 * s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (heroId === 'ranger') {
+      // 2. Ranger: 6 Orbiting & Tumbling Jade Leaves + Speed Wind Slices
+      for (let i = 0; i < 6; i++) {
+        const a = animTime * 2.4 + (i * Math.PI * 2) / 6;
+        const orbR = (11 + Math.sin(animTime * 1.8 + i) * 2.2) * s;
+        const lx = Math.cos(a) * orbR;
+        const ly = -2 * s + Math.sin(a) * 4.2 * s + Math.sin(animTime * 3 + i) * 2 * s;
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(a + Math.PI / 4 + Math.sin(animTime * 4 + i));
+        ctx.fillStyle = i % 2 === 0 ? '#51cf66' : '#a9e34b';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(2, s * 1.4), Math.max(1, s * 0.65), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.2, -s * 0.2, Math.ceil(s * 0.4), Math.ceil(s * 0.4));
+        ctx.restore();
+      }
+
+      // Hawk-Eye Aim Crosshair Glint
+      const glintProg = (animTime * 2.2) % 1;
+      if (glintProg < 0.4) {
+        ctx.save();
+        ctx.translate(-5 * s, -6 * s);
+        ctx.strokeStyle = '#a9e34b';
+        ctx.lineWidth = Math.max(1, s * 0.4);
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(3, s * 2), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.35, -s * 0.35, Math.ceil(s * 0.7), Math.ceil(s * 0.7));
+        ctx.restore();
+      }
+    } else if (heroId === 'thief') {
+      // 3. Thief: 3 Orbiting Shadow Daggers with Venom Tips & Phantom Blink
+      for (let i = 0; i < 3; i++) {
+        const a = animTime * 4.2 + (i * Math.PI * 2) / 3;
+        const dx = Math.cos(a) * 12 * s;
+        const dy = -1 * s + Math.sin(a) * 4.5 * s;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.rotate(a + Math.PI / 2);
+        // Shadow Dagger Body
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.moveTo(0, -2.4 * s);
+        ctx.lineTo(1.1 * s, 1.8 * s);
+        ctx.lineTo(-1.1 * s, 1.8 * s);
+        ctx.closePath();
+        ctx.fill();
+        // Glowing Venom Tip
+        ctx.fillStyle = '#20c997';
+        ctx.fillRect(-s * 0.35, -2.2 * s, Math.ceil(s * 0.7), Math.ceil(1.2 * s));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.2, -1.8 * s, Math.ceil(s * 0.4), Math.ceil(0.6 * s));
+        ctx.restore();
+      }
+
+      // Phantom Shadow Blink Flicker
+      if (Math.sin(animTime * 5.2) > 0.88) {
+        ctx.save();
+        ctx.translate(Math.sin(animTime * 10) > 0 ? 4 * s : -4 * s, 0);
+        ctx.fillStyle = 'rgba(121, 80, 242, 0.32)';
+        ctx.beginPath();
+        ctx.ellipse(0, -2 * s, 6 * s, 10 * s, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (heroId === 'wizard') {
+      // 4. Wizard: 4 Orbiting Elemental Spheres + Crackling Arcane Lightning
+      const staffX = -7 * s;
+      const staffY = -7 * s;
+      const eleColors = ['#3bc9db', '#b197fc', '#ffe066', '#ff922b'];
+      for (let i = 0; i < 4; i++) {
+        const a = animTime * 3.4 + (i * Math.PI * 2) / 4;
+        const ox = staffX + Math.cos(a) * 6.5 * s;
+        const oy = staffY + Math.sin(a) * 4.2 * s;
+
+        // Micro-lightning arc snapping to staff head
+        ctx.strokeStyle = eleColors[i];
+        ctx.lineWidth = Math.max(1, s * 0.35);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        const midX = (ox + staffX) / 2 + Math.sin(animTime * 12 + i) * 1.5 * s;
+        const midY = (oy + staffY) / 2 + Math.cos(animTime * 12 + i) * 1.5 * s;
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(staffX, staffY);
+        ctx.stroke();
+
+        // Elemental Sphere
+        ctx.fillStyle = eleColors[i];
+        ctx.beginPath();
+        ctx.arc(ox, oy, Math.max(2, s * 1.1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(ox - s * 0.3), Math.round(oy - s * 0.3), Math.ceil(s * 0.6), Math.ceil(s * 0.6));
+      }
+    } else if (heroId === 'paladin') {
+      // 5. Paladin: 3 Floating Sacred Golden Warhammers & Shields + Blessing Crosslets
+      for (let i = 0; i < 3; i++) {
+        const a = animTime * 2.2 + (i * Math.PI * 2) / 3;
+        const rx = Math.cos(a) * 12 * s;
+        const ry = -2 * s + Math.sin(a) * 4.5 * s;
+        ctx.save();
+        ctx.translate(rx, ry);
+        ctx.rotate(animTime * 3);
+        if (i % 2 === 0) {
+          // Sacred Golden Warhammer
+          ctx.fillStyle = '#8d5524';
+          ctx.fillRect(-s * 0.35, -s * 0.5, Math.ceil(s * 0.7), Math.ceil(3.2 * s));
+          ctx.fillStyle = '#ffd43b';
+          ctx.fillRect(-s * 1.4, -s * 1.6, Math.ceil(2.8 * s), Math.ceil(1.6 * s));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-s * 0.8, -s * 1.2, Math.ceil(1.6 * s), Math.ceil(0.8 * s));
+        } else {
+          // Sacred Golden Kite Shield
+          ctx.fillStyle = '#ffd43b';
+          ctx.beginPath();
+          ctx.moveTo(-s * 1.2, -s * 1.4);
+          ctx.lineTo(s * 1.2, -s * 1.4);
+          ctx.lineTo(s * 0.9, s * 0.8);
+          ctx.lineTo(0, s * 1.8);
+          ctx.lineTo(-s * 0.9, s * 0.8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#1971c2';
+          ctx.fillRect(-s * 0.5, -s * 0.8, Math.ceil(s * 1.0), Math.ceil(1.6 * s));
+        }
+        ctx.restore();
+      }
+
+      // Ascending Holy Blessing Crosslet Sparks
+      for (let i = 0; i < 4; i++) {
+        const prog = (animTime * 1.2 + i * 0.28) % 1;
+        const px = Math.sin(animTime * 2 + i * 1.5) * (7 + i * 2) * s;
+        const py = 6 * s - prog * 24 * s;
+        const pAlpha = Math.sin(prog * Math.PI);
+        ctx.fillStyle = '#ffd43b';
+        ctx.globalAlpha = Math.max(0, pAlpha * 0.75);
+        ctx.fillRect(Math.round(px - s * 0.35), Math.round(py - s * 0.35), Math.ceil(s * 0.7), Math.ceil(s * 0.7));
+      }
+    } else if (heroId === 'celestial_god') {
+      // 6. Celestial God: 6 Orbiting Stellar Diamonds on Dual Planes + Drifting Seraph Feathers
+      for (let plane = 0; plane < 2; plane++) {
+        const tilt = plane === 0 ? 0.35 : -0.35;
+        const speed = plane === 0 ? 2.8 : -2.5;
+        for (let i = 0; i < 3; i++) {
+          const a = animTime * speed + (i * Math.PI * 2) / 3;
+          const cosA = Math.cos(a);
+          const sinA = Math.sin(a);
+          const rawX = cosA * 12.5 * s;
+          const rawY = sinA * 5.2 * s;
+          // Apply plane tilt rotation
+          const gx = rawX * Math.cos(tilt) - rawY * Math.sin(tilt);
+          const gy = -2 * s + rawX * Math.sin(tilt) + rawY * Math.cos(tilt);
+
+          ctx.save();
+          ctx.translate(gx, gy);
+          // Faceted Diamond Gem
+          ctx.fillStyle = '#74c0fc';
+          ctx.beginPath();
+          ctx.moveTo(0, -1.8 * s);
+          ctx.lineTo(1.4 * s, 0);
+          ctx.lineTo(0, 1.8 * s);
+          ctx.lineTo(-1.4 * s, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(-s * 0.45, -s * 0.45, Math.ceil(s * 0.9), Math.ceil(s * 0.9));
+          ctx.restore();
+        }
+      }
+
+      // Drifting Luminous Archangel Feathers
+      for (let i = 0; i < 3; i++) {
+        const prog = (animTime * 0.7 + i * 0.33) % 1;
+        const fx = Math.sin(animTime * 2.8 + i * 2) * (8 + i * 2.5) * s;
+        const fy = -18 * s + prog * 28 * s;
+        const fAlpha = Math.sin(prog * Math.PI);
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(Math.sin(animTime * 3 + i) * 0.5);
+        ctx.fillStyle = '#ffd43b';
+        ctx.globalAlpha = Math.max(0, fAlpha * 0.8);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(2, s * 1.6), Math.max(1, s * 0.6), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-s * 0.2, -s * 0.2, Math.ceil(s * 0.4), Math.ceil(s * 0.4));
+        ctx.restore();
+      }
+    } else if (heroId === 'abyss_sovereign') {
+      // 7. Abyss Sovereign: 4 Orbiting Screaming Void Flame Skulls + Violent Crimson Lightning
+      for (let i = 0; i < 4; i++) {
+        const a = animTime * 3.2 + (i * Math.PI * 2) / 4;
+        const sx = Math.cos(a) * 13 * s;
+        const sy = -2 * s + Math.sin(a) * 5 * s;
+
+        // Void Skull Flame Head
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.fillStyle = '#ff1e3c';
+        ctx.beginPath();
+        ctx.arc(0, -0.4 * s, Math.max(2, s * 1.5), 0, Math.PI * 2);
+        ctx.fill();
+        // Eye sockets
+        ctx.fillStyle = '#0a050f';
+        ctx.fillRect(-s * 0.8, -s * 0.7, Math.ceil(s * 0.6), Math.ceil(s * 0.6));
+        ctx.fillRect(s * 0.2, -s * 0.7, Math.ceil(s * 0.6), Math.ceil(s * 0.6));
+        // Flame Tail
+        ctx.fillStyle = '#ff8787';
+        ctx.fillRect(-s * 0.3, s * 0.6, Math.ceil(s * 0.6), Math.ceil(s * 1.0));
+        ctx.restore();
+
+        // Crimson lightning arc to scythe/core
+        if (i % 2 === 0) {
+          ctx.strokeStyle = '#ff1e3c';
+          ctx.lineWidth = Math.max(1, s * 0.4);
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx * 0.5 + Math.sin(animTime * 15 + i) * 2 * s, sy * 0.5);
+          ctx.lineTo(0, -4 * s);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+/**
  * Vẽ các anh hùng nam giáp chiến toàn thân 4 hướng & Chúa Tể Hắc Ám 2 mắt đỏ
  */
 export function drawHeroSprite(
@@ -3477,11 +4685,11 @@ export function drawHeroSprite(
       '..MM...BBBBBB.....',
       '..MYB.BGGGGGGGB...',
       '...BBBGMMYYMMGGB..',
-      '...BGGGGGGGGGGGGB.',
-      '..BGGMBBBBBBBBMGGB',
-      '..BGBEESSSSSSEEBGB',
-      '..BGGDDDDDDDDDDGGB',
-      '...BBBKKKKKKKKBBB.',
+      '..BGGGGNNNNNNGGGB.',
+      '..BGGMBBNNNNBBMGGB',
+      '..BGBNNNDdSSNBGB..',
+      '..BGBBNNWLEESSBGB.',
+      '...BGBBSSSSSSBGBB.',
       '.BBBBGGGGGGGGGBBBB',
       'gBGMMBGNYYYYNGBmGg',
       'gBGGGBGYYYYYYGBGGg',
@@ -3503,9 +4711,9 @@ export function drawHeroSprite(
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
       '..BPPBBBBBBBBPPB..',
-      '..BPPBEESSSSEEBPPB',
-      '..BPPBDDDDDDBPPB..',
-      '..RRBRRRRRRRRBRR..',
+      '..BPPBddddddddPPB.',
+      '..BPPBddWLEESSBPPB',
+      '..BRRBDDDDDDDDBRRB',
       '.BBBBDDDDDDDDBBBB.',
       'dBMMBDCCYYYYCCDBMd',
       'dBmmBDDDMMMMDDDBmd',
@@ -3547,50 +4755,50 @@ export function drawHeroSprite(
     ],
     paladin: [
       '......BBBBBB......',
-      '.....BRRRRRRB.....',
-      '.WW..BYYYYYYB..WW.',
-      '.WBBBBYYWWYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
-      '..BYYYBBBBBBYYYB..',
-      '..BYYBESSSSEBYYB..',
-      '..BYYYSSSSSSYYYB..',
+      '.....BRRHHHRB.....',
+      '....BYYRRRRYYB....',
+      '....BMMMMMMMMB....',
+      '..BMMMYYYYYYMMMB..',
+      '..BMMBBSESSSBBMMB.',
+      '..BMMBSSSSSSSSBMMB',
+      '..BMMBSSSSSSSSBMMB',
       '...BBBBBBBBBBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYWBYWRRRWYBWYYr',
-      'rBYYYBYWRRRWYBYYYr',
-      'rBWWWBYWWWWWBYWWWr',
-      '.BSSBYYYYYYYYBSSB.',
-      '..BBBYYYmmYYYBBB..',
-      '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
+      '.BBBBPPPPPPPPBBBB.',
+      'pBMMBPPYYYYPPBMMBp',
+      'pBMMBPPCWWPPBBM-Bp',
+      'pBMMBPCPWWPCBPMMBp',
+      '.BSSBPPPPPPPPBSSB.',
+      '..BBBPPPvvPPPBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
+      '...BCCCCBBCCCCB...',
       '...BYYYYBBYYYYB...',
-      '...BWWWWBBWWWWB...',
       '....BBBBBBBBBB....',
     ],
     celestial_god: [
-      '......BBBBBB......',
+      '.....B111111B.....',
       '.....BYYYYYYB.....',
-      '.WW..BYYYYYYB..WW.',
+      '.WW..BYYCCYYB..WW.',
       '.WBBBBYYWWYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
+      '..BYYYYWWWWYYYYB..',
       '..BYYYBBBBBBYYYB..',
       '..BYYBESSSSEBYYB..',
-      '..BYYYSSSSSSYYYB..',
+      '..BYYWSSSSSSWYYB..',
       '...BBBBBBBBBBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYWBYWYYYYWYBWYYr',
-      'rBYYYBYWYYYYWYBYYYr',
-      'rBWWWBYWWWWWBYWWWr',
-      '.BSSBYYYYYYYYBSSB.',
-      '..BBBYYYmmYYYBBB..',
+      '.BBBBWWWWWWWWBBBB.',
+      'cBYYWBYWCCCCWYBWYc',
+      'cBWWYBYWCCCCWYBYWc',
+      'cBWWWBYWWWWWBYWWWc',
+      '.BSSBWYYYYYYWWSSB.',
+      '..BBBWWYCCYWWBBB..',
+      '....BWWWBBWWWB....',
       '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
-      '...BYYYYBBYYYYB...',
       '...BWWWWBBWWWWB...',
+      '...BYYYYBBYYYYB...',
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
@@ -3649,12 +4857,12 @@ export function drawHeroSprite(
       '.....BBBBBBBB.....',
       '....BGGGGGGGGB....',
       '...BGGMMYYMMGGB...',
-      '...BGGGGGGGGGGB...',
-      '..BGGMBBBBBBBBMGGB',
-      '..BGBSSSSSSSSBGB..',
-      '..BGBEESSSSSSEEBGB',
-      '..BGGDDDDDDDDGGB..',
-      '...BBBKKKKKKBBB...',
+      '..BGGGGNNNNNNGGGB.',
+      '..BGGMBBNNNNBBMGGB',
+      '..BGBNNDdSSdDNNBGB',
+      '..BGBBWLESSELWBBGB',
+      '...BGBBSSssSSBGBB.',
+      '....BBBNNNNNNBBB..',
       '.BBBBGGGGGGGGBBBB.',
       'gBGMMBGNYYYYNGBmGg',
       'gBGGGBGYYYYYYGBGGg',
@@ -3675,9 +4883,9 @@ export function drawHeroSprite(
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
       '..BPPBBBBBBBBPPB..',
-      '..BPPBEESSSSEEBPPB',
-      '..BPPBDDDDDDBPPB..',
-      '..RRBRRRRRRRRBRR..',
+      '..BPPBdWESSEWdBPPB',
+      '..BPPBDDDDDDDDBPPB',
+      '..BRRBrrrrrrrrBRRB',
       '.BBBBDDDDDDDDBBBB.',
       'dBMMBDCCYYYYCCDBMd',
       'dBmmBDDDMMMMDDDBmd',
@@ -3719,50 +4927,50 @@ export function drawHeroSprite(
     ],
     paladin: [
       '......BBBBBB......',
-      '.....BRRRRRRB.....',
-      '.WW..BYYYYYYB..WW.',
-      '.WBBBBYYWWYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
-      '..BYYYBBBBBBYYYB..',
-      '..BYYYSSSSSSYYYB..',
-      '..BYYBESSSSEBYYB..',
+      '.....BRRHHHRB.....',
+      '....BYYRRRRYYB....',
+      '....BMMMMMMMMB....',
+      '..BMMMYYYYYYMMMB..',
+      '..BMMBBSESSSBBMMB.',
+      '..BMMBSSSSSSSSBMMB',
+      '..BMMBWSSSSSWBMMB',
       '...BBBWSSSSWBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYWBYWRRRWYBWYYr',
-      'rBYYYBYWRRRWYBYYYr',
-      'rBWWWBYWWWWWBYWWWr',
-      '.BSSBYYYYYYYYBSSB.',
-      '..BBBYYYmmYYYBBB..',
-      '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
+      '.BBBBPPPPPPPPBBBB.',
+      'pBMMBPPYYYYPPBMMBp',
+      'pBMMBPPCWWPPBBM-Bp',
+      'pBMMBPCPWWPCBPMMBp',
+      '.BSSBPPPPPPPPBSSB.',
+      '..BBBPPPvvPPPBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
+      '...BCCCCBBCCCCB...',
       '...BYYYYBBYYYYB...',
-      '...BWWWWBBWWWWB...',
       '....BBBBBBBBBB....',
     ],
     celestial_god: [
-      '......BBBBBB......',
+      '.....B111111B.....',
       '.....BYYYYYYB.....',
-      '.WW..BYYYYYYB..WW.',
+      '.WW..BYYCCYYB..WW.',
       '.WBBBBYYWWYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
+      '..BYYYYWWWWYYYYB..',
       '..BYYYWWWWWWYYYB..',
-      '..BYYYYYYYYYYYYB..',
+      '..BYYWSSSSSSWYYB..',
       '..BYYBESSSSEBYYB..',
       '...BBBWSSSSWBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYYBYYYYYYYYBYYr',
-      'rBYYYBYYYYYYYYBYYr',
-      'rBWWWBYWWWWWBYWWWr',
-      '.BSSBYYYYYYYYBSSB.',
-      '..BBBYYYBBYYYBBB..',
+      '.BBBBWWWWWWWWBBBB.',
+      'cBYYYBYWCCCCWYBYYc',
+      'cBWWYBYWCCCCWYBYWc',
+      'cBWWWBYWWWWWBYWWWc',
+      '.BSSBWYYYYYYWWSSB.',
+      '..BBBWWYCCYWWBBB..',
+      '....BWWWBBWWWB....',
       '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
-      '...BYYYYBBYYYYB...',
       '...BWWWWBBWWWWB...',
+      '...BYYYYBBYYYYB...',
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
@@ -3891,50 +5099,50 @@ export function drawHeroSprite(
     ],
     paladin: [
       '......BBBBBB......',
-      '.....BRRRRRRB.....',
-      '.WW..BYYYYYYB..WW.',
-      '.WBBBBYYYYYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
-      '..BYYyyyyyyyyYYB..',
-      '..BYYYYYYYYYYYYB..',
-      '...BBYYYYYYYYBB...',
-      '...BBBBBBBBBBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYYBrrrrrrrrBYYr',
-      'rBYYYBRRRRRRRRBYYr',
-      'rBWWWBYYWWWWYYBWWWr'.slice(0, 18),
-      '.BSSBrrrrrrrrBSSB.',
-      '..BBBrrrBBrrrBBB..',
-      '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
+      '.....BMMYYMMB.....',
+      '....BMMMMMMMMB....',
+      '....BMMMMMMMMB....',
+      '...BMMMMMMMMMMB...',
+      '...BMmmmmmmmmMB...',
+      '...BMMMMMMMMMMB...',
+      '...BmmMMMMMMmmB...',
+      '....BBBBBBBBBB....',
+      '.BBBBPPPPPPPPBBBB.',
+      'pBMMMBPPPPPPPBMMBp',
+      'pBmmMBPWWWWPBbmMp',
+      'pBmmMBPPWWPPBbmMp',
+      '.BSSBPPPPPPPPBSSB.',
+      '..BBBMMMppMMMBBB..',
+      '....BMMMBBMMMB....',
+      '....BmmmBBmmmB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
+      '...BCCCCBBCCCCB...',
       '...BYYYYBBYYYYB...',
-      '...BWWWWBBWWWWB...',
       '....BBBBBBBBBB....',
     ],
     celestial_god: [
-      '......BBBBBB......',
+      '.....B111111B.....',
       '.....BYYYYYYB.....',
       '.WW..BYYYYYYB..WW.',
       '.WBBBBYYYYYYBBBBW.',
-      '..BYYYYYYYYYYYYB..',
+      '..BYYYYWWWWYYYYB..',
       '..BYYYWWWWWWYYYB..',
       '..BYYYYYYYYYYYYB..',
       '...BBYYYYYYYYBB...',
       '...BBBBBBBBBBBB...',
-      '.BBBBYYYYYYYYBBBB.',
-      'rBYYYBYYYYYYYYBYYr',
-      'rBYYYBYYYYYYYYBYYr',
-      'rBWWWBYWWWWWBYWWWr'.slice(0, 18),
-      '.BSSBYYYYYYYYBSSB.',
-      '..BBBYYYBBYYYBBB..',
+      '.BBBBWWWWWWWWBBBB.',
+      'cBWWWBCCCCCCCCBWWc',
+      'cBWWWBCCCCCCCCBWWc',
+      'cBWWWBYWWWWWBYWWWc',
+      '.BSSBWYYYYYYWWSSB.',
+      '..BBBWWYCCYWWBBB..',
+      '....BWWWBBWWWB....',
       '....BYYYBBYYYB....',
-      '....ByyyBByyyB....',
       '....BKKKBBKKKB....',
       '...BKKKKBBKKKKB...',
-      '...BYYYYBBYYYYB...',
       '...BWWWWBBWWWWB...',
+      '...BYYYYBBYYYYB...',
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
@@ -3966,9 +5174,9 @@ export function drawHeroSprite(
   // Masculine VIP War God: All heroes and skins are majestic male warriors
   const paletteMap: Record<string, string> = {
     B: outline,
-    S: '#ffe3cc',
-    s: '#f7c7a3',
-    E: '#1c2430',
+    S: '#ffe6d1',
+    s: '#f2bfa0',
+    E: '#192231',
     F: '#ff922b',
     W: '#f8f9fa',
     Y: '#ffd43b',
@@ -3979,10 +5187,11 @@ export function drawHeroSprite(
     G: '#37b24d',
     g: '#2b8a3e',
     L: '#8ce99a',
-    P: heroId === 'thief' ? '#2d333f' : '#7950f2',
-    p: heroId === 'thief' ? '#181c24' : '#5f3dc4',
-    v: heroId === 'thief' ? '#ffd43b' : '#b197fc',
-    C: skinCfg ? skinCfg.auraColor : '#66d9e8',
+    P: heroId === 'thief' ? '#2d333f' : heroId === 'paladin' ? '#1864ab' : '#7950f2',
+    p: heroId === 'thief' ? '#181c24' : heroId === 'paladin' ? '#0c3b6e' : '#5f3dc4',
+    v: heroId === 'thief' ? '#ffd43b' : heroId === 'paladin' ? '#74c0fc' : '#b197fc',
+    C: skinCfg ? skinCfg.auraColor : heroId === 'paladin' ? '#228be6' : heroId === 'celestial_god' ? '#3bc9db' : '#66d9e8',
+    c: heroId === 'celestial_god' ? '#74c0fc' : '#22b8cf',
     M: '#dee2e6',
     m: '#868e96',
     D: '#495057',
@@ -4001,8 +5210,8 @@ export function drawHeroSprite(
     ranger: { cape: '#2f9e44', capeDark: '#1b5e20', aura: '#69db7c', wing: '#a9e34b' },
     thief: { cape: '#9c1c1c', capeDark: '#181c24', aura: '#ffd43b', wing: '#adb5bd' },
     wizard: { cape: '#7950f2', capeDark: '#3c1e91', aura: '#66d9e8', wing: '#e599f7' },
-    paladin: { cape: '#fcc419', capeDark: '#b36b00', aura: '#fff3bf', wing: '#ffffff' },
-    celestial_god: { cape: '#ffffff', capeDark: '#adb5bd', aura: '#ffd43b', wing: '#ffffff' },
+    paladin: { cape: '#1971c2', capeDark: '#0b396b', aura: '#74c0fc', wing: '#ffd43b' },
+    celestial_god: { cape: '#ffffff', capeDark: '#3bc9db', aura: '#ffd43b', wing: '#ffffff' },
     abyss_sovereign: { cape: '#120810', capeDark: '#050408', aura: '#ff1e3c', wing: '#180c18' },
   };
   const baseTheme = heroThemeColors[heroId] || heroThemeColors.warrior;
@@ -4186,6 +5395,8 @@ export function drawHeroSprite(
 
             ctx.fillStyle = skinCfg.trimColor;
             ctx.fillRect(Math.round(d < 0 ? -(fw * 0.55) : fw * 0.25), Math.round(fy - 1.0 * s), Math.ceil(fw * 0.28), Math.ceil(0.75 * s));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(Math.round(d < 0 ? -(fw * 0.85) : fw * 0.15), Math.round(fy - 0.35 * s), Math.ceil(fw * 0.55), Math.max(1, Math.ceil(0.35 * s)));
           }
         }
 
@@ -4235,19 +5446,26 @@ export function drawHeroSprite(
     const sway = Math.round(Math.sin(animTime * 4) * s * 0.65);
     const capeBottom = inVehicle ? Math.round(startY + 14.5 * s) : Math.round(startY + 19.5 * s);
     const capeTop = Math.round(startY + 9 * s);
+    const capeH = Math.max(pxSize, capeBottom - capeTop);
     if (dir === 'up') {
-      // Wide flowing cape visible across back!
+      // Wide flowing cape with sculpted cloth fold ribs!
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(-5.5 * s + sway * 0.4), capeTop, Math.ceil(11 * s), capeBottom - capeTop);
+      ctx.fillRect(Math.round(-5.5 * s + sway * 0.4), capeTop, Math.ceil(11 * s), capeH);
       ctx.fillStyle = theme.capeDark;
-      ctx.fillRect(Math.round(-4.8 * s + sway * 0.4), capeTop + pxSize * 0.4, Math.ceil(9.6 * s), capeBottom - capeTop - pxSize);
+      ctx.fillRect(Math.round(-4.8 * s + sway * 0.4), capeTop + pxSize * 0.4, Math.ceil(9.6 * s), Math.max(pxSize, capeH - pxSize));
       ctx.fillStyle = theme.cape;
-      ctx.fillRect(Math.round(-3.5 * s + sway * 0.4), capeTop + pxSize * 0.4, Math.ceil(7 * s), Math.max(pxSize, capeBottom - capeTop - pxSize * 1.6));
+      ctx.fillRect(Math.round(-3.5 * s + sway * 0.4), capeTop + pxSize * 0.4, Math.ceil(7 * s), Math.max(pxSize, capeH - pxSize * 1.6));
+      // Vertical cloth fold ribs (highlight & shadow pleats)
+      ctx.fillStyle = skinCfg ? skinCfg.auraColor : shadeHexColor(theme.cape, 0.28);
+      ctx.fillRect(Math.round(-2.6 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.max(1, Math.ceil(s * 0.65)), Math.max(pxSize, capeH - pxSize * 2.1));
+      ctx.fillRect(Math.round(1.9 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.max(1, Math.ceil(s * 0.65)), Math.max(pxSize, capeH - pxSize * 2.1));
+      ctx.fillStyle = theme.capeDark;
+      ctx.fillRect(Math.round(-0.4 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.max(1, Math.ceil(s * 0.7)), Math.max(pxSize, capeH - pxSize * 1.9));
       ctx.fillStyle = skinCfg ? skinCfg.trimColor : '#ffd43b';
       ctx.fillRect(Math.round(-4.8 * s + sway * 0.4), capeBottom - pxSize * 1.1, Math.ceil(9.6 * s), Math.ceil(s * 0.7));
       if (skinCfg) {
         ctx.fillStyle = skinCfg.auraColor;
-        ctx.fillRect(Math.round(-1.2 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.ceil(2.4 * s), Math.max(pxSize, capeBottom - capeTop - pxSize * 2.2));
+        ctx.fillRect(Math.round(-1.2 * s + sway * 0.4), capeTop + pxSize * 0.8, Math.ceil(2.4 * s), Math.max(pxSize, capeH - pxSize * 2.2));
         // Motif Cape Emblem / Tattered Spikes
         if (skinCfg.motif === 'blaze' || skinCfg.motif === 'void') {
           ctx.fillStyle = theme.capeDark;
@@ -4266,20 +5484,25 @@ export function drawHeroSprite(
       }
     } else if (dir === 'down') {
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(-6.5 * s), capeTop + s, Math.ceil(13 * s), capeBottom - capeTop - s);
+      ctx.fillRect(Math.round(-6.5 * s), capeTop + s, Math.ceil(13 * s), Math.max(pxSize, capeH - s));
       ctx.fillStyle = theme.capeDark;
-      ctx.fillRect(Math.round(-5.8 * s), capeTop + s * 1.3, Math.ceil(11.6 * s), capeBottom - capeTop - s * 1.6);
+      ctx.fillRect(Math.round(-5.8 * s), capeTop + s * 1.3, Math.ceil(11.6 * s), Math.max(pxSize, capeH - s * 1.6));
+      ctx.fillStyle = theme.cape;
+      ctx.fillRect(Math.round(-5.3 * s), capeTop + s * 1.5, Math.ceil(1.6 * s), Math.max(pxSize, capeH - s * 2.1));
+      ctx.fillRect(Math.round(3.7 * s), capeTop + s * 1.5, Math.ceil(1.6 * s), Math.max(pxSize, capeH - s * 2.1));
       if (skinCfg) {
         ctx.fillStyle = skinCfg.trimColor;
         ctx.fillRect(Math.round(-5.8 * s), capeBottom - Math.ceil(s * 0.8), Math.ceil(11.6 * s), Math.ceil(s * 0.65));
       }
     } else {
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(-8 * s + sway), capeTop, Math.ceil(4.4 * s), capeBottom - capeTop);
+      ctx.fillRect(Math.round(-8 * s + sway), capeTop, Math.ceil(4.4 * s), capeH);
       ctx.fillStyle = theme.capeDark;
-      ctx.fillRect(Math.round(-7.4 * s + sway), capeTop + pxSize * 0.4, Math.ceil(3.4 * s), capeBottom - capeTop - pxSize);
+      ctx.fillRect(Math.round(-7.4 * s + sway), capeTop + pxSize * 0.4, Math.ceil(3.4 * s), Math.max(pxSize, capeH - pxSize));
       ctx.fillStyle = theme.cape;
-      ctx.fillRect(Math.round(-6.8 * s + sway), capeTop + pxSize * 0.4, Math.ceil(2.2 * s), Math.max(pxSize, capeBottom - capeTop - pxSize * 1.5));
+      ctx.fillRect(Math.round(-6.8 * s + sway), capeTop + pxSize * 0.4, Math.ceil(2.2 * s), Math.max(pxSize, capeH - pxSize * 1.5));
+      ctx.fillStyle = shadeHexColor(theme.cape, 0.3);
+      ctx.fillRect(Math.round(-6.5 * s + sway), capeTop + pxSize * 0.7, Math.max(1, Math.ceil(s * 0.6)), Math.max(pxSize, capeH - pxSize * 2));
       ctx.fillStyle = skinCfg ? skinCfg.trimColor : '#ffd43b';
       ctx.fillRect(Math.round(-7.4 * s + sway), capeBottom - pxSize * 1.1, Math.ceil(3.4 * s), Math.ceil(s * 0.65));
     }
@@ -4313,6 +5536,20 @@ export function drawHeroSprite(
     ctx.beginPath();
     ctx.ellipse(0, Math.round((h / 2) * s - s * 0.2), Math.round(w * s * 0.34), Math.max(3, Math.round(s * 0.85)), 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // 1. Signature ground class aura effects (floor mandala, elemental runes, vortex, pillars)
+    drawHeroClassAuraEffects(
+      ctx,
+      heroId,
+      0,
+      Math.round((h / 2) * s - s * 0.2),
+      s,
+      animTime,
+      inVehicle,
+      'ground',
+      stars,
+      skinCfg
+    );
   }
 
   // When NOT facing away ('up'), draw wings & cape behind hero
@@ -4321,16 +5558,29 @@ export function drawHeroSprite(
     drawCape();
   }
 
-  // Base 18x22 Pixel Grid
-  for (let r = 0; r < h; r++) {
-    const line = rows[r];
-    for (let c = 0; c < w; c++) {
-      const ch = line[c];
-      if (ch === '.') continue;
-      ctx.fillStyle = paletteMap[ch] || outline;
-      ctx.fillRect(Math.round(startX + c * s), Math.round(startY + r * s), pxSize, pxSize);
-    }
-  }
+  // 4x Quad-Res Supersampled Handsome Hero Pixel Grid (72x88 with specular armor bevels, brow & eye glint)
+  const compiledHero = compileHiResHeroGrid(
+    `${dir}_${inVehicle ? 'veh' : 'foot'}_${heroId}`,
+    rows,
+    heroId,
+    dir
+  );
+  const heroHiPal: Record<string, string> = {
+    ...paletteMap,
+    '1': '#fff9db',
+    ...(skinCfg
+      ? {
+          H: shadeHexColor(paletteMap.R, 0.32),
+          r: shadeHexColor(paletteMap.R, -0.32),
+          m: shadeHexColor(paletteMap.M, -0.3),
+          y: shadeHexColor(paletteMap.Y, -0.28),
+          L: shadeHexColor(paletteMap.G, 0.35),
+          g: shadeHexColor(paletteMap.G, -0.28),
+          v: shadeHexColor(paletteMap.P, 0.35),
+        }
+      : {}),
+  };
+  drawHiResSpans(ctx, compiledHero, startX, startY, s / 5, heroHiPal, outline);
 
   // When facing away ('up'), draw cape & wings cleanly over back of hero
   if (dir === 'up') {
@@ -4338,7 +5588,7 @@ export function drawHeroSprite(
     drawWings();
   }
 
-  // Signature Animated Class Weapon (Transformed by Hero Skin Motif when equipped!)
+  // Signature Animated Class Weapon (High-Detail Metallic Specular Edge & Fuller Grooves)
   const wepBob = Math.round(Math.sin(animTime * 3.4) * s * 0.45);
   const wepPrimary = skinCfg ? skinCfg.trimColor : '#ffd43b';
   const wepGlow = skinCfg ? skinCfg.auraColor : '#e9ecef';
@@ -4348,12 +5598,15 @@ export function drawHeroSprite(
     const wy = Math.round(startY + 5 * s + wepBob);
     ctx.fillStyle = outline;
     ctx.fillRect(wx - pxSize * 0.5, wy - pxSize, Math.ceil(2.4 * s), Math.ceil(9.5 * s));
-    ctx.fillStyle = skinCfg ? wepGlow : '#e9ecef';
+    ctx.fillStyle = skinCfg ? wepGlow : '#dee2e6';
     ctx.fillRect(wx, wy, Math.ceil(1.4 * s), Math.ceil(6.5 * s));
+    // Crisp razor blade edge glint & fuller groove
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(wx, wy, Math.max(1, Math.ceil(0.45 * s)), Math.ceil(6.2 * s));
     ctx.fillStyle = wepPrimary;
     ctx.fillRect(wx - pxSize, wy + Math.ceil(6.2 * s), Math.ceil(3.2 * s), Math.ceil(1.2 * s));
     ctx.fillStyle = wepAccent;
-    ctx.fillRect(wx + Math.ceil(0.4 * s), wy + pxSize, Math.ceil(0.6 * s), Math.ceil(4 * s));
+    ctx.fillRect(wx + Math.ceil(0.55 * s), wy + pxSize, Math.max(1, Math.ceil(0.5 * s)), Math.ceil(4 * s));
   } else if (heroId === 'ranger') {
     const bx = Math.round(startX - 2.2 * s);
     const by = Math.round(startY + 9 * s + wepBob);
@@ -4368,15 +5621,22 @@ export function drawHeroSprite(
     ctx.moveTo(bx + 0.5 * s, by - 4.1 * s);
     ctx.lineTo(bx + 0.5 * s, by + 4.1 * s);
     ctx.stroke();
+    // Nocked gleaming arrow + broadhead tip
+    ctx.fillStyle = '#ffd43b';
+    ctx.fillRect(Math.round(bx - 1.4 * s), Math.round(by - 0.3 * s), Math.ceil(3.2 * s), Math.max(1, Math.ceil(0.55 * s)));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(bx - 1.9 * s), Math.round(by - 0.55 * s), Math.max(1, Math.ceil(0.8 * s)), Math.ceil(1.0 * s));
   } else if (heroId === 'thief') {
     const dx = Math.round(startX - 1.8 * s);
     const dy = Math.round(startY + 11 * s + wepBob);
     ctx.fillStyle = skinCfg ? wepGlow : '#63e6be';
     ctx.fillRect(dx - pxSize * 1.2, dy, Math.ceil(2.6 * s), Math.ceil(1.1 * s));
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(dx - pxSize * 1.2, dy, Math.ceil(1.2 * s), Math.ceil(0.6 * s));
+    ctx.fillRect(dx - pxSize * 1.2, dy, Math.ceil(1.4 * s), Math.ceil(0.55 * s));
     ctx.fillStyle = skinCfg ? wepGlow : '#63e6be';
     ctx.fillRect(Math.round(startX + (w - 0.3) * s), dy, Math.ceil(2.5 * s), Math.ceil(1.1 * s));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + (w + 0.7) * s), dy, Math.ceil(1.1 * s), Math.ceil(0.5 * s));
   } else if (heroId === 'wizard') {
     const sx = Math.round(startX - 2.1 * s);
     const sy = Math.round(startY + 3.5 * s + wepBob);
@@ -4384,6 +5644,8 @@ export function drawHeroSprite(
     ctx.fillRect(sx - 1, sy, Math.ceil(1.8 * s), Math.ceil(13 * s));
     ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#8d5524';
     ctx.fillRect(sx, sy + pxSize, Math.ceil(1.1 * s), Math.ceil(11.5 * s));
+    ctx.fillStyle = skinCfg ? wepPrimary : '#ffd43b';
+    ctx.fillRect(sx - Math.ceil(0.3 * s), sy + Math.ceil(1.2 * s), Math.ceil(1.7 * s), Math.max(1, Math.ceil(0.7 * s)));
     ctx.fillStyle = skinCfg ? wepGlow : '#22b8cf';
     ctx.beginPath();
     ctx.arc(sx + s * 0.55, sy, Math.max(3, s * 1.6), 0, Math.PI * 2);
@@ -4401,6 +5663,8 @@ export function drawHeroSprite(
     ctx.fillRect(px - s * 0.9, py, Math.ceil(3 * s), Math.ceil(2 * s));
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(px - s * 0.4, py + s * 0.3, Math.ceil(1.8 * s), Math.ceil(0.7 * s));
+    ctx.fillStyle = wepGlow;
+    ctx.fillRect(px + Math.round(0.2 * s), py + s * 0.2, Math.max(1, Math.ceil(0.6 * s)), Math.ceil(1.5 * s));
   } else if (heroId === 'celestial_god') {
     const cx = Math.round(startX - 2.4 * s);
     const cy = Math.round(startY + 5 * s + wepBob);
@@ -4419,11 +5683,13 @@ export function drawHeroSprite(
     ctx.fillRect(ax - s * 0.4, ay, Math.ceil(2 * s), Math.ceil(13 * s));
     ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#181420';
     ctx.fillRect(ax, ay + s * 0.4, Math.ceil(1.2 * s), Math.ceil(12 * s));
-    // Crimson/Skin Scythe Crescent
+    // Crimson/Skin Scythe Crescent with gleaming razor edge
     ctx.fillStyle = outline;
     ctx.fillRect(ax - s * 3.8, ay - s * 1.4, Math.ceil(6.5 * s), Math.ceil(3.2 * s));
     ctx.fillStyle = skinCfg ? wepAccent : '#ff1e3c';
     ctx.fillRect(ax - s * 3.4, ay - s * 1.0, Math.ceil(5.6 * s), Math.ceil(2.1 * s));
+    ctx.fillStyle = '#fff5f5';
+    ctx.fillRect(ax - s * 3.4, ay + s * 0.7, Math.ceil(5.4 * s), Math.max(1, Math.ceil(0.45 * s)));
     ctx.fillStyle = wepPrimary;
     ctx.fillRect(ax - s * 0.3, ay + s * 1.5, Math.ceil(2 * s), Math.ceil(1.2 * s));
   }
@@ -5137,6 +6403,20 @@ export function drawHeroSprite(
     ctx.restore();
   }
 
+  // 2. Signature ambient floating class aura effects (orbiting relics, embers, leaves, lightning, void skulls)
+  drawHeroClassAuraEffects(
+    ctx,
+    heroId,
+    0,
+    0,
+    s,
+    animTime,
+    inVehicle,
+    'ambient',
+    stars,
+    skinCfg
+  );
+
   ctx.restore();
 }
 
@@ -5388,9 +6668,9 @@ export function drawShieldSprite(
   const shieldPal = buildHiResPalette(basePalette, outline);
   const bw = rows[0].length;
   const bh = rows.length;
-  const ps = s * 0.58;
-  const startX = -Math.floor((bw * 2 * ps) / 2);
-  const startY = -Math.floor((bh * 2 * ps) / 2);
+  const ps = s * 0.232;
+  const startX = -Math.floor((bw * 5 * ps) / 2);
+  const startY = -Math.floor((bh * 5 * ps) / 2);
 
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
@@ -5785,23 +7065,32 @@ export function drawSpikeWall(ctx: CanvasRenderingContext2D, sp: SpikeWallEntity
 
   ctx.fillStyle = '#1d1612';
   ctx.beginPath();
-  ctx.ellipse(0, 4, sp.radius * 1.05, sp.radius * 0.45, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4, sp.radius * 1.08, sp.radius * 0.46, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#4a382c';
-  ctx.fillRect(-14, -1, 6, 4);
-  ctx.fillRect(8, 0, 6, 4);
+  ctx.fillStyle = '#33261d';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, sp.radius * 0.85, sp.radius * 0.34, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#5c4637';
+  ctx.fillRect(-15, -1, 7, 4);
+  ctx.fillRect(8, 0, 7, 4);
+  ctx.fillStyle = '#8d6e5a';
+  ctx.fillRect(-13, -1, 4, 2);
+  ctx.fillRect(10, 0, 3, 2);
 
   const drawSingleSpike = (ox: number, baseW: number, spikeH: number, bodyCol: string, edgeCol: string) => {
     if (spikeH <= 2) return;
-    ctx.fillStyle = '#0b0d0c';
+    // Outer dark ink silhouette
+    ctx.fillStyle = '#090b0a';
     ctx.beginPath();
-    ctx.moveTo(ox - baseW / 2 - 2, 3);
-    ctx.lineTo(ox, -spikeH - 3);
-    ctx.lineTo(ox + baseW / 2 + 2, 3);
+    ctx.moveTo(ox - baseW / 2 - 2.2, 3);
+    ctx.lineTo(ox, -spikeH - 3.5);
+    ctx.lineTo(ox + baseW / 2 + 2.2, 3);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = bodyCol;
+    // Dark shadow half-plane
+    ctx.fillStyle = shadeHexColor(bodyCol, -0.32);
     ctx.beginPath();
     ctx.moveTo(ox - baseW / 2, 2);
     ctx.lineTo(ox, -spikeH);
@@ -5809,22 +7098,41 @@ export function drawSpikeWall(ctx: CanvasRenderingContext2D, sp: SpikeWallEntity
     ctx.closePath();
     ctx.fill();
 
+    // Lit left bevel facet
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.moveTo(ox - baseW / 2, 2);
+    ctx.lineTo(ox, -spikeH);
+    ctx.lineTo(ox + 0.8, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor center spine & specular glint
     ctx.fillStyle = edgeCol;
     ctx.beginPath();
     ctx.moveTo(ox, -spikeH);
-    ctx.lineTo(ox + baseW / 2 - 1, 2);
-    ctx.lineTo(ox + 1, 2);
+    ctx.lineTo(ox + baseW * 0.28, 2);
+    ctx.lineTo(ox - 0.5, 2);
     ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(ox - 1), Math.round(-spikeH + 2), 2, Math.max(3, Math.round(spikeH * 0.45)));
+    // Collar rivets at base of spike
+    ctx.fillStyle = '#ced4da';
+    ctx.fillRect(Math.round(ox - baseW * 0.32), -1, 2, 2);
+    ctx.fillRect(Math.round(ox + baseW * 0.2), -1, 2, 2);
   };
 
-  drawSingleSpike(-11, 10, h * 0.66, sp.color, sp.tipColor);
-  drawSingleSpike(11, 10, h * 0.62, sp.color, sp.tipColor);
-  drawSingleSpike(0, 14, h, sp.color, '#fff9db');
+  drawSingleSpike(-12, 11, h * 0.68, sp.color, sp.tipColor);
+  drawSingleSpike(12, 11, h * 0.64, sp.color, sp.tipColor);
+  drawSingleSpike(0, 15, h, sp.color, '#fff9db');
 
   if (sp.starTier >= 3 && h > 10) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-3, -h - 3, 6, 3);
     ctx.fillStyle = sp.tipColor;
-    ctx.fillRect(-2, -h - 2, 4, 4);
+    ctx.fillRect(-2, -h - 6, 4, 6);
   }
 
   ctx.restore();
@@ -5897,6 +7205,119 @@ const BIOME_OUTFIT_PALETTES: Record<BiomeId, Record<string, string>> = {
   },
 };
 
+function compileHiResEnemyGrid(rows: string[]): CompiledHiResSprite {
+  const key = rows.join('|');
+  const cached = hiResEnemyCache.get(key);
+  if (cached) return cached;
+
+  const bh = rows.length;
+  const bw = rows[0].length;
+  const scale = 4; // 4x Quad-Res Monsters!
+  const hw = bw * scale;
+  const hh = bh * scale;
+  const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
+
+  const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? rows[r][c] : '.');
+  const isSolid = (ch: string) => ch !== '.';
+
+  for (let r = 0; r < bh; r++) {
+    for (let c = 0; c < bw; c++) {
+      const ch = at(r, c);
+      if (ch === '.') continue;
+      const n = at(r - 1, c);
+      const s = at(r + 1, c);
+      const w = at(r, c - 1);
+      const e = at(r, c + 1);
+      const rr = r * scale;
+      const cc = c * scale;
+      for (let dr = 0; dr < scale; dr++) {
+        for (let dc = 0; dc < scale; dc++) {
+          grid[rr + dr][cc + dc] = ch;
+        }
+      }
+      if (ch === 'B') {
+        if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) {
+          grid[rr][cc] = '.';
+          grid[rr][cc + 1] = '.';
+          grid[rr + 1][cc] = '.';
+        }
+        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
+          grid[rr][cc + 3] = '.';
+          grid[rr][cc + 2] = '.';
+          grid[rr + 1][cc + 3] = '.';
+        }
+        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
+          grid[rr + 3][cc] = '.';
+          grid[rr + 3][cc + 1] = '.';
+          grid[rr + 2][cc] = '.';
+        }
+        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
+          grid[rr + 3][cc + 3] = '.';
+          grid[rr + 3][cc + 2] = '.';
+          grid[rr + 2][cc + 3] = '.';
+        }
+      } else {
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + 3] = 'B';
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + 3][cc] = 'B';
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + 3][cc + 3] = 'B';
+      }
+    }
+  }
+
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c + 1] === 'B' && grid[r + 1][c + 1] !== '.' && grid[r + 1][c + 1] !== 'B') {
+        grid[r][c] = 'B';
+      } else if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c - 1] === 'B' && grid[r + 1][c - 1] !== '.' && grid[r + 1][c - 1] !== 'B') {
+        grid[r][c] = 'B';
+      }
+    }
+  }
+
+  const orig = grid.map((row) => [...row]);
+  for (let r = 1; r < hh - 1; r++) {
+    for (let c = 1; c < hw - 1; c++) {
+      const ch = orig[r][c];
+      if (ch === '.' || ch === 'B') continue;
+      const up = orig[r - 1][c];
+      const dn = orig[r + 1][c];
+      const lf = orig[r][c - 1];
+      const rt = orig[r][c + 1];
+      if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'S' || ch === 'G' || ch === 'R' || ch === 'P' || ch === 'T' || ch === 'C')) {
+        grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : ch === 'G' ? 'u' : ch === 'R' ? 'j' : ch === 'P' ? 'U' : ch === 'C' ? 'J' : 'h';
+      } else if (orig[r - 2]?.[c] === 'B' && (ch === 'M' || ch === 'S' || ch === 'G')) {
+        grid[r][c] = ch === 'S' ? 'H' : ch === 'G' ? 'u' : 'h';
+      } else if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'S' || ch === 'G' || ch === 'R' || ch === 'P' || ch === 'T')) {
+        grid[r][c] = ch === 'S' || ch === 'T' ? 'z' : ch === 'G' ? 'k' : ch === 'R' ? 'r' : ch === 'P' ? 'p' : 'd';
+      }
+      // Sharp glowing eye catchlight on monster head region
+      if (r < hh * 0.48 && (ch === 'E' || ch === 'R' || ch === 'Y') && up !== ch && rt !== ch && lf === ch) {
+        grid[r][c] = '1';
+      }
+    }
+  }
+
+  const spans: HiResSpan[] = [];
+  for (let r = 0; r < hh; r++) {
+    let c = 0;
+    while (c < hw) {
+      const ch = grid[r][c];
+      if (ch === '.') {
+        c++;
+        continue;
+      }
+      let c1 = c + 1;
+      while (c1 < hw && grid[r][c1] === ch) c1++;
+      spans.push({ r, c0: c, c1, ch });
+      c = c1;
+    }
+  }
+  const compiled: CompiledHiResSprite = { w: hw, h: hh, spans, usedChars: extractUsedChars(spans) };
+  hiResEnemyCache.set(key, compiled);
+  return compiled;
+}
+
 function drawPixelGrid(
   ctx: CanvasRenderingContext2D,
   rows: string[],
@@ -5908,70 +7329,39 @@ function drawPixelGrid(
 ) {
   const h = rows.length;
   const w = rows[0].length;
-  const startX = -Math.floor((w * s) / 2);
-  const startY = -Math.floor((h * s) / 2);
-  const pxSize = Math.ceil(s);
+  const compiled = compileHiResEnemyGrid(rows);
+  const ps = s / 4;
+  const startX = -Math.floor((w * 4 * ps) / 2);
+  const startY = -Math.floor((h * 4 * ps) / 2);
   const biomeTheme = biomeId ? BIOME_OUTFIT_PALETTES[biomeId] : null;
-  let lastFill = '';
+  const mergedMap: Record<string, string> = biomeTheme ? { ...colorMap, ...biomeTheme } : colorMap;
+  const outline = mergedMap.B || '#0b0d0c';
 
   if (isFlashing) {
-    ctx.fillStyle = '#ffffff';
-    for (let r = 0; r < h; r++) {
-      const line = rows[r];
-      const py = Math.round(startY + r * s);
-      let c = 0;
-      while (c < w) {
-        if (line[c] === '.') {
-          c++;
-          continue;
-        }
-        const runStart = c;
-        c++;
-        while (c < w && line[c] !== '.') c++;
-        const x0 = Math.round(startX + runStart * s);
-        const x1 = Math.round(startX + c * s);
-        ctx.fillRect(x0, py, Math.max(pxSize, x1 - x0), pxSize);
-      }
-    }
+    drawHiResWhiteFlash(ctx, compiled, startX, startY, ps);
     return;
   }
 
-  for (let r = 0; r < h; r++) {
-    const line = rows[r];
-    const py = Math.round(startY + r * s);
-    let c = 0;
-    while (c < w) {
-      const ch = line[c];
-      if (ch === '.') {
-        c++;
-        continue;
-      }
-      const runStart = c;
-      c++;
-      while (c < w && line[c] === ch) c++;
-      const mapped = biomeTheme && biomeTheme[ch] ? biomeTheme[ch] : colorMap[ch];
-      const fill = mapped || '#0b0d0c';
-      if (fill !== lastFill) {
-        ctx.fillStyle = fill;
-        lastFill = fill;
-      }
-      const x0 = Math.round(startX + runStart * s);
-      const x1 = Math.round(startX + c * s);
-      ctx.fillRect(x0, py, Math.max(pxSize, x1 - x0), pxSize);
-    }
+  const hiPal = buildHiResPalette(mergedMap, outline);
+  if (mergedMap.G) {
+    hiPal.u = hiPal.L || shadeHexColor(mergedMap.G, 0.34);
+    hiPal.k = shadeHexColor(mergedMap.G, -0.34);
   }
+  if (mergedMap.R) {
+    hiPal.j = shadeHexColor(mergedMap.R, 0.34);
+    hiPal.r = hiPal.r || shadeHexColor(mergedMap.R, -0.34);
+  }
+  if (mergedMap.P) {
+    hiPal.U = hiPal.v || shadeHexColor(mergedMap.P, 0.34);
+    hiPal.p = hiPal.p || shadeHexColor(mergedMap.P, -0.34);
+  }
+  if (mergedMap.C) {
+    hiPal.J = shadeHexColor(mergedMap.C, 0.34);
+  }
+  drawHiResSpans(ctx, compiled, startX, startY, ps, hiPal, outline);
 
   if (frostTint) {
-    ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
-    for (let r = 0; r < h; r++) {
-      const line = rows[r];
-      const py = Math.round(startY + r * s);
-      for (let c = 0; c < w; c++) {
-        if (line[c] !== '.' && (r + c) % 3 === 0) {
-          ctx.fillRect(Math.round(startX + c * s), py, pxSize, pxSize);
-        }
-      }
-    }
+    drawHiResFrostOverlay(ctx, compiled, startX, startY, ps);
   }
 }
 
@@ -6607,39 +7997,21 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     const compiled = compileHiResGearGrid(key, rows, 'boss', variant);
     const outline = colorMap.B || '#0b0d0c';
     const pal = buildHiResPalette(colorMap, outline);
-    const ps = bossScale * 0.5;
+    const ps = bossScale * 0.2;
     const bw = rows[0].length;
     const bh = rows.length;
-    const startX = -Math.floor((bw * 2 * ps) / 2);
-    const startY = -Math.floor((bh * 2 * ps) / 2);
+    const startX = -Math.floor((bw * 5 * ps) / 2);
+    const startY = -Math.floor((bh * 5 * ps) / 2);
 
     if (flash) {
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < compiled.spans.length; i++) {
-        const sp = compiled.spans[i];
-        const x0 = Math.round(startX + sp.c0 * ps);
-        const x1 = Math.round(startX + sp.c1 * ps);
-        const y0 = Math.round(startY + sp.r * ps);
-        const y1 = Math.round(startY + (sp.r + 1) * ps);
-        ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
-      }
+      drawHiResWhiteFlash(ctx, compiled, startX, startY, ps);
       return;
     }
 
     drawHiResSpans(ctx, compiled, startX, startY, ps, pal, outline);
 
     if (frosted) {
-      ctx.fillStyle = 'rgba(116, 192, 252, 0.42)';
-      for (let i = 0; i < compiled.spans.length; i++) {
-        const sp = compiled.spans[i];
-        if ((sp.r + sp.c0) % 3 === 0) {
-          const x0 = Math.round(startX + sp.c0 * ps);
-          const x1 = Math.round(startX + sp.c1 * ps);
-          const y0 = Math.round(startY + sp.r * ps);
-          const y1 = Math.round(startY + (sp.r + 1) * ps);
-          ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
-        }
-      }
+      drawHiResFrostOverlay(ctx, compiled, startX, startY, ps);
     }
   };
 
@@ -7862,38 +9234,61 @@ export function drawVehicleAttachmentsOverlay(
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
 
-  // Dây thép gai quấn quanh xe
+  // Dây thép gai quấn quanh xe (2 vòng xoắn kép + ngạnh thép 4 mũi sắc nhọn)
   if (equippedAttachments.barbed_wire) {
     ctx.save();
-    ctx.strokeStyle = '#ced4da';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#090b0a';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 40.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#dee2e6';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, 39, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = '#868e96';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, 42, 0, Math.PI * 2);
     ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-      const a = angle * 0.4 + (i * Math.PI * 2) / 12;
-      const bx = Math.cos(a) * 40;
-      const by = Math.sin(a) * 40;
-      ctx.strokeStyle = '#ff6b6b';
-      ctx.lineWidth = 1.8;
+
+    for (let i = 0; i < 14; i++) {
+      const a = angle * 0.4 + (i * Math.PI * 2) / 14;
+      const bx = Math.cos(a) * 40.5;
+      const by = Math.sin(a) * 40.5;
+      const tx = Math.cos(a) * 4.5;
+      const ty = Math.sin(a) * 4.5;
+      const nx = -Math.sin(a) * 5.2;
+      const ny = Math.cos(a) * 5.2;
+      ctx.strokeStyle = '#090b0a';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(bx - Math.sin(a) * 5, by + Math.cos(a) * 5);
-      ctx.lineTo(bx + Math.sin(a) * 5, by - Math.cos(a) * 5);
+      ctx.moveTo(bx - nx, by - ny);
+      ctx.lineTo(bx + nx, by + ny);
+      ctx.moveTo(bx - tx, by - ty);
+      ctx.lineTo(bx + tx, by + ty);
+      ctx.stroke();
+
+      ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#ff8787';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(bx - nx, by - ny);
+      ctx.lineTo(bx + nx, by + ny);
+      ctx.moveTo(bx - tx, by - ty);
+      ctx.lineTo(bx + tx, by + ty);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // Lưới điện Tesla
+  // Lưới điện Tesla đa tầng có trụ tụ điện 6 góc
   if (equippedAttachments.tesla_grid) {
     ctx.save();
-    ctx.globalAlpha = 0.55 + Math.sin(elapsed * 14) * 0.35;
+    ctx.globalAlpha = 0.6 + Math.sin(elapsed * 14) * 0.32;
     ctx.strokeStyle = '#b197fc';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = angle * 0.8 + (i * Math.PI * 2) / 6;
@@ -7905,74 +9300,115 @@ export function drawVehicleAttachmentsOverlay(
     ctx.closePath();
     ctx.stroke();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
-    ctx.restore();
-  }
-
-  // Mũi gai thép cản trước có vệt sáng mép dao
-  if (equippedAttachments.ram_spikes) {
-    ctx.save();
-    ctx.rotate(aimAngle);
-    for (let s = -2; s <= 2; s++) {
-      const sy = s * 8;
-      const tipX = 48 - Math.abs(s) * 4;
-      ctx.fillStyle = '#090a0c';
-      ctx.beginPath();
-      ctx.moveTo(26, sy - 4);
-      ctx.lineTo(tipX, sy);
-      ctx.lineTo(26, sy + 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = s === 0 ? '#ffd43b' : '#dee2e6';
-      ctx.beginPath();
-      ctx.moveTo(27, sy - 2.5);
-      ctx.lineTo(tipX - 3, sy);
-      ctx.lineTo(27, sy + 2.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(27, sy - 2.2);
-      ctx.lineTo(tipX - 4, sy - 0.3);
-      ctx.lineTo(27, sy - 0.3);
-      ctx.closePath();
-      ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = angle * 0.8 + (i * Math.PI * 2) / 6;
+      const px = Math.cos(a) * 48;
+      const py = Math.sin(a) * 48;
+      ctx.fillStyle = '#0b0d0c';
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+      ctx.fillStyle = '#66d9e8';
+      ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
     }
     ctx.restore();
   }
 
-  // Máy cưa hai bên hông xe với vành răng sắc & đinh tán tâm
+  // Mũi gai thép cản trước: bản thép tán đinh + 5 mũi gai vát cạnh kép
+  if (equippedAttachments.ram_spikes) {
+    ctx.save();
+    ctx.rotate(aimAngle);
+    ctx.fillStyle = '#090b0a';
+    ctx.fillRect(23, -21, 7, 42);
+    ctx.fillStyle = '#495057';
+    ctx.fillRect(24, -19, 5, 38);
+    ctx.fillStyle = '#ffd43b';
+    ctx.fillRect(25, -16, 2, 3);
+    ctx.fillRect(25, 0, 2, 3);
+    ctx.fillRect(25, 13, 2, 3);
+
+    for (let s = -2; s <= 2; s++) {
+      const sy = s * 8;
+      const tipX = 50 - Math.abs(s) * 4;
+      ctx.fillStyle = '#090a0c';
+      ctx.beginPath();
+      ctx.moveTo(27, sy - 4.4);
+      ctx.lineTo(tipX + 1.5, sy);
+      ctx.lineTo(27, sy + 4.4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#868e96';
+      ctx.beginPath();
+      ctx.moveTo(28, sy);
+      ctx.lineTo(tipX - 2, sy);
+      ctx.lineTo(28, sy + 2.8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = s === 0 ? '#ffd43b' : '#dee2e6';
+      ctx.beginPath();
+      ctx.moveTo(28, sy - 2.8);
+      ctx.lineTo(tipX - 2, sy);
+      ctx.lineTo(28, sy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(29, sy - 1.5, Math.max(4, (tipX - 31) * 0.55), 1.4);
+    }
+    ctx.restore();
+  }
+
+  // Máy cưa 12 răng vát cạnh kép hai bên hông xe với khe tản nhiệt & đinh tán tâm
   if (equippedAttachments.chainsaw) {
     for (const side of [-1, 1]) {
       ctx.save();
       const perp = aimAngle + side * (Math.PI / 2);
-      const sx = Math.cos(perp) * 34;
-      const sy = Math.sin(perp) * 34;
+      const sx = Math.cos(perp) * 35;
+      const sy = Math.sin(perp) * 35;
       ctx.translate(sx, sy);
-      ctx.rotate(angle * 4.5 * side);
+      ctx.rotate(angle * 4.8 * side);
+
+      // 12-tooth serrated outer bevel
+      for (let t = 0; t < 12; t++) {
+        const ta = (t * Math.PI * 2) / 12;
+        ctx.fillStyle = '#090b0a';
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * 10, Math.sin(ta) * 10);
+        ctx.lineTo(Math.cos(ta + 0.12) * 18.2, Math.sin(ta + 0.12) * 18.2);
+        ctx.lineTo(Math.cos(ta + 0.28) * 10, Math.sin(ta + 0.28) * 10);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = t % 2 === 0 ? '#f8f9fa' : '#ff6b6b';
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta + 0.03) * 10.6, Math.sin(ta + 0.03) * 10.6);
+        ctx.lineTo(Math.cos(ta + 0.12) * 16.8, Math.sin(ta + 0.12) * 16.8);
+        ctx.lineTo(Math.cos(ta + 0.24) * 10.6, Math.sin(ta + 0.24) * 10.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
       ctx.fillStyle = '#090b0a';
       ctx.beginPath();
-      ctx.arc(0, 0, 12.6, 0, Math.PI * 2);
+      ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#343a40';
       ctx.beginPath();
-      ctx.arc(0, 0, 11.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 10.6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#adb5bd';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#ced4da';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(0, 0, 8.2, 0, Math.PI * 2);
+      ctx.arc(0, 0, 7.8, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#ff6b6b';
-      for (let t = 0; t < 8; t++) {
-        const ta = (t * Math.PI * 2) / 8;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ta) * 10, Math.sin(ta) * 10);
-        ctx.lineTo(Math.cos(ta + 0.16) * 17, Math.sin(ta + 0.16) * 17);
-        ctx.lineTo(Math.cos(ta + 0.34) * 10, Math.sin(ta + 0.34) * 10);
-        ctx.closePath();
-        ctx.fill();
+
+      // Cooling vent slots & center hub rivets
+      ctx.fillStyle = '#090b0a';
+      for (let v = 0; v < 4; v++) {
+        const va = (v * Math.PI) / 2;
+        ctx.fillRect(Math.cos(va) * 5.8 - 1.2, Math.sin(va) * 5.8 - 1.2, 2.4, 2.4);
       }
       ctx.fillStyle = '#ffd43b';
       ctx.beginPath();
@@ -7984,32 +9420,40 @@ export function drawVehicleAttachmentsOverlay(
     }
   }
 
-  // Tứ lưỡi liềm xoay 360 độ với lưỡi quang năng sắc nét
+  // Tứ lưỡi liềm xoay 360 độ với sống kim loại & lưỡi quang năng sắc nét
   if (equippedAttachments.spinning_scythes) {
     for (let i = 0; i < 4; i++) {
       const a = angle * 2.2 + (i * Math.PI) / 2;
-      const sx = Math.cos(a) * 54;
-      const sy = Math.sin(a) * 54;
+      const sx = Math.cos(a) * 55;
+      const sy = Math.sin(a) * 55;
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(a + Math.PI / 2);
       ctx.fillStyle = '#0b0d0c';
       ctx.beginPath();
-      ctx.arc(0, 0, 14, -0.4, Math.PI * 0.78);
+      ctx.arc(0, 0, 15.2, -0.45, Math.PI * 0.8);
       ctx.lineTo(0, 0);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#00f0ff';
       ctx.beginPath();
-      ctx.arc(0, 0, 11.5, -0.35, Math.PI * 0.72);
+      ctx.arc(0, 0, 12.6, -0.38, Math.PI * 0.74);
+      ctx.lineTo(0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#495057';
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.2, -0.3, Math.PI * 0.6);
       ctx.lineTo(0, 0);
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(0, 0, 11.5, -0.32, Math.PI * 0.66);
+      ctx.arc(0, 0, 12.6, -0.34, Math.PI * 0.68);
       ctx.stroke();
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(-2, -2, 4, 4);
       ctx.restore();
     }
   }

@@ -251,6 +251,7 @@ export const MossyChestModal: React.FC<MossyChestModalProps> = ({
         skulls: prev.skulls + drop.skulls,
         armorFragments: (prev.armorFragments || 0) + drop.fragments,
         darkSteel: (prev.darkSteel || 0) + drop.darkSteel,
+        mossyChestsOpened: (prev.mossyChestsOpened || 0) + 1,
         unlockedAttachments: nextUnlockedAtts,
         equippedAttachments: nextEquippedAtts,
       };

@@ -483,6 +483,14 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
     riskStatDeltas: clampSignedMap(parsed.riskStatDeltas, 120),
     riskBonusSkills: clampBoolMap(parsed.riskBonusSkills, 120),
     halfPowerItems: clampBoolMap(parsed.halfPowerItems, 120),
+    dailyQuests: (() => {
+      const dqRaw = objOrEmpty<{ date?: unknown; progress?: unknown; claimed?: unknown }>(parsed.dailyQuests);
+      return {
+        date: typeof dqRaw.date === 'string' ? dqRaw.date.slice(0, 20) : '',
+        progress: clampIntMap({}, dqRaw.progress, 20, 999999),
+        claimed: clampBoolMap(dqRaw.claimed, 30),
+      };
+    })(),
   };
 }
 
@@ -651,6 +659,7 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     riskStatDeltas: clean.riskStatDeltas,
     riskBonusSkills: clean.riskBonusSkills,
     halfPowerItems: clean.halfPowerItems,
+    dailyQuests: clean.dailyQuests || { date: '', progress: {}, claimed: {} },
     updatedAt: serverTimestamp(),
   };
 
@@ -954,6 +963,7 @@ export async function adminUpdateCloudUserSave(targetUid: string, nextState: Per
       riskStatDeltas: clean.riskStatDeltas,
       riskBonusSkills: clean.riskBonusSkills,
       halfPowerItems: clean.halfPowerItems,
+      dailyQuests: clean.dailyQuests || { date: '', progress: {}, claimed: {} },
       updatedAt: serverTimestamp(),
     });
     return true;

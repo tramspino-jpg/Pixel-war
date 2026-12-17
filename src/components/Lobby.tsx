@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, Car, Cloud, Compass, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, BookOpen, Car, ChevronLeft, ChevronRight, Cloud, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, ScrollText, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, Swords, Trophy, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import {
   BIOMES,
   DARK_COSMETIC_COSTS,
@@ -26,6 +26,7 @@ import {
   VEHICLE_ATTACHMENTS,
   VEHICLES,
 } from '../data/gameData';
+import { countClaimableDailyQuests } from '../data/dailyQuestsData';
 import {
   BiomeId,
   BossVariant,
@@ -39,6 +40,9 @@ import {
 } from '../types/game';
 import { ActiveSessionAccountRef } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
+import { AchievementModal } from './AchievementModal';
+import { CodexModal } from './CodexModal';
+import { DailyQuestsModal } from './DailyQuestsModal';
 import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
 import { MossyChestModal } from './MossyChestModal';
@@ -94,6 +98,7 @@ interface LobbyProps {
   onDismissCloudError?: () => void;
   onSignOut?: () => void;
   onLinkCloudSignIn?: () => void;
+  onOpenIntroComic?: () => void;
 }
 
 const PREVIEW_DIRS: FacingDir[] = ['right', 'down', 'left', 'up'];
@@ -119,6 +124,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   onDismissCloudError,
   onSignOut,
   onLinkCloudSignIn,
+  onOpenIntroComic,
 }) => {
   const [shopMode, setShopMode] = useState<ShopMode>(null);
   const [mossyChestOpen, setMossyChestOpen] = useState(false);
@@ -126,24 +132,51 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [gachaOpen, setGachaOpen] = useState(false);
   const [darkShopOpen, setDarkShopOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
+  const [bestiaryOpen, setBestiaryOpen] = useState(false);
+  const [dailyQuestsOpen, setDailyQuestsOpen] = useState(false);
   const [codexFilter, setCodexFilter] = useState<HeroId | 'shared' | 'bestiary'>('warrior');
   const [selectedCodexSkillId, setSelectedCodexSkillId] = useState<string>('hero_default_weapon');
   const [selectedLobbySkillId, setSelectedLobbySkillId] = useState<string | null>(null);
   const [comboDir, setComboDir] = useState<FacingDir>('right');
   const [audioMixerOpen, setAudioMixerOpen] = useState(false);
+  const [achievementModalOpen, setAchievementModalOpen] = useState(false);
   const [sfxVol, setSfxVol] = useState(() => Math.round(audioEngine.getSfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(audioEngine.getBgmVolume() * 100));
+  const [gunshotsVol, setGunshotsVol] = useState(() => Math.round(audioEngine.getGunshotsVolume() * 100));
+  const [uiVol, setUiVol] = useState(() => Math.round(audioEngine.getUiVolume() * 100));
+  const navScrollRef = useRef<HTMLElement | null>(null);
+  const claimableQuests = countClaimableDailyQuests(state);
+  const totalKillsCount = state.totalKills || state.bestKills || 0;
+  const totalBossesCount = Object.values(state.defeatedBosses || {}).reduce((a, b) => a + b, 0);
+  const totalGachaCount = state.totalGachaPulls || 0;
+  const claimedAchievementsMap = state.claimedAchievements || {};
+  const claimableAchievementsCount = [
+    { id: 'kill_1', cur: totalKillsCount, target: 50 },
+    { id: 'kill_2', cur: totalKillsCount, target: 250 },
+    { id: 'kill_3', cur: totalKillsCount, target: 1000 },
+    { id: 'kill_4', cur: totalKillsCount, target: 5000 },
+    { id: 'boss_1', cur: totalBossesCount, target: 1 },
+    { id: 'boss_2', cur: totalBossesCount, target: 5 },
+    { id: 'boss_3', cur: totalBossesCount, target: 20 },
+    { id: 'boss_4', cur: totalBossesCount, target: 50 },
+    { id: 'gacha_1', cur: totalGachaCount, target: 3 },
+    { id: 'gacha_2', cur: totalGachaCount, target: 15 },
+    { id: 'gacha_3', cur: totalGachaCount, target: 50 },
+  ].filter((a) => a.cur >= a.target && !claimedAchievementsMap[a.id]).length;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (codexOpen) setCodexOpen(false);
+      if (achievementModalOpen) setAchievementModalOpen(false);
+      else if (dailyQuestsOpen) setDailyQuestsOpen(false);
+      else if (bestiaryOpen) setBestiaryOpen(false);
+      else if (codexOpen) setCodexOpen(false);
       else if (darkShopOpen) setDarkShopOpen(false);
       else if (audioMixerOpen) setAudioMixerOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [codexOpen, darkShopOpen, audioMixerOpen]);
+  }, [achievementModalOpen, dailyQuestsOpen, bestiaryOpen, codexOpen, darkShopOpen, audioMixerOpen]);
 
   const curHero = getHeroById(state.selectedHeroId);
   const isUnlocked = !!state.unlockedHeroes?.[curHero.id];
@@ -214,20 +247,21 @@ export const Lobby: React.FC<LobbyProps> = ({
 
   return (
     <div className="w-full h-full flex flex-col lobby-aurora-bg overflow-y-auto custom-scroll relative">
-      {/* Subtle Ambient Backdrop Glows & Grid */}
-      <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-70" />
-      <div className="pointer-events-none fixed -top-28 left-1/5 w-[26rem] h-[26rem] rounded-full bg-[#ffd43b]/8 blur-3xl" />
-      <div className="pointer-events-none fixed -bottom-28 right-1/5 w-[26rem] h-[26rem] rounded-full bg-[#9c36b5]/12 blur-3xl" />
+      {/* Detailed Tactical Citadel Backdrop (Clean, High-Contrast Foreground Support) */}
+      <div className="pointer-events-none fixed inset-0 lobby-grid-overlay opacity-75" />
+      <div className="pointer-events-none fixed -top-32 left-1/6 w-[28rem] h-[28rem] rounded-full bg-[#ff922b]/10 blur-3xl" />
+      <div className="pointer-events-none fixed top-1/3 right-1/6 w-[24rem] h-[24rem] rounded-full bg-[#22b8cf]/8 blur-3xl" />
+      <div className="pointer-events-none fixed -bottom-32 left-1/3 w-[32rem] h-[22rem] rounded-full bg-[#e03131]/14 blur-3xl" />
 
-      {/* Architectural Two-Tier Command Header */}
-      <header className="relative z-20 w-full bg-[#0b1113]/92 backdrop-blur-md border-b border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.45)] shrink-0">
+      {/* Architectural Two-Tier Armored Command Header */}
+      <header className="relative z-20 w-full bg-[#090d11]/95 backdrop-blur-md border-b-2 border-[#ff922b]/30 shadow-[0_10px_34px_rgba(0,0,0,0.68)] shrink-0">
         {/* Tier 1: Brand, Best Record, Save Slots, Account & System Toggles */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07]">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08]">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#ffd43b] to-[#d9480f] p-[1.5px] shrink-0 shadow-[0_0_14px_rgba(255,212,59,0.28)]">
-                <div className="w-full h-full rounded-[6.5px] bg-[#0e1416] flex items-center justify-center">
-                  <Crown className="w-4 h-4 text-[#ffd43b]" />
+              <div className="w-9 h-9 combat-chamfer-sm bg-gradient-to-br from-[#ffd43b] via-[#ff922b] to-[#c92a2a] p-[1.5px] shrink-0 shadow-[0_0_16px_rgba(255,146,43,0.35)]">
+                <div className="w-full h-full combat-chamfer-sm bg-[#0c1015] flex items-center justify-center">
+                  <Swords className="w-4 h-4 text-[#ffd43b]" />
                 </div>
               </div>
               <span className="font-arcade text-lg sm:text-xl font-bold tracking-wider text-white whitespace-nowrap">
@@ -466,6 +500,48 @@ export const Lobby: React.FC<LobbyProps> = ({
                       className="w-full accent-[#74c0fc] cursor-pointer"
                     />
                   </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-[#ff922b] flex items-center gap-1">
+                        <Crosshair className="w-3.5 h-3.5" />
+                        <span>Tiếng súng (Gunshots)</span>
+                      </span>
+                      <span className="font-mono-num text-white">{gunshotsVol}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={gunshotsVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setGunshotsVol(v);
+                        audioEngine.setGunshotsVolume(v / 100);
+                      }}
+                      className="w-full accent-[#ff922b] cursor-pointer"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-[#51cf66] flex items-center gap-1">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Âm thanh UI & Nút</span>
+                      </span>
+                      <span className="font-mono-num text-white">{uiVol}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={uiVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setUiVol(v);
+                        audioEngine.setUiVolume(v / 100);
+                      }}
+                      className="w-full accent-[#51cf66] cursor-pointer"
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -481,17 +557,17 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </div>
 
-        {/* Tier 2: Unified Resource Ledger & Armory Navigation Dock */}
+        {/* Tier 2: Unified Resource Ledger & Scrollable Armory Combat Dock */}
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
           {/* Resource Ledger */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <div className="bg-[#151a14] border border-[#ffd43b]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm" title="Xu Vàng">
-              <span className="inline-block w-3 h-3 rounded-full bg-[#ffd43b] shadow-[0_0_8px_rgba(255,212,59,0.5)]" />
+            <div className="combat-chamfer-sm bg-[#151812] border border-[#ffd43b]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm" title="Xu Vàng">
+              <span className="inline-block w-2.5 h-2.5 rotate-45 bg-[#ffd43b] shadow-[0_0_8px_rgba(255,212,59,0.6)]" />
               <span className="font-mono-num font-bold text-[#ffd43b]">{state.coins.toLocaleString()}</span>
             </div>
 
             <div
-              className="bg-[#0c1d24] border border-[#22b8cf]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm bg-[#0b1920] border border-[#22b8cf]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
               title="Kim Cương (Rơi hiếm từ quái & Boss — dùng quay Máy Gacha khi hết chìa khóa)"
             >
               <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
@@ -499,7 +575,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div
-              className="bg-[#1f190c] border border-[#fcc419]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm bg-[#1f180b] border border-[#fcc419]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
               title="Chìa Khóa Gacha (Hạ 1 Boss nhận 1 Chìa Khóa)"
             >
               <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
@@ -507,7 +583,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div
-              className="bg-[#1d1118] border border-[#ff6b6b]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm bg-[#1c1016] border border-[#ff6b6b]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
               title="Đầu Lâu Xương (Chỉ Abyss Sovereign nhặt được)"
             >
               <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
@@ -515,7 +591,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div
-              className="bg-[#181024] border border-[#cc5de8]/35 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm bg-[#181024] border border-[#cc5de8]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
               title="Tiền Bóng Tối mua trang bị Abyss"
             >
               <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
@@ -523,7 +599,7 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
 
             <div
-              className="bg-[#191329] border border-[#7048e8]/45 px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm bg-[#191329] border border-[#7048e8]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
               title="Mảnh Thép Bóng Tối & Mảnh Rèn Giáp (Dùng trong Lò Rèn)"
             >
               <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
@@ -533,135 +609,231 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           </div>
 
-          {/* Armory & Feature Navigation Dock */}
-          <nav aria-label="Kho Trang Bị & Tính Năng" className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 xl:pb-0">
+          {/* Scrollable Armory & Feature Navigation Dock (Wheel + Left/Right Arrow Controls) */}
+          <div className="min-w-0 flex-1 flex items-center gap-1">
             <button
+              type="button"
               onClick={() => {
                 audioEngine.uiClick();
-                setShopMode('hero');
+                navScrollRef.current?.scrollBy({ left: -240, behavior: 'smooth' });
               }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="combat-btn min-h-[36px] px-1.5 bg-[#151b22] border-[#ff922b]/35 text-[#ffd43b] flex items-center justify-center shrink-0"
+              aria-label="Cuộn menu sang trái"
+              title="Cuộn sang trái"
             >
-              <User className="w-3.5 h-3.5" />
-              <span>Nhân Vật</span>
+              <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setShopMode('gun');
+            <nav
+              ref={navScrollRef}
+              aria-label="Kho Trang Bị & Tính Năng"
+              onWheel={(e) => {
+                if (navScrollRef.current && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+                  e.preventDefault();
+                  navScrollRef.current.scrollLeft += e.deltaY;
+                }
               }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#1b272a] hover:bg-[#233236] border-[#ff922b]/50 text-[#ffe8cc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1"
             >
-              <Crosshair className="w-3.5 h-3.5 text-[#ffa94d]" />
-              <span>Kho Súng ({GUNS.length})</span>
-            </button>
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setDailyQuestsOpen(true);
+                }}
+                className={`combat-btn min-h-[38px] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  claimableQuests > 0
+                    ? 'bg-gradient-to-r from-[#ff922b] via-[#ffd43b] to-[#ff6b6b] text-[#111412]'
+                    : 'bg-[#261a11] hover:bg-[#332215] border-[#ff922b]/60 text-[#ffe8cc]'
+                }`}
+                title="Nhiệm vụ hàng ngày nhận Vàng, Kim Cương và Chìa khóa Gacha"
+              >
+                <ScrollText className={`w-3.5 h-3.5 ${claimableQuests > 0 ? 'text-[#111412]' : 'text-[#ffd43b]'}`} />
+                <span>Nhiệm Vụ{claimableQuests > 0 ? ` (${claimableQuests})` : ''}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setAchievementModalOpen(true);
+                }}
+                className={`combat-btn min-h-[38px] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  claimableAchievementsCount > 0
+                    ? 'bg-gradient-to-r from-[#ffd43b] via-[#ff922b] to-[#ff6b6b] text-[#111412] shadow-[0_0_15px_rgba(255,212,59,0.5)]'
+                    : 'bg-[#1a2026] hover:bg-[#252f38] border-[#ffd43b]/50 text-[#ffd43b]'
+                }`}
+                title="Phòng Vinh Quang & Thành Tựu nhận thưởng Vàng, Kim Cương, Chìa Khóa Gacha"
+              >
+                <Trophy className={`w-3.5 h-3.5 ${claimableAchievementsCount > 0 ? 'text-[#111412]' : 'text-[#ffd43b]'}`} />
+                <span>Vinh Quang{claimableAchievementsCount > 0 ? ` (${claimableAchievementsCount})` : ''}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('hero');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#f59f00] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>Nhân Vật</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('gun');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#1b232a] hover:bg-[#232e36] border-[#ff922b]/50 text-[#ffe8cc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Crosshair className="w-3.5 h-3.5 text-[#ffa94d]" />
+                <span>Kho Súng ({GUNS.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('car');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#152232] hover:bg-[#1c2e44] border-[#339af0]/50 text-[#d0ebff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Car className="w-3.5 h-3.5 text-[#74c0fc]" />
+                <span>Garage Xe ({VEHICLES.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('shield');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#112824] hover:bg-[#163630] border-[#20c997]/45 text-[#c3fae8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Shield className="w-3.5 h-3.5 text-[#38d9a9]" />
+                <span>Khiên ({SHIELDS.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('attachments');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#2a1a14] hover:bg-[#38221a] border-[#ff922b]/45 text-[#ffd8a8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Wrench className="w-3.5 h-3.5 text-[#ffa94d]" />
+                <span>Trang Bị Xe ({VEHICLE_ATTACHMENTS.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setForgeOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#231838] hover:bg-[#2f204a] border-[#9775fa]/50 text-[#e5dbff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
+                <span>Lò Rèn</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setGachaOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#ffd43b] via-[#fcc419] to-[#3bc9db] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Gacha 3 Ô</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setMossyChestOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#152b1c] hover:bg-[#1c3a25] border-[#51cf66]/45 text-[#d3f9d8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <PackageOpen className="w-3.5 h-3.5 text-[#69db7c]" />
+                <span>Rương Rêu</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setDarkShopOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#311222] hover:bg-[#40172d] border-[#f06595]/45 text-[#ffdeeb] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
+                <span>Shop Bóng Tối</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setBestiaryOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#291b42] to-[#1d2b3a] hover:brightness-110 border-[#ffd43b]/45 text-[#fff3bf] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Bách Khoa Toàn Thư & Quái Vật: Lore, Chỉ Số, Tỷ Lệ Rơi"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
+                <span>Bách Khoa</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setCodexFilter(curHero.id);
+                  setCodexOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#182520] hover:bg-[#20332b] border-white/20 text-[#dcebe2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#8ce99a]" />
+                <span>Sổ Kỹ Năng</span>
+              </button>
+
+              {onOpenIntroComic && (
+                <button
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onOpenIntroComic();
+                  }}
+                  className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#261c12] hover:bg-[#352617] border-[#ffd43b]/45 text-[#fef3c7] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  title="Đọc lại truyện tranh 20 trang: Nguồn gốc, Nhân vật & 5 Bí Ẩn"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
+                  <span>Cốt Truyện</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setShopMode('admin');
+                }}
+                className={`combat-btn min-h-[38px] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  isAdminUnlocked
+                    ? 'bg-gradient-to-r from-[#ff4d6d] to-[#f59f00] text-white'
+                    : 'bg-[#2a121b] hover:bg-[#381724] border-[#ff4d6d]/50 text-[#ffa8a8]'
+                }`}
+                title="Nhập mã Admin trong Shop để xem tất cả tài khoản, tặng tiền, tặng đồ & bán tài khoản"
+              >
+                <Crown className="w-3.5 h-3.5 text-[#ffd43b]" />
+                <span>{isAdminUnlocked ? 'ADMIN (MỞ)' : 'Admin'}</span>
+              </button>
+            </nav>
 
             <button
+              type="button"
               onClick={() => {
                 audioEngine.uiClick();
-                setShopMode('car');
+                navScrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' });
               }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#152536] hover:bg-[#1c324a] border-[#339af0]/50 text-[#d0ebff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="combat-btn min-h-[36px] px-1.5 bg-[#151b22] border-[#ff922b]/35 text-[#ffd43b] flex items-center justify-center shrink-0"
+              aria-label="Cuộn menu sang phải"
+              title="Cuộn sang phải"
             >
-              <Car className="w-3.5 h-3.5 text-[#74c0fc]" />
-              <span>Garage Xe ({VEHICLES.length})</span>
+              <ChevronRight className="w-4 h-4" />
             </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setShopMode('shield');
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#112c27] hover:bg-[#163a33] border-[#20c997]/45 text-[#c3fae8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Shield className="w-3.5 h-3.5 text-[#38d9a9]" />
-              <span>Khiên ({SHIELDS.length})</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setShopMode('attachments');
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#2d1c15] hover:bg-[#3b251c] border-[#ff922b]/45 text-[#ffd8a8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Wrench className="w-3.5 h-3.5 text-[#ffa94d]" />
-              <span>Trang Bị Xe ({VEHICLE_ATTACHMENTS.length})</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setForgeOpen(true);
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#251a3b] hover:bg-[#31224d] border-[#9775fa]/50 text-[#e5dbff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
-              <span>Lò Rèn</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setGachaOpen(true);
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#ffd43b] via-[#fcc419] to-[#3bc9db] text-[#111412] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Gacha 3 Ô</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setMossyChestOpen(true);
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#152d1d] hover:bg-[#1c3d27] border-[#51cf66]/45 text-[#d3f9d8] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <PackageOpen className="w-3.5 h-3.5 text-[#69db7c]" />
-              <span>Rương Rêu</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setDarkShopOpen(true);
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#331325] hover:bg-[#421830] border-[#f06595]/45 text-[#ffdeeb] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
-              <span>Shop Bóng Tối</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setCodexFilter(curHero.id);
-                setCodexOpen(true);
-              }}
-              className="pixel-btn min-h-[38px] px-3 py-1.5 bg-[#192822] hover:bg-[#22362e] border-white/15 text-[#dcebe2] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-[#8ce99a]" />
-              <span>Sổ Kỹ Năng</span>
-            </button>
-
-            <button
-              onClick={() => {
-                audioEngine.uiClick();
-                setShopMode('admin');
-              }}
-              className={`pixel-btn min-h-[38px] px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                isAdminUnlocked
-                  ? 'bg-gradient-to-r from-[#ff4d6d] to-[#f59f00] text-white'
-                  : 'bg-[#2a121b] hover:bg-[#381724] border-[#ff4d6d]/50 text-[#ffa8a8]'
-              }`}
-              title="Nhập mã Admin trong Shop để xem tất cả tài khoản, tặng tiền, tặng đồ & bán tài khoản"
-            >
-              <Crown className="w-3.5 h-3.5 text-[#ffd43b]" />
-              <span>{isAdminUnlocked ? 'ADMIN (MỞ)' : 'Admin'}</span>
-            </button>
-          </nav>
+          </div>
         </div>
       </header>
 
@@ -703,16 +875,19 @@ export const Lobby: React.FC<LobbyProps> = ({
 
         {/* 01. Hero Roster */}
         <section aria-label="Danh sách Tướng" className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h1 className="font-arcade text-base sm:text-lg font-bold text-white tracking-wide flex items-center gap-2">
-                <span className="text-[#ffd43b]">01.</span>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <h1 className="font-arcade text-base sm:text-lg font-bold text-white tracking-wider flex items-center gap-2">
+                <span className="combat-chamfer-sm bg-[#ffd43b] text-[#111412] px-2 py-0.5 text-xs font-mono-num font-bold">
+                  01
+                </span>
                 <span>CHỌN CHIẾN THẦN RA TRẬN</span>
               </h1>
+              <span className="text-xs text-[#b5c7bc]">
+                Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp
+              </span>
             </div>
-            <span className="text-xs text-[#9cb09e]">
-              Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp
-            </span>
+            <div className="combat-spike-divider" />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -825,14 +1000,19 @@ export const Lobby: React.FC<LobbyProps> = ({
 
         {/* 02. Selectable 4 Biomes & Terrain Mastery Stats */}
         <section aria-label="Chọn Nền Bản Đồ" className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 className="font-arcade text-base sm:text-lg font-bold text-white flex items-center gap-2 tracking-wide">
-              <span className="text-[#74c0fc]">02.</span>
-              <span>CHỌN VÙNG ĐẤT &amp; CHỈ SỐ THÍCH NGHI (4 BẢN ĐỒ)</span>
-            </h2>
-            <span className="text-xs text-[#9cb09e]">
-              Mỗi nền có cảnh quan, giáp quái &amp; chỉ số thích nghi riêng (có thể học thêm khi lên cấp trong trận)
-            </span>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <h2 className="font-arcade text-base sm:text-lg font-bold text-white flex items-center gap-2 tracking-wider">
+                <span className="combat-chamfer-sm bg-[#22b8cf] text-[#091216] px-2 py-0.5 text-xs font-mono-num font-bold">
+                  02
+                </span>
+                <span>CHỌN VÙNG ĐẤT &amp; CHỈ SỐ THÍCH NGHI (4 BẢN ĐỒ)</span>
+              </h2>
+              <span className="text-xs text-[#b5c7bc]">
+                Mỗi nền có cảnh quan, giáp quái &amp; chỉ số thích nghi riêng (có thể học thêm khi lên cấp trong trận)
+              </span>
+            </div>
+            <div className="combat-spike-divider" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1318,43 +1498,48 @@ export const Lobby: React.FC<LobbyProps> = ({
                 {/* Shield, Melee & Boss Armor Quick Bar */}
                 <div className="pixel-panel-soft p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[#ff8787] truncate">
-                      CẬN CHIẾN [2]: {equippedMeleeLabel}
+                    <span className="font-bold text-[#ff8787] truncate flex items-center gap-1.5">
+                      <span className="tactical-kbd text-[#ff8787]">2</span>
+                      <span className="truncate">Cận Chiến: {equippedMeleeLabel}</span>
                     </span>
                     <button
                       onClick={() => {
                         audioEngine.uiClick();
                         setShopMode('hero');
                       }}
-                      className="px-2.5 py-1 rounded-md bg-[#f59f00] hover:bg-[#fcc419] text-[#111412] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#f59f00] hover:bg-[#fcc419] text-[#111412] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       Trang Bị Tướng
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
-                    <span className="font-bold text-[#38d9a9] truncate">
-                      KHIÊN: {equippedShield ? `${equippedShield.sh.name} LV.${equippedShield.lv}` : 'Chưa trang bị'}
+                    <span className="font-bold text-[#38d9a9] truncate flex items-center gap-1.5">
+                      <span className="tactical-kbd text-[#38d9a9]">3</span>
+                      <span className="truncate">
+                        Khiên: {equippedShield ? `${equippedShield.sh.name} LV.${equippedShield.lv}` : 'Chưa trang bị'}
+                      </span>
                     </span>
                     <button
                       onClick={() => {
                         audioEngine.uiClick();
                         setShopMode('shield');
                       }}
-                      className="px-2.5 py-1 rounded-md bg-[#0ca678] hover:bg-[#12b886] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#0ca678] hover:bg-[#12b886] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       Kho Khiên
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
-                    <span className="font-bold text-[#e599f7] truncate">
-                      GIÁP BOSS: {equippedArmor ? equippedArmor.name : 'Chưa mặc'}
+                    <span className="font-bold text-[#e599f7] truncate flex items-center gap-1.5">
+                      <Shield className="w-3.5 h-3.5 text-[#e599f7] shrink-0" />
+                      <span className="truncate">Giáp Boss: {equippedArmor ? equippedArmor.name : 'Chưa mặc'}</span>
                     </span>
                     <button
                       onClick={() => {
                         audioEngine.uiClick();
                         setForgeOpen(true);
                       }}
-                      className="px-2.5 py-1 rounded-md bg-[#7048e8] hover:bg-[#7950f2] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      className="px-2.5 py-1 rounded-md bg-[#7048e8] hover:bg-[#7950f2] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                     >
                       Lò Rèn &amp; Giáp
                     </button>
@@ -1449,6 +1634,29 @@ export const Lobby: React.FC<LobbyProps> = ({
           state={state}
           onUpdateState={onUpdateState}
           onClose={() => setGachaOpen(false)}
+        />
+      )}
+
+      {bestiaryOpen && (
+        <CodexModal
+          state={state}
+          onClose={() => setBestiaryOpen(false)}
+        />
+      )}
+
+      {dailyQuestsOpen && (
+        <DailyQuestsModal
+          state={state}
+          onUpdateState={onUpdateState}
+          onClose={() => setDailyQuestsOpen(false)}
+        />
+      )}
+
+      {achievementModalOpen && (
+        <AchievementModal
+          state={state}
+          onUpdateState={onUpdateState}
+          onClose={() => setAchievementModalOpen(false)}
         />
       )}
 

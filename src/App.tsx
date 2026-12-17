@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import { AuthGate } from './components/AuthGate';
 import { GameView } from './components/GameView';
+import { IntroComicModal } from './components/IntroComicModal';
 import { Lobby } from './components/Lobby';
+import { bumpDailyQuestMetric } from './data/dailyQuestsData';
 import { savePersistentState, WIZARD_LOCK_FIX_KEY } from './data/gameData';
 import {
   formatGoogleAuthError,
@@ -21,13 +23,37 @@ import {
 } from './utils/adminAccounts';
 import { audioEngine } from './utils/audio';
 
+const INTRO_COMIC_SEEN_KEY = 'lob_intro_comic_seen_v1';
+
+const hasSeenIntroComic = (): boolean => {
+  try {
+    return localStorage.getItem(INTRO_COMIC_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const markIntroComicSeenStorage = () => {
+  try {
+    localStorage.setItem(INTRO_COMIC_SEEN_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+};
+
 interface AuthenticatedAppProps {
   user: User | null;
   initialCloudState: PersistentState;
   accountSession: ActiveSessionAccountRef;
+  onOpenIntroComic: () => void;
 }
 
-const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudState, accountSession }) => {
+const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
+  user,
+  initialCloudState,
+  accountSession,
+  onOpenIntroComic,
+}) => {
   const [persistState, setPersistState] = useState<PersistentState>(() => {
     audioEngine.enabled = initialCloudState.soundEnabled;
     return initialCloudState;
@@ -158,7 +184,75 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
   const updatePersistState = useCallback(
     (updater: (prev: PersistentState) => PersistentState, immediateCloud = false) => {
       setPersistState((prev) => {
-        const next = updater(prev);
+        let next = updater(prev);
+        if ((prev.activeSaveSlot || 1) === (next.activeSaveSlot || 1)) {
+          const chestsDelta = Math.max(0, (next.mossyChestsOpened || 0) - (prev.mossyChestsOpened || 0));
+          const gachaDelta =
+            next.gachaDailyDate && next.gachaDailyDate === prev.gachaDailyDate
+              ? Math.max(0, (next.gachaDailyCount || 0) - (prev.gachaDailyCount || 0))
+              : next.gachaDailyDate && next.gachaDailyDate !== prev.gachaDailyDate && (next.gachaDailyCount || 0) > 0
+              ? next.gachaDailyCount || 0
+              : 0;
+          const sumMap = (m?: Record<string, number>) =>
+            m ? Object.values(m).reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0) : 0;
+          const prevUpgradeSum =
+            sumMap(prev.gunLevels) +
+            sumMap(prev.gunStars) +
+            sumMap(prev.gunSkillLevels) +
+            sumMap(prev.vehicleLevels) +
+            sumMap(prev.vehicleStars) +
+            sumMap(prev.vehicleArmorLevels) +
+            sumMap(prev.vehicleSpeedLevels) +
+            sumMap(prev.vehicleSkillLevels) +
+            sumMap(prev.shieldLevels) +
+            sumMap(prev.shieldArmorLevels) +
+            sumMap(prev.shieldHpLevels) +
+            sumMap(prev.shieldReflectLevels) +
+            sumMap(prev.heroStars) +
+            sumMap(prev.biomeMasteryLevels) +
+            sumMap(prev.forgedGuns) +
+            sumMap(prev.forgedVehicles) +
+            sumMap(prev.forgedShields) +
+            sumMap(prev.forgedHeroes) +
+            sumMap(prev.attachmentLevels) +
+            sumMap(prev.vehicleAuxGunLevels);
+          const nextUpgradeSum =
+            sumMap(next.gunLevels) +
+            sumMap(next.gunStars) +
+            sumMap(next.gunSkillLevels) +
+            sumMap(next.vehicleLevels) +
+            sumMap(next.vehicleStars) +
+            sumMap(next.vehicleArmorLevels) +
+            sumMap(next.vehicleSpeedLevels) +
+            sumMap(next.vehicleSkillLevels) +
+            sumMap(next.shieldLevels) +
+            sumMap(next.shieldArmorLevels) +
+            sumMap(next.shieldHpLevels) +
+            sumMap(next.shieldReflectLevels) +
+            sumMap(next.heroStars) +
+            sumMap(next.biomeMasteryLevels) +
+            sumMap(next.forgedGuns) +
+            sumMap(next.forgedVehicles) +
+            sumMap(next.forgedShields) +
+            sumMap(next.forgedHeroes) +
+            sumMap(next.attachmentLevels) +
+            sumMap(next.vehicleAuxGunLevels);
+          const upgradesDelta =
+            nextUpgradeSum > prevUpgradeSum &&
+            (next.coins <= prev.coins || (next.darkSteel || 0) < (prev.darkSteel || 0) || (next.armorFragments || 0) < (prev.armorFragments || 0))
+              ? 1
+              : 0;
+          if (chestsDelta > 0 || gachaDelta > 0 || upgradesDelta > 0) {
+            next = {
+              ...next,
+              dailyQuests: bumpDailyQuestMetric(next, {
+                chests: chestsDelta,
+                gachaSpins: gachaDelta,
+                upgrades: upgradesDelta,
+              }),
+            };
+          }
+        }
         savePersistentState(next);
 
         upsertAccountInRegistry({
@@ -221,13 +315,26 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
       runArmorFragments = 0,
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
-      runGachaKeys = 0
+      runGachaKeys = 0,
+      runDefeatedBosses?: Record<string, number>
     ) => {
       updatePersistState((prev) => {
         const nextArmors = { ...prev.unlockedArmors };
         for (const aid of lootedArmors) {
           if (aid && aid !== 'none') nextArmors[aid] = true;
         }
+        const nextDefeatedBosses = { ...(prev.defeatedBosses || {}) };
+        if (runDefeatedBosses) {
+          for (const [bossVariant, count] of Object.entries(runDefeatedBosses)) {
+            if (typeof count === 'number' && count > 0) {
+              nextDefeatedBosses[bossVariant] = (nextDefeatedBosses[bossVariant] || 0) + Math.floor(count);
+            }
+          }
+        }
+        const bossKillsDelta = runDefeatedBosses
+          ? Object.values(runDefeatedBosses).reduce((acc, c) => acc + (typeof c === 'number' && c > 0 ? Math.floor(c) : 0), 0)
+          : 0;
+        const runsDelta = elapsedSec >= 3 || kills > 0 ? 1 : 0;
         return {
           ...prev,
           coins: prev.coins + runCoins,
@@ -236,8 +343,14 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
           skulls: prev.skulls + runSkulls,
           armorFragments: (prev.armorFragments || 0) + runArmorFragments,
           unlockedArmors: nextArmors,
+          defeatedBosses: nextDefeatedBosses,
           bestTimeSec: Math.max(prev.bestTimeSec, Math.floor(elapsedSec)),
           bestKills: Math.max(prev.bestKills, kills),
+          dailyQuests: bumpDailyQuestMetric(prev, {
+            runs: runsDelta,
+            kills: Math.max(0, Math.floor(kills)),
+            bossKills: bossKillsDelta,
+          }),
         };
       }, true);
     },
@@ -253,9 +366,20 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
       runArmorFragments = 0,
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
-      runGachaKeys = 0
+      runGachaKeys = 0,
+      runDefeatedBosses?: Record<string, number>
     ) => {
-      applyRunRewards(runCoins, elapsedSec, kills, runSkulls, runArmorFragments, lootedArmors, runDiamonds, runGachaKeys);
+      applyRunRewards(
+        runCoins,
+        elapsedSec,
+        kills,
+        runSkulls,
+        runArmorFragments,
+        lootedArmors,
+        runDiamonds,
+        runGachaKeys,
+        runDefeatedBosses
+      );
     },
     [applyRunRewards]
   );
@@ -269,7 +393,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
       runArmorFragments = 0,
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
-      runGachaKeys = 0
+      runGachaKeys = 0,
+      runDefeatedBosses?: Record<string, number>
     ) => {
       if (
         runCoins > 0 ||
@@ -279,9 +404,20 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
         runArmorFragments > 0 ||
         lootedArmors.length > 0 ||
         elapsedSec > 0 ||
-        kills > 0
+        kills > 0 ||
+        (runDefeatedBosses && Object.keys(runDefeatedBosses).length > 0)
       ) {
-        applyRunRewards(runCoins, elapsedSec, kills, runSkulls, runArmorFragments, lootedArmors, runDiamonds, runGachaKeys);
+        applyRunRewards(
+          runCoins,
+          elapsedSec,
+          kills,
+          runSkulls,
+          runArmorFragments,
+          lootedArmors,
+          runDiamonds,
+          runGachaKeys,
+          runDefeatedBosses
+        );
       }
       setScreen('lobby');
     },
@@ -346,6 +482,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
           onDismissCloudError={() => setCloudSyncError(null)}
           onSignOut={user ? handleSignOut : undefined}
           onLinkCloudSignIn={!user ? handleLinkCloudSignIn : undefined}
+          onOpenIntroComic={onOpenIntroComic}
         />
       ) : (
         <GameView
@@ -362,11 +499,36 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({ user, initialCloudS
 };
 
 export default function App() {
+  const [showIntroComic, setShowIntroComic] = useState<boolean>(() => !hasSeenIntroComic());
+
   return (
-    <AuthGate>
-      {({ user, cloudState, accountSession }) => (
-        <AuthenticatedApp user={user} initialCloudState={cloudState} accountSession={accountSession} />
+    <>
+      <AuthGate>
+        {({ user, cloudState, accountSession }) => (
+          <AuthenticatedApp
+            user={user}
+            initialCloudState={cloudState}
+            accountSession={accountSession}
+            onOpenIntroComic={() => setShowIntroComic(true)}
+          />
+        )}
+      </AuthGate>
+
+      {showIntroComic && (
+        <IntroComicModal
+          onSkip={() => {
+            markIntroComicSeenStorage();
+            setShowIntroComic(false);
+          }}
+          onRevealLobby={() => {
+            markIntroComicSeenStorage();
+          }}
+          onComplete={() => {
+            markIntroComicSeenStorage();
+            setShowIntroComic(false);
+          }}
+        />
       )}
-    </AuthGate>
+    </>
   );
 }

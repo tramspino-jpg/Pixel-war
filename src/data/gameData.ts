@@ -33,7 +33,23 @@ import {
 
 export const GACHA_DAILY_LIMIT = 20;
 export const GACHA_DIAMOND_COST = 100;
+export const GACHA_GOLD_COST = 1000;
+export const GACHA_GOLD_MIN_COST = 50;
 export const RISK_FORGE_COST = 100;
+
+export function getGachaGoldCostInfo(coins: number): { percent: number; cost: number } {
+  const safeCoins = Math.max(0, Math.floor(Number.isFinite(coins) ? coins : 0));
+  let percent = 2.0;
+  if (safeCoins >= 1_000_000) {
+    percent = 1.0;
+  } else if (safeCoins > 50_000) {
+    const ratio = (safeCoins - 50_000) / (1_000_000 - 50_000);
+    percent = Math.round((2.0 - ratio * 1.0) * 10) / 10;
+  }
+  const rawCost = Math.round((safeCoins * percent) / 100);
+  const cost = Math.max(GACHA_GOLD_MIN_COST, rawCost);
+  return { percent, cost };
+}
 
 export function getTodayDateKey(): string {
   const d = new Date();
@@ -4352,6 +4368,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
   },
   mossyChestsOpened: 0,
   defeatedBosses: {},
+  dailyQuests: {
+    date: '',
+    progress: {},
+    claimed: {},
+  },
 };
 
 const STORAGE_KEY = 'lands_of_blight_save_v2';
@@ -4606,6 +4627,25 @@ export function loadPersistentState(): PersistentState {
         },
         {}
       ),
+      dailyQuests: (() => {
+        const rawDq = objOrEmpty<{ date?: unknown; progress?: unknown; claimed?: unknown }>(parsed.dailyQuests);
+        const date = typeof rawDq.date === 'string' ? rawDq.date.slice(0, 20) : '';
+        const progress = Object.entries(objOrEmpty<Record<string, unknown>>(rawDq.progress)).reduce<Record<string, number>>(
+          (acc, [k, v]) => {
+            if (typeof v === 'number' && Number.isFinite(v)) acc[k.slice(0, 40)] = Math.max(0, Math.floor(v));
+            return acc;
+          },
+          {}
+        );
+        const claimed = Object.entries(objOrEmpty<Record<string, unknown>>(rawDq.claimed)).reduce<Record<string, boolean>>(
+          (acc, [k, v]) => {
+            if (typeof v === 'boolean') acc[k.slice(0, 40)] = v;
+            return acc;
+          },
+          {}
+        );
+        return { date, progress, claimed };
+      })(),
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {

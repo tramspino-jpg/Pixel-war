@@ -216,7 +216,8 @@ interface GameViewProps {
     runArmorFragments?: number,
     lootedArmors?: BossArmorId[],
     runDiamonds?: number,
-    runGachaKeys?: number
+    runGachaKeys?: number,
+    runDefeatedBosses?: Record<string, number>
   ) => void;
   onExitLobby: (
     runCoins: number,
@@ -226,7 +227,8 @@ interface GameViewProps {
     runArmorFragments?: number,
     lootedArmors?: BossArmorId[],
     runDiamonds?: number,
-    runGachaKeys?: number
+    runGachaKeys?: number,
+    runDefeatedBosses?: Record<string, number>
   ) => void;
   onToggleFullscreen: () => void;
   onToggleSound: () => void;
@@ -310,7 +312,8 @@ export const GameView: React.FC<GameViewProps> = ({
           sess.runArmorFragments,
           sess.lootedArmors,
           finalDiamonds ?? sess.runDiamonds,
-          finalGachaKeys ?? sess.runGachaKeys
+          finalGachaKeys ?? sess.runGachaKeys,
+          sess.defeatedBosses
         );
       }
       setEndModal('gameover');
@@ -2434,7 +2437,8 @@ export const GameView: React.FC<GameViewProps> = ({
                       sessionRef.current.runArmorFragments,
                       sessionRef.current.lootedArmors,
                       sessionRef.current.runDiamonds,
-                      sessionRef.current.runGachaKeys
+                      sessionRef.current.runGachaKeys,
+                      sessionRef.current.defeatedBosses
                     );
                   }
                   initSession();
@@ -2455,7 +2459,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     endModal === 'paused' && sess ? sess.runArmorFragments : 0,
                     endModal === 'paused' && sess ? sess.lootedArmors : [],
                     endModal === 'paused' && sess ? sess.runDiamonds : 0,
-                    endModal === 'paused' && sess ? sess.runGachaKeys : 0
+                    endModal === 'paused' && sess ? sess.runGachaKeys : 0,
+                    endModal === 'paused' && sess ? sess.defeatedBosses : undefined
                   );
                 }}
                 className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#2e383c] text-white font-bold text-sm"

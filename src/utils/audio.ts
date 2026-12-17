@@ -9,6 +9,8 @@ interface AudioPrefs {
   enabled: boolean;
   sfxVolume: number;
   bgmVolume: number;
+  gunshotsVolume: number;
+  uiVolume: number;
 }
 
 function loadAudioPrefs(): AudioPrefs {
@@ -27,13 +29,21 @@ function loadAudioPrefs(): AudioPrefs {
             typeof parsed.bgmVolume === 'number' && Number.isFinite(parsed.bgmVolume)
               ? Math.min(1, Math.max(0, parsed.bgmVolume))
               : 0.6,
+          gunshotsVolume:
+            typeof parsed.gunshotsVolume === 'number' && Number.isFinite(parsed.gunshotsVolume)
+              ? Math.min(1, Math.max(0, parsed.gunshotsVolume))
+              : 0.9,
+          uiVolume:
+            typeof parsed.uiVolume === 'number' && Number.isFinite(parsed.uiVolume)
+              ? Math.min(1, Math.max(0, parsed.uiVolume))
+              : 0.9,
         };
       }
     }
   } catch {
     // ignore storage errors
   }
-  return { enabled: true, sfxVolume: 0.9, bgmVolume: 0.6 };
+  return { enabled: true, sfxVolume: 0.9, bgmVolume: 0.6, gunshotsVolume: 0.9, uiVolume: 0.9 };
 }
 
 class SoundEngine {
@@ -86,12 +96,16 @@ class SoundEngine {
   public enabled = true;
   private sfxVolume = 0.9;
   private bgmVolume = 0.6;
+  private gunshotsVolume = 0.9;
+  private uiVolume = 0.9;
 
   constructor() {
     const prefs = loadAudioPrefs();
     this.enabled = prefs.enabled;
     this.sfxVolume = prefs.sfxVolume;
     this.bgmVolume = prefs.bgmVolume;
+    this.gunshotsVolume = prefs.gunshotsVolume;
+    this.uiVolume = prefs.uiVolume;
     this.bindVisibilityHandler();
   }
 
@@ -104,6 +118,8 @@ class SoundEngine {
             enabled: this.enabled,
             sfxVolume: this.sfxVolume,
             bgmVolume: this.bgmVolume,
+            gunshotsVolume: this.gunshotsVolume,
+            uiVolume: this.uiVolume,
           })
         );
       }
@@ -170,6 +186,24 @@ class SoundEngine {
     if (this.ctx && this.bgmBus) {
       this.bgmBus.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.04);
     }
+  }
+
+  public getGunshotsVolume(): number {
+    return this.gunshotsVolume;
+  }
+
+  public setGunshotsVolume(val: number) {
+    this.gunshotsVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.9));
+    this.savePrefs();
+  }
+
+  public getUiVolume(): number {
+    return this.uiVolume;
+  }
+
+  public setUiVolume(val: number) {
+    this.uiVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.9));
+    this.savePrefs();
   }
 
   public setBgmMode(mode: BgmMode) {
@@ -1224,6 +1258,196 @@ class SoundEngine {
         this.bgmStep += 1;
       }
     }, 45);
+  }
+
+  comicPageFlip(direction: 'next' | 'prev' = 'next') {
+    if (!this.enabled) return;
+    const isNext = direction === 'next';
+    const panStart = isNext ? -0.32 : 0.32;
+    const panEnd = isNext ? 0.32 : -0.32;
+
+    // 1. Finger thumb-lift tick off parchment corner
+    this.tone(isNext ? 480 : 410, 'triangle', 0.028, 0.032, isNext ? 640 : 320, 0, false, 'clean', true, panStart);
+    // 2. Crisp paper brush sweep across stereo field
+    this.noise(
+      0.11,
+      0.048,
+      isNext ? 1550 : 2800,
+      'bandpass',
+      isNext ? 3400 : 1250,
+      0.014,
+      true,
+      'clean',
+      true,
+      panStart * 0.4
+    );
+    this.noise(
+      0.075,
+      0.026,
+      isNext ? 4200 : 2100,
+      'highpass',
+      isNext ? 2400 : 1100,
+      0.045,
+      false,
+      'clean',
+      false,
+      panEnd * 0.5
+    );
+    // 3. Soft vellum page settle thump on opposite side
+    this.filteredTone(isNext ? 290 : 250, 'triangle', 0.07, 0.036, 1300, 380, 0.088, 'clean', true, true, panEnd);
+  }
+
+  comicMysteryWhisper() {
+    if (!this.enabled) return;
+    this.subBassPunch(76, 32, 0.35, 0.16, 0, true);
+    this.noise(0.32, 0.035, 2200, 'bandpass', 4200, 0, true, 'clean', true, -0.25);
+    const notes = [587.33, 698.46, 880, 1174.66];
+    notes.forEach((f, idx) => {
+      this.filteredTone(
+        f,
+        'sine',
+        0.48,
+        0.042,
+        2800,
+        900,
+        0.03 + idx * 0.065,
+        'clean',
+        true,
+        true,
+        (idx - 1.5) * 0.3
+      );
+    });
+  }
+
+  comicSfxPop() {
+    if (!this.enabled) return;
+    this.tone(660, 'triangle', 0.05, 0.05, 1120, 0, false, 'clean', true, -0.18);
+    this.tone(990, 'sine', 0.06, 0.04, 1480, 0.02, true, 'clean', true, 0.18);
+  }
+
+  comicSceneCue(
+    kind:
+      | 'thunder'
+      | 'slash'
+      | 'explosion'
+      | 'magic'
+      | 'roar'
+      | 'mystery'
+      | 'divine'
+      | 'gunfire'
+      | 'forge'
+      | 'jackpot'
+  ) {
+    if (!this.enabled) return;
+    switch (kind) {
+      case 'thunder':
+        this.subBassPunch(92, 22, 0.55, 0.28, 0, true);
+        this.noise(0.18, 0.12, 3200, 'bandpass', 620, 0, true, 'fx', true, -0.3);
+        this.noise(0.55, 0.11, 520, 'lowpass', 120, 0.08, true, 'fx', true, 0.25);
+        break;
+      case 'slash':
+        this.noise(0.13, 0.09, 4400, 'bandpass', 950, 0, true, 'fx', true, -0.35);
+        this.tone(860, 'sawtooth', 0.1, 0.06, 220, 0.01, true, 'fx', true, 0.3);
+        this.filteredTone(1760, 'triangle', 0.18, 0.05, 4200, 1400, 0.03, 'clean', true, true, 0.2);
+        break;
+      case 'explosion':
+        this.subBassPunch(96, 20, 0.45, 0.3, 0, true);
+        this.noise(0.42, 0.14, 1100, 'lowpass', 110, 0.01, true, 'fx', true, 0);
+        this.tone(110, 'sawtooth', 0.26, 0.1, 28, 0, true, 'fx', true, -0.2);
+        break;
+      case 'magic':
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+          this.filteredTone(
+            f,
+            'sine',
+            0.28,
+            0.038,
+            3400,
+            1200,
+            idx * 0.045,
+            'clean',
+            true,
+            true,
+            (idx - 2) * 0.22
+          );
+        });
+        this.noise(0.24, 0.03, 3600, 'bandpass', 5200, 0.02, true, 'clean', false, 0);
+        break;
+      case 'roar':
+        this.subBassPunch(84, 18, 0.52, 0.32, 0, true);
+        this.tone(142, 'sawtooth', 0.44, 0.12, 46, 0, true, 'fx', true, -0.22);
+        this.tone(106, 'square', 0.38, 0.07, 36, 0.04, true, 'fx', true, 0.22);
+        this.noise(0.4, 0.12, 680, 'lowpass', 140, 0.02, true, 'fx', true, 0);
+        break;
+      case 'mystery':
+        this.comicMysteryWhisper();
+        break;
+      case 'divine':
+        this.noise(0.32, 0.032, 4200, 'highpass', 2200, 0, true, 'clean', true, 0);
+        [392, 493.88, 587.33, 783.99, 987.77].forEach((f, idx) => {
+          this.filteredTone(
+            f,
+            'triangle',
+            0.55,
+            0.04,
+            3200,
+            1100,
+            idx * 0.055,
+            'clean',
+            true,
+            true,
+            (idx - 2) * 0.24
+          );
+        });
+        break;
+      case 'gunfire':
+        for (let i = 0; i < 4; i++) {
+          const d = i * 0.065;
+          this.subBassPunch(82, 26, 0.08, 0.14, d, true);
+          this.noise(0.055, 0.09, 2600, 'bandpass', 480, d, true, 'fx', true, i % 2 === 0 ? -0.25 : 0.25);
+        }
+        break;
+      case 'forge':
+        this.subBassPunch(95, 28, 0.22, 0.22, 0, true);
+        this.tone(920, 'triangle', 0.38, 0.085, 890, 0, true, 'clean', true, -0.2);
+        this.tone(1840, 'sine', 0.42, 0.055, 1810, 0.005, true, 'clean', true, 0.25);
+        this.noise(0.24, 0.055, 4200, 'bandpass', 1800, 0.12, true, 'clean', true, 0);
+        break;
+      case 'jackpot':
+        [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f, idx) => {
+          this.tone(f, 'triangle', 0.18, 0.055, f * 1.01, idx * 0.055, true, 'clean', true, (idx - 2) * 0.25);
+        });
+        break;
+    }
+  }
+
+  comicPortalFlash() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.28, 1.35);
+    // Heartbeat pulse + rising portal energy vortex during final page zoom
+    this.subBassPunch(72, 26, 0.45, 0.32, 0, true);
+    this.subBassPunch(88, 30, 0.42, 0.36, 0.32, true);
+    this.tone(175, 'sawtooth', 0.68, 0.055, 780, 0, true, 'fx', true, -0.15);
+    this.filteredTone(350, 'triangle', 0.68, 0.06, 850, 3600, 0.02, 'clean', true, true, 0.15);
+    // Bright radiant white-flash burst & triumphant celestial chord at ~0.64s
+    this.subBassPunch(112, 24, 0.75, 0.44, 0.62, true);
+    this.noise(0.65, 0.11, 3800, 'highpass', 1100, 0.62, true, 'clean', true, 0);
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    chord.forEach((f, idx) => {
+      this.filteredTone(
+        f,
+        'triangle',
+        1.1,
+        0.052,
+        4200,
+        1100,
+        0.64 + idx * 0.022,
+        'clean',
+        true,
+        true,
+        (idx - 2) * 0.25
+      );
+    });
   }
 
   stopBgm() {

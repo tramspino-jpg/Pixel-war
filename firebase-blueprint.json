@@ -345,6 +345,14 @@
           "type": "object",
           "description": "Map of RiskItemKey -> 50% power penalty flag from 2-match Gacha."
         },
+        "defeatedBosses": {
+          "type": "object",
+          "description": "Map of BossVariant -> total defeat count for Codex & Bestiary tracking."
+        },
+        "dailyQuests": {
+          "type": "object",
+          "description": "Daily Quest tracking state (date, progress counters, claimed quest IDs)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

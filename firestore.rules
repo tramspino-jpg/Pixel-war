@@ -142,6 +142,14 @@ service cloud.firestore {
         (!('equippedVehicleSkins' in data) || (data.equippedVehicleSkins is map && data.equippedVehicleSkins.size() <= 30)) &&
         (!('equippedShieldSkins' in data) || (data.equippedShieldSkins is map && data.equippedShieldSkins.size() <= 30)) &&
         (!('equippedGunSkins' in data) || (data.equippedGunSkins is map && data.equippedGunSkins.size() <= 40)) &&
+        (!('defeatedBosses' in data) || (data.defeatedBosses is map && data.defeatedBosses.size() <= 20)) &&
+        (!('dailyQuests' in data) || (
+          data.dailyQuests is map &&
+          data.dailyQuests.size() <= 10 &&
+          (!('date' in data.dailyQuests) || (data.dailyQuests.date is string && data.dailyQuests.date.size() <= 20)) &&
+          (!('progress' in data.dailyQuests) || (data.dailyQuests.progress is map && data.dailyQuests.progress.size() <= 20)) &&
+          (!('claimed' in data.dailyQuests) || (data.dailyQuests.claimed is map && data.dailyQuests.claimed.size() <= 30))
+        )) &&
         data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
         data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
         data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
@@ -189,6 +197,7 @@ service cloud.firestore {
           'unlockedHeroes', 'heroStars',
           'selectedBiomeId', 'biomeMasteryLevels',
           'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled',
+          'defeatedBosses', 'dailyQuests',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -314,7 +323,7 @@ service cloud.firestore {
                 'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
                 'unlockedHeroes', 'heroStars',
                 'selectedBiomeId', 'biomeMasteryLevels',
-                'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'updatedAt'
+                'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'defeatedBosses', 'dailyQuests', 'updatedAt'
               ])
             )
           );

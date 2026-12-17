@@ -6,24 +6,17 @@ import {
   Crosshair,
   Car,
   Skull,
-  Sparkles,
   BookOpen,
-  Info,
   Lock,
-  Unlock,
   Award,
   Flame,
   Zap,
   Swords,
-  Coins,
-  Key,
-  Gem,
   CheckCircle2,
-  ChevronRight,
   TrendingUp,
 } from 'lucide-react';
 import { BossVariant, GunId, HeroId, PersistentState, VehicleId } from '../types/game';
-import { HEROES, GUNS, VEHICLES, getBossArmorForBossVariant, getBossArmorById } from '../data/gameData';
+import { HEROES, GUNS, VEHICLES, getBossArmorForBossVariant } from '../data/gameData';
 import {
   HERO_CODEX_ENTRIES,
   GUN_CODEX_ENTRIES,
@@ -40,7 +33,7 @@ import {
   VehiclePreviewCanvas,
   EnemyPreviewCanvas,
 } from './SpritePreview';
-import { audioEngine } from '../engine/audioEngine';
+import { audioEngine } from '../utils/audio';
 
 type CodexTab = 'heroes' | 'guns' | 'vehicles' | 'bosses';
 type UnlockFilter = 'all' | 'unlocked' | 'locked';
@@ -218,12 +211,12 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               <BookOpen className="w-5 h-5 text-[#ffd43b]" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-arcade text-base sm:text-lg font-bold text-[#ffd43b] tracking-wide">
                   CẨM NANG &amp; BÁCH KHOA QUÁI VẬT
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ffd43b]/20 text-[#ffd43b] border border-[#ffd43b]/40">
-                  CODEX &amp; BESTIARY
+                <span className="text-[11px] font-mono-num uppercase tracking-widest text-[#9cb09e]">
+                  · CODEX &amp; BESTIARY
                 </span>
               </div>
               <p className="text-xs text-[#b7c7b9] mt-0.5">
@@ -238,10 +231,10 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               <Award className="w-4 h-4 text-[#74c0fc]" />
               <div className="flex flex-col">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-[#a6b8a8]">Tiến Trình Khám Phá:</span>
-                  <span className="font-bold text-[#ffd43b]">{completionPercent}%</span>
+                  <span className="text-[#a6b8a8]">Khám Phá:</span>
+                  <span className="font-mono-num font-bold text-[#ffd43b]">{completionPercent}%</span>
                 </div>
-                <div className="w-28 h-1.5 bg-[#25332c] rounded-full overflow-hidden mt-0.5">
+                <div className="w-28 h-1.5 bg-[#25332c] rounded-sm overflow-hidden mt-0.5">
                   <div
                     className="h-full bg-gradient-to-r from-[#51cf66] via-[#ffd43b] to-[#f06595] transition-all duration-500"
                     style={{ width: `${completionPercent}%` }}
@@ -409,8 +402,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               {meta?.name.split(' (')[0] || variant}
                             </span>
                             {variant === 'demon_king' && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#ff1e3c] text-white">
-                                FINAL BOSS
+                              <span className="text-[10px] font-mono-num font-bold text-[#ff6b6b]">
+                                · TRÙM CUỐI
                               </span>
                             )}
                           </div>
@@ -418,9 +411,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             {meta?.title}
                           </div>
                           <div className="flex items-center gap-2 mt-1 text-[10px] text-white/60">
-                            <span>Khu vực: {meta?.domain.split(' · ')[0]}</span>
+                            <span>{meta?.domain.split(' · ')[0]}</span>
                             <span>·</span>
-                            <span className="text-[#ffd43b]">
+                            <span className="text-[#ffd43b] font-mono-num">
                               {'★'.repeat(meta?.dangerRating || 3)}
                             </span>
                           </div>
@@ -430,14 +423,14 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <div className="text-right shrink-0">
                         {defeated ? (
                           <div className="flex flex-col items-end">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30 flex items-center gap-1">
+                            <span className="text-[10px] font-bold text-[#8ce99a] flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
                               <span>ĐÃ THU PHỤC</span>
                             </span>
-                            <span className="text-[10px] text-white/60 mt-1">Hạ: {kills} lần</span>
+                            <span className="text-[10px] font-mono-num text-white/60 mt-0.5">Hạ: {kills} lần</span>
                           </div>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/15 text-[#ff8787] border border-[#ff6b6b]/30 flex items-center gap-1">
+                          <span className="text-[10px] font-bold text-[#ff8787] flex items-center gap-1">
                             <Lock className="w-3 h-3" />
                             <span>CHƯA HẠ</span>
                           </span>
@@ -477,6 +470,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             dir="down"
                             scale={2.2}
                             forgeLv={forgeLv}
+                            skinId={state.equippedSkins?.[h.id] || 'default'}
                             width={56}
                             height={56}
                           />
@@ -492,8 +486,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               {h.name}
                             </span>
                             {stars > 0 && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#ffd43b]/20 text-[#ffd43b] border border-[#ffd43b]/40">
-                                {stars}★
+                              <span className="text-[10px] font-mono-num font-bold text-[#ffd43b]">
+                                · {stars}★
                               </span>
                             )}
                           </div>
@@ -508,13 +502,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
                       <div className="text-right shrink-0">
                         {unlocked ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                            ĐÃ MỞ
-                          </span>
+                          <span className="text-[10px] font-bold text-[#8ce99a]">ĐÃ MỞ</span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/15 text-[#ff8787] border border-[#ff6b6b]/30">
-                            KHÓA
-                          </span>
+                          <span className="text-[10px] font-bold text-[#ff8787]">CHƯA MỞ</span>
                         )}
                       </div>
                     </div>
@@ -549,6 +539,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             gunId={g.id}
                             stars={stars}
                             forgeLv={forgeLv}
+                            skinId={state.equippedGunSkins?.[g.id] || 'default'}
                             scale={2.2}
                             width={56}
                             height={56}
@@ -565,29 +556,25 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               {g.name}
                             </span>
                             {stars > 0 && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#22d3ee]/20 text-[#22d3ee] border border-[#22d3ee]/40">
-                                {stars}★
+                              <span className="text-[10px] font-mono-num font-bold text-[#22d3ee]">
+                                · {stars}★
                               </span>
                             )}
                           </div>
                           <div className="text-[11px] text-[#38bdf8] font-medium truncate mt-0.5">
                             {g.activeSkill.name}
                           </div>
-                          <div className="text-[10px] text-white/60 truncate mt-0.5">
-                            DPS: {GUN_CODEX_ENTRIES[g.id]?.stats.dpsGrade || 'A'} · {g.range}
+                          <div className="text-[10px] font-mono-num text-white/60 truncate mt-0.5">
+                            DPS: {GUN_CODEX_ENTRIES[g.id]?.stats.dpsGrade || 'A'} · {GUN_CODEX_ENTRIES[g.id]?.stats.range || 'Tầm trung'}
                           </div>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         {unlocked ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                            SỞ HỮU
-                          </span>
+                          <span className="text-[10px] font-bold text-[#8ce99a]">SỞ HỮU</span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/15 text-[#ff8787] border border-[#ff6b6b]/30">
-                            KHÓA
-                          </span>
+                          <span className="text-[10px] font-bold text-[#ff8787]">CHƯA MỞ</span>
                         )}
                       </div>
                     </div>
@@ -620,8 +607,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                           <VehiclePreviewCanvas
                             vehicleId={v.id}
                             stars={stars}
+                            forgeLv={state.forgedVehicles?.[v.id] || 0}
+                            skinId={state.equippedVehicleSkins?.[v.id] || 'default'}
                             scale={1.8}
-                            facingX={1}
                             dir="right"
                             width={56}
                             height={56}
@@ -638,29 +626,25 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                               {v.name}
                             </span>
                             {stars > 0 && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/40">
-                                {stars}★
+                              <span className="text-[10px] font-mono-num font-bold text-[#8ce99a]">
+                                · {stars}★
                               </span>
                             )}
                           </div>
                           <div className="text-[11px] text-[#69db7c] font-medium truncate mt-0.5">
                             {v.specialSkill.name}
                           </div>
-                          <div className="text-[10px] text-white/60 truncate mt-0.5">
-                            Tốc độ: {v.speed} · Giáp: {v.armor}
+                          <div className="text-[10px] font-mono-num text-white/60 truncate mt-0.5">
+                            Tốc độ: +{v.speedBonus} · HP: +{v.hpBonus}
                           </div>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         {unlocked ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                            SỞ HỮU
-                          </span>
+                          <span className="text-[10px] font-bold text-[#8ce99a]">SỞ HỮU</span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/15 text-[#ff8787] border border-[#ff6b6b]/30">
-                            KHÓA
-                          </span>
+                          <span className="text-[10px] font-bold text-[#ff8787]">CHƯA MỞ</span>
                         )}
                       </div>
                     </div>
@@ -680,7 +664,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   <div className="w-28 h-28 rounded-xl bg-black/70 border border-[#ff4d4f]/40 flex items-center justify-center shrink-0 shadow-[0_0_24px_rgba(255,77,79,0.25)] relative overflow-hidden">
                     <EnemyPreviewCanvas archetype="boss" bossVariant={selectedBossVariant} width={112} height={112} />
                     {!isBossDefeated(selectedBossVariant) && (
-                      <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-black/80 text-[10px] text-white/70 border border-white/20">
+                      <div className="absolute inset-x-0 bottom-0 bg-black/80 py-0.5 text-center text-[10px] font-bold text-white/75 border-t border-white/15">
                         Chưa thu phục
                       </div>
                     )}
@@ -690,8 +674,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <h3 className="font-arcade text-base sm:text-lg font-bold text-white">
                         {currentBossCodex.name}
                       </h3>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff1e3c]/25 text-[#ff8787] border border-[#ff1e3c]/40">
-                        NGUY HIỂM: {'★'.repeat(currentBossCodex.dangerRating)}
+                      <span className="text-[11px] font-mono-num font-bold text-[#ff8787]">
+                        · NGUY HIỂM {'★'.repeat(currentBossCodex.dangerRating)}
                       </span>
                     </div>
                     <div className="text-xs font-semibold text-[#ffd43b] mt-0.5">
@@ -700,7 +684,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     <div className="text-[11px] text-[#b7c7b9] mt-1.5 flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                       <span>Lãnh Địa: {currentBossCodex.domain}</span>
                       <span>·</span>
-                      <span className="text-[#8ce99a]">
+                      <span className="text-[#8ce99a] font-mono-num">
                         Hạ gục: {getBossKillCount(selectedBossVariant)} lần
                       </span>
                     </div>
@@ -772,7 +756,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                             {mech.desc}
                           </div>
                         </div>
-                        <span className="self-start sm:self-auto px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff1e3c]/20 text-[#ff8787] border border-[#ff1e3c]/30 whitespace-nowrap">
+                        <span className="self-start sm:self-auto text-[10px] font-mono-num font-bold text-[#ff8787] whitespace-nowrap">
                           {mech.phase}
                         </span>
                       </div>
@@ -839,6 +823,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       dir="down"
                       scale={3.2}
                       forgeLv={state.forgedHeroes?.[currentHero.id] || 0}
+                      skinId={state.equippedSkins?.[currentHero.id] || 'default'}
                       width={112}
                       height={112}
                     />
@@ -848,15 +833,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <h3 className="font-arcade text-base sm:text-lg font-bold text-white">
                         {currentHero.name}
                       </h3>
-                      {isHeroUnlocked(currentHero.id) ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                          ĐÃ MỞ KHÓA
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/20 text-[#ff8787] border border-[#ff6b6b]/30">
-                          CHƯA MỞ KHÓA
-                        </span>
-                      )}
+                      <span className={`text-[11px] font-bold ${isHeroUnlocked(currentHero.id) ? 'text-[#8ce99a]' : 'text-[#ff8787]'}`}>
+                        · {isHeroUnlocked(currentHero.id) ? 'ĐÃ MỞ KHÓA' : 'CHƯA MỞ KHÓA'}
+                      </span>
                     </div>
                     <div className="text-xs font-semibold text-[#ffd43b] mt-0.5">
                       {currentHero.title}
@@ -927,6 +906,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       gunId={currentGun.id}
                       stars={state.gunStars?.[currentGun.id] || 0}
                       forgeLv={state.forgedGuns?.[currentGun.id] || 0}
+                      skinId={state.equippedGunSkins?.[currentGun.id] || 'default'}
                       scale={3.0}
                       width={112}
                       height={112}
@@ -937,15 +917,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <h3 className="font-arcade text-base sm:text-lg font-bold text-white">
                         {currentGun.name}
                       </h3>
-                      {isGunUnlocked(currentGun.id) ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                          ĐÃ SỞ HỮU
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/20 text-[#ff8787] border border-[#ff6b6b]/30">
-                          CHƯA MỞ
-                        </span>
-                      )}
+                      <span className={`text-[11px] font-bold ${isGunUnlocked(currentGun.id) ? 'text-[#8ce99a]' : 'text-[#ff8787]'}`}>
+                        · {isGunUnlocked(currentGun.id) ? 'ĐÃ SỞ HỮU' : 'CHƯA MỞ'}
+                      </span>
                     </div>
                     <div className="text-xs font-semibold text-[#38bdf8] mt-0.5">
                       {currentGunCodex.category} · Cỡ đạn: {currentGunCodex.caliber}
@@ -976,37 +950,37 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Sát Thương / Viên</div>
-                      <div className="text-xs font-bold text-[#ff6b6b] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ff6b6b] mt-0.5">
                         {currentGunCodex.stats.damagePerBullet}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Tốc Độ Xả Đạn</div>
-                      <div className="text-xs font-bold text-[#ffd43b] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ffd43b] mt-0.5">
                         {currentGunCodex.stats.fireRate}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Đánh Giá DPS</div>
-                      <div className="text-xs font-bold text-[#51cf66] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#51cf66] mt-0.5">
                         Cấp {currentGunCodex.stats.dpsGrade}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Tầm Bắn</div>
-                      <div className="text-xs font-bold text-[#74c0fc] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#74c0fc] mt-0.5">
                         {currentGunCodex.stats.range}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Độ Tản Đạn</div>
-                      <div className="text-xs font-bold text-[#a855f7] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#a855f7] mt-0.5">
                         {currentGunCodex.stats.spread}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Khả Năng Xuyên</div>
-                      <div className="text-xs font-bold text-[#ffa94d] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ffa94d] mt-0.5">
                         {currentGunCodex.stats.pierce}
                       </div>
                     </div>
@@ -1032,25 +1006,25 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Cửa Hàng Vàng</div>
-                      <div className="text-xs font-bold text-[#ffd43b] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ffd43b] mt-0.5">
                         {currentGunCodex.dropRates.shopCost}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Gacha Kim Cương</div>
-                      <div className="text-xs font-bold text-[#22d3ee] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#22d3ee] mt-0.5">
                         {currentGunCodex.dropRates.diamondGachaRate}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Rương Rêu Phong</div>
-                      <div className="text-xs font-bold text-[#8ce99a] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#8ce99a] mt-0.5">
                         {currentGunCodex.dropRates.mossyChestRate}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Rương Thần Boss</div>
-                      <div className="text-xs font-bold text-[#f06595] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#f06595] mt-0.5">
                         {currentGunCodex.dropRates.bossChestRate}
                       </div>
                     </div>
@@ -1067,8 +1041,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     <VehiclePreviewCanvas
                       vehicleId={currentVehicle.id}
                       stars={state.vehicleStars?.[currentVehicle.id] || 0}
+                      forgeLv={state.forgedVehicles?.[currentVehicle.id] || 0}
+                      skinId={state.equippedVehicleSkins?.[currentVehicle.id] || 'default'}
                       scale={2.6}
-                      facingX={1}
                       dir="right"
                       width={112}
                       height={112}
@@ -1079,15 +1054,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                       <h3 className="font-arcade text-base sm:text-lg font-bold text-white">
                         {currentVehicle.name}
                       </h3>
-                      {isVehicleUnlocked(currentVehicle.id) ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#51cf66]/20 text-[#8ce99a] border border-[#51cf66]/30">
-                          ĐÃ SỞ HỮU
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#ff6b6b]/20 text-[#ff8787] border border-[#ff6b6b]/30">
-                          CHƯA MỞ
-                        </span>
-                      )}
+                      <span className={`text-[11px] font-bold ${isVehicleUnlocked(currentVehicle.id) ? 'text-[#8ce99a]' : 'text-[#ff8787]'}`}>
+                        · {isVehicleUnlocked(currentVehicle.id) ? 'ĐÃ SỞ HỮU' : 'CHƯA MỞ'}
+                      </span>
                     </div>
                     <div className="text-xs font-semibold text-[#69db7c] mt-0.5">
                       {currentVehicleCodex.category} · {currentVehicleCodex.engineSpecs}
@@ -1118,25 +1087,25 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Giảm Sát Thương</div>
-                      <div className="text-xs font-bold text-[#51cf66] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#51cf66] mt-0.5">
                         {currentVehicleCodex.stats.armorReduction}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Sát Thương Húc Quái</div>
-                      <div className="text-xs font-bold text-[#ff6b6b] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ff6b6b] mt-0.5">
                         {currentVehicleCodex.stats.ramDamage}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Tốc Độ Tối Đa</div>
-                      <div className="text-xs font-bold text-[#ffd43b] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#ffd43b] mt-0.5">
                         {currentVehicleCodex.stats.topSpeed}
                       </div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10">
                       <div className="text-[10px] text-white/50">Độ Bền Vỏ Xe</div>
-                      <div className="text-xs font-bold text-[#74c0fc] mt-0.5">
+                      <div className="text-xs font-mono-num font-bold text-[#74c0fc] mt-0.5">
                         Hạng {currentVehicleCodex.stats.durabilityGrade}
                       </div>
                     </div>
