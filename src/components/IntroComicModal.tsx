@@ -28,10 +28,10 @@ const TOTAL_PAGES = INTRO_COMIC_PAGES.length; // 20
 const AUTO_READ_MS = 6000;
 
 const BUBBLE_POS_CLASS: Record<'top-left' | 'top-right' | 'bottom-left' | 'bottom-right', string> = {
-  'top-left': 'top-8 left-2.5',
-  'top-right': 'top-8 right-2.5',
-  'bottom-left': 'bottom-3 left-2.5',
-  'bottom-right': 'bottom-3 right-2.5',
+  'top-left': 'top-1.5 left-1.5',
+  'top-right': 'top-1.5 right-1.5',
+  'bottom-left': 'bottom-1.5 left-1.5',
+  'bottom-right': 'bottom-1.5 right-1.5',
 };
 
 const BUBBLE_TONE_CLASS: Record<'hero' | 'dark' | 'divine' | 'mystery' | 'comedy', string> = {
@@ -241,8 +241,8 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
           <span className="pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t-[3px] border-l-[3px] border-[#0a0d14] z-20" />
           <span className="pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-[3px] border-r-[3px] border-[#0a0d14] z-20" />
 
-          {/* Artwork Area */}
-          <div className="relative flex-1 min-h-[126px] sm:min-h-[146px] overflow-hidden">
+          {/* Artwork Area — larger aspect ratio on small screens so heroes & bosses never feel cramped */}
+          <div className="relative w-full aspect-[5/3] min-h-[212px] sm:min-h-[238px] flex-1 overflow-hidden">
             <ComicPanelCanvas
               scene={panel.scene}
               zoomBoosting={finaleStage !== 'idle' && isPortal}
@@ -250,7 +250,7 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
 
             {/* Scene Location / Timestamp Stamp */}
             {panel.sceneTag && (
-              <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 bg-[#0b0e14]/92 border border-[#d6c7a5]/70 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-mono-num font-bold tracking-wider text-[#fde68a] shadow-[2px_2px_0_#000]">
+              <div className="pointer-events-none absolute top-1 left-1 z-10 bg-[#0b0e14]/92 border border-[#d6c7a5]/70 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-mono-num font-bold tracking-wider text-[#fde68a] shadow-[2px_2px_0_#000]">
                 {panel.sceneTag}
               </div>
             )}
@@ -261,7 +261,7 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
                 type="button"
                 onClick={() => handleTriggerPanelSfx(panel)}
                 title="Nhấn để phát lại hiệu ứng âm thanh"
-                className={`comic-sfx-pop absolute top-1.5 right-2.5 z-20 font-arcade font-black text-sm sm:text-lg tracking-wider italic select-none cursor-pointer transition-transform hover:scale-110 active:scale-95 ${
+                className={`comic-sfx-pop absolute top-1.5 right-2 z-20 font-arcade font-black text-xs sm:text-base tracking-wider italic select-none cursor-pointer transition-transform hover:scale-110 active:scale-95 ${
                   pulsingSfxId === panel.id ? 'scale-125' : ''
                 }`}
                 style={{
@@ -275,28 +275,33 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
               </button>
             )}
 
-            {/* Speech / Lore Balloons with Comic Pointer Tails */}
+            {/* Desktop Speech / Lore Balloons docked neatly in outer corners */}
             {panel.bubbles?.map((b, bIdx) => {
               const tone = b.tone || 'hero';
               const toneCls = BUBBLE_TONE_CLASS[tone];
-              const posCls = BUBBLE_POS_CLASS[b.position];
               const isRight = b.position.endsWith('right');
               const isTop = b.position.startsWith('top');
+              const posCls =
+                isTop && (panel.sceneTag || panel.sfx)
+                  ? isRight
+                    ? 'top-7 right-1.5'
+                    : 'top-7 left-1.5'
+                  : BUBBLE_POS_CLASS[b.position];
               return (
                 <div
                   key={`${panel.id}_b_${bIdx}`}
-                  className={`pointer-events-none absolute ${posCls} z-10 max-w-[82%] sm:max-w-[70%] border-[2px] px-2 py-1 shadow-[3px_3px_0_rgba(0,0,0,0.88)] ${toneCls}`}
+                  className={`hidden md:block pointer-events-none absolute ${posCls} z-10 max-w-[54%] border-[2px] px-2 py-0.5 shadow-[3px_3px_0_rgba(0,0,0,0.88)] ${toneCls}`}
                 >
-                  <div className="text-[9px] font-arcade font-bold uppercase tracking-wide opacity-80 leading-tight mb-0.5">
+                  <div className="text-[8px] font-arcade font-bold uppercase tracking-wide opacity-80 leading-tight">
                     {b.speaker}
                   </div>
-                  <p className="text-[10px] sm:text-[11px] font-semibold leading-snug">{b.text}</p>
+                  <p className="text-[10px] font-semibold leading-snug">{b.text}</p>
                   <svg
-                    width="12"
-                    height="9"
+                    width="11"
+                    height="8"
                     viewBox="0 0 14 10"
-                    className={`absolute ${isTop ? '-bottom-[9px]' : '-top-[9px] rotate-180'} ${
-                      isRight ? 'right-3.5' : 'left-3.5'
+                    className={`absolute ${isTop ? '-bottom-[8px]' : '-top-[8px] rotate-180'} ${
+                      isRight ? 'right-3' : 'left-3'
                     }`}
                   >
                     <polygon
@@ -322,9 +327,30 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
             )}
           </div>
 
+          {/* Mobile / Small-Screen Speech Dialogue Strip below artwork so characters are 100% uncovered */}
+          {panel.bubbles && panel.bubbles.length > 0 && (
+            <div className="md:hidden flex flex-col gap-1.5 bg-[#0f131b] border-t-[2px] border-[#090b0f] px-2.5 py-2">
+              {panel.bubbles.map((b, bIdx) => {
+                const tone = b.tone || 'hero';
+                const toneCls = BUBBLE_TONE_CLASS[tone];
+                return (
+                  <div
+                    key={`${panel.id}_mb_${bIdx}`}
+                    className={`border-[1.5px] px-2.5 py-1 shadow-[2px_2px_0_rgba(0,0,0,0.85)] ${toneCls}`}
+                  >
+                    <span className="font-arcade text-[9px] font-bold uppercase tracking-wide opacity-85 mr-1.5">
+                      {b.speaker}:
+                    </span>
+                    <span className="text-[11px] font-semibold leading-snug">{b.text}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Authentic Parchment Comic Narrator Box */}
           <div
-            className="relative border-t-[2.5px] border-[#090b0f] px-3 py-1.5 text-[11px] sm:text-xs font-semibold leading-snug text-[#15120e]"
+            className="relative border-t-[2.5px] border-[#090b0f] px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold leading-snug text-[#15120e]"
             style={{
               background: 'linear-gradient(180deg, #fef5d4 0%, #f3e2af 100%)',
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.85)',
@@ -387,7 +413,7 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
     if (page.layout === 'hero-top' && panels.length >= 3) {
       return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 h-full">
-          {renderPanel(panels[0], 0, 'md:col-span-2 min-h-[195px]')}
+          {renderPanel(panels[0], 0, 'md:col-span-2 min-h-[240px] sm:min-h-[260px]')}
           {renderPanel(panels[1], 1)}
           {renderPanel(panels[2], 2)}
         </div>
@@ -405,8 +431,8 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
     if (page.layout === 'climax-spread' && panels.length >= 2) {
       return (
         <div className="grid grid-cols-1 gap-3 h-full">
-          {renderPanel(panels[0], 0, 'min-h-[175px]')}
-          {renderPanel(panels[1], 1, 'min-h-[215px]')}
+          {renderPanel(panels[0], 0, 'min-h-[230px] sm:min-h-[250px]')}
+          {renderPanel(panels[1], 1, 'min-h-[255px] sm:min-h-[275px]')}
         </div>
       );
     }
@@ -550,9 +576,9 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
           </header>
 
           {/* Center Tactile Physical Graphic-Novel Book Stage */}
-          <main className="relative flex-1 overflow-y-auto custom-scroll px-3 sm:px-7 py-3 sm:py-5 flex flex-col">
+          <main className="relative flex-1 overflow-y-auto custom-scroll px-1 sm:px-6 py-2 sm:py-4 flex flex-col">
             <div
-              className="relative w-full max-w-[1160px] my-auto mx-auto will-change-transform"
+              className="relative w-full max-w-[1180px] my-auto mx-auto will-change-transform"
               style={{
                 transformOrigin: isLastPage ? '50% 68%' : '50% 50%',
                 transform:
@@ -566,7 +592,7 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
               }}
             >
               {/* Outer Dark Leather Hardcover Backing with Brass Corner Clasps */}
-              <div className="relative bg-[#1d1410] border-[2.5px] border-[#4b3826] p-2 sm:p-3 shadow-[0_28px_80px_rgba(0,0,0,0.94),0_0_40px_rgba(255,180,60,0.08)]">
+              <div className="relative bg-[#1d1410] border-[2.5px] border-[#4b3826] p-1 sm:p-3 shadow-[0_28px_80px_rgba(0,0,0,0.94),0_0_40px_rgba(255,180,60,0.08)]">
                 {/* Crimson Satin Bookmark Ribbon Peek */}
                 <div
                   aria-hidden="true"
@@ -580,12 +606,12 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
                 <span className="pointer-events-none absolute bottom-1 right-1 w-4 h-4 border-b-[3px] border-r-[3px] border-[#d4a347] z-30" />
 
                 {/* Layered Physical Paper Stack Depth (Underneath Page Edges) */}
-                <div className="relative bg-[#9f8f70] pb-[4px] pr-[4px] pl-[2px] border border-[#5e513b]">
-                  <div className="relative bg-[#c9ba9b] pb-[4px] pr-[4px] pl-[2px] border border-[#7c6d52]">
+                <div className="relative bg-[#9f8f70] pb-[3px] pr-[3px] pl-[1px] sm:pb-[4px] sm:pr-[4px] sm:pl-[2px] border border-[#5e513b]">
+                  <div className="relative bg-[#c9ba9b] pb-[3px] pr-[3px] pl-[1px] sm:pb-[4px] sm:pr-[4px] sm:pl-[2px] border border-[#7c6d52]">
                     {/* Animated 3D Page Leaf Wrapper */}
                     <div
                       key={`leaf_${page.pageNumber}_${turnVersion}`}
-                      className={`relative border-[2px] border-[#261f16] p-3 sm:p-5 overflow-hidden ${
+                      className={`relative border-[2px] border-[#261f16] p-1.5 sm:p-5 overflow-hidden ${
                         turnVersion > 0
                           ? turnDir === 'next'
                             ? 'comic-turn-next'

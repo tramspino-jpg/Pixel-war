@@ -1,9 +1,11 @@
 import {
+  BOSS_SKILL_POOLS,
   DARK_SMOKE_COLORS,
   getAttachmentComputedStats,
   getBiomeById,
   getBossArmorById,
   getBossArmorForBossVariant,
+  getDifficultyById,
   getEquippedGunStats,
   getEquippedMeleeId,
   getEquippedShieldStats,
@@ -19,6 +21,7 @@ import {
   getVehicleAttachmentById,
   getVehicleAuxGunById,
   getVehicleGunSlots,
+  getVehiclePlateStats,
   getVehicleThreeSkills,
   hasRiskBonusSkill,
   HERO_DEFAULT_WEAPONS,
@@ -26,6 +29,7 @@ import {
   rollSkillPerk,
   SKILL_POOL,
   SKILL_STAR_TIERS,
+  VEHICLE_ARMOR_PLATES,
 } from '../data/gameData';
 import {
   AllySkullMinion,
@@ -33,6 +37,8 @@ import {
   BiomeTerrainFeature,
   BossPatternType,
   BossVariant,
+  DifficultyId,
+  EarthWallEntity,
   EnemyArchetype,
   EnemyEntity,
   FacingDir,
@@ -46,13 +52,18 @@ import {
   SkillOffer,
   SkillStarTier,
   SkullCommandMode,
+  TentacleStrikeEntity,
+  VehicleArmorPlateRuntime,
+  VehicleArmorPlateSlot,
   WeaponStance,
 } from '../types/game';
 import { audioEngine } from '../utils/audio';
 import {
   drawArmorFragmentPickup,
+  drawBiomeTerrainFeature,
   drawBossArmorPickup,
   drawDiamondPickup,
+  drawEarthWall,
   drawEnemySprite,
   drawGachaKeyPickup,
   drawGunSprite,
@@ -65,7 +76,9 @@ import {
   drawSkullPickup,
   drawSpikeWall,
   drawSwordSlashEffect,
+  drawTentacleStrike,
   drawTombstone,
+  drawVehicleArmorPlatesOverlay,
   drawVehicleAttachmentsOverlay,
   drawVehicleAuxTurret,
   drawVehicleSprite,
@@ -195,6 +208,7 @@ function getFrameStatsCache(session: GameSession, persist: PersistentState): Fra
   const iceCritBonus = session.biomeId === 'ice' && biomeMastery > 0 ? Math.min(0.14, biomeMastery * 0.025) : 0;
   const rageAltarMult = dmgBoostActive ? 1.5 : 1;
   const tankHatchHeroDmgMult = vehStats.veh.isTank && tankHatchOpen ? 1.25 : 1;
+  const specialtyDmgMult = p.inSpecialtyBiome ? 1.65 : 1;
 
   const rawBase =
     p.baseDmg *
@@ -208,8 +222,9 @@ function getFrameStatsCache(session: GameSession, persist: PersistentState): Fra
     infernoHeatDmgBonus *
     rageAltarMult *
     tankHatchHeroDmgMult *
+    specialtyDmgMult *
     p.starDmgMult;
-  const critChance = Math.min(0.95, p.critChance + iceCritBonus);
+  const critChance = Math.min(0.95, p.critChance + iceCritBonus + (p.inSpecialtyBiome ? 0.1 : 0));
 
   const next: FrameStatsCache = {
     elapsed: session.elapsed,
@@ -523,26 +538,56 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
   const gunStats = getEquippedGunStats(persist);
   const heroCfg = computed.base;
   const biomeId: BiomeId = persist.selectedBiomeId || 'inferno';
+  const difficulty: DifficultyId = persist.difficulty || 'normal';
+  const inSpecialtyBiome = heroCfg.specialtyBiomeId === biomeId;
+  const startMaxHp = inSpecialtyBiome ? Math.round(computed.maxHp * 1.5) : computed.maxHp;
+
+  const plateSlots: VehicleArmorPlateSlot[] = ['front', 'rear', 'wheels', 'undercarriage', 'hull'];
+  const vehiclePlatesHp = {} as Record<VehicleArmorPlateSlot, VehicleArmorPlateRuntime>;
+  for (const sl of plateSlots) {
+    const pStats = getVehiclePlateStats(persist, sl);
+    const hasEquipped = !!(persist.unlockedVehicleArmorPlates?.[sl] && persist.equippedVehicleArmorPlates?.[sl]);
+    vehiclePlatesHp[sl] = {
+      slot: sl,
+      hp: hasEquipped ? pStats.maxHp : 0,
+      maxHp: pStats.maxHp,
+      broken: !hasEquipped,
+      hitFlash: 0,
+      equipped: hasEquipped,
+    };
+  }
 
   const initialFeatures: BiomeTerrainFeature[] = [];
   let fId = 1;
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI * 2) / 6 + Math.random() * 0.4;
-    const dist = 170 + Math.random() * 240;
+  for (let i = 0; i < 7; i++) {
+    const a = (i * Math.PI * 2) / 7 + Math.random() * 0.4;
+    const dist = 175 + Math.random() * 260;
     const isGood = i % 2 === 1;
     const kind: BiomeTerrainFeature['kind'] =
       biomeId === 'inferno'
         ? isGood
           ? 'fire_crystal'
+          : i === 2
+          ? 'flame_zone'
           : 'lava_pool'
         : biomeId === 'ice'
         ? isGood
           ? 'ice_crystal'
+          : i === 0
+          ? 'ice_water_pit'
+          : i === 2
+          ? 'deep_snow'
           : 'blizzard_zone'
         : biomeId === 'ocean'
         ? isGood
           ? 'pearl_bubble'
           : 'whirlpool'
+        : biomeId === 'abyss_sanctum'
+        ? isGood
+          ? 'rage_altar'
+          : i === 0
+          ? 'boss_buff_dmg'
+          : 'lava_pool'
         : isGood
         ? 'desert_oasis'
         : 'quicksand';
@@ -550,10 +595,10 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
       id: fId++,
       x: Math.cos(a) * dist,
       y: Math.sin(a) * dist,
-      radius: isGood ? 28 : 54,
+      radius: isGood ? 30 : kind === 'deep_snow' || kind === 'flame_zone' ? 62 : 54,
       kind,
-      life: 24,
-      maxLife: 24,
+      life: 28,
+      maxLife: 28,
       tickTimer: 0.25,
       phase: Math.random() * Math.PI * 2,
     });
@@ -583,6 +628,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
   return {
     heroId,
     biomeId,
+    difficulty,
     elapsed: 0,
     wave: 1,
     kills: 0,
@@ -598,6 +644,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     runSkulls: 0,
     runArmorFragments: 0,
     lootedArmors: [],
+    lootedVehiclePlates: [],
     paused: false,
     choosingSkill: false,
     gameOver: false,
@@ -606,7 +653,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     dyingTimer: 0,
     deathBurstDone: false,
     spawnTimer: 0.12,
-    bossTimer: 16.0,
+    bossTimer: 16.0 * getDifficultyById(difficulty).bossTimerMult,
     bossSpawnCount: 0,
     lastDemonKingWave: 0,
     attackTimer: 0,
@@ -626,7 +673,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     nextEnemyId: 1,
     screenShake: 0,
     biomeFeatures: initialFeatures,
-    biomeFeatureTimer: 2.8,
+    biomeFeatureTimer: 2.6,
     biomeCurrentAngle: Math.random() * Math.PI * 2,
     desertWindGustTimer: 2.4,
     desertWindPhase: 0,
@@ -636,6 +683,9 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     dashAfterimages: [],
     shockwaves: [],
     spikeWalls: [],
+    earthWalls: [],
+    tentacleStrikes: [],
+    vehiclePlatesHp,
     cuteChicks: [],
     hawks: [],
     shadowClones: [],
@@ -707,9 +757,9 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
       facingDir: 'right',
       aimAngle: 0,
       armorPct: computed.armorPct,
-      radius: 17,
-      hp: computed.maxHp,
-      maxHp: computed.maxHp,
+      radius: 21,
+      hp: startMaxHp,
+      maxHp: startMaxHp,
       level: 1,
       exp: 0,
       expToNext: 45,
@@ -718,7 +768,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
       critChance: computed.critChance,
       perLevelDmgBonus: computed.perLevelDmgBonus,
       expGainMult: computed.expMult,
-      pickupRadius: 72,
+      pickupRadius: 76,
       invulnTimer: 0,
       shieldTimer: 0,
       fireRateBoostTimer: 0,
@@ -774,6 +824,14 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
       tankCannonTimer: 0,
       tankCannonStep: 0,
       tankFortressTimer: 0,
+      freezeGauge: 0,
+      frozenTimer: 0,
+      burnTimer: 0,
+      poisonTimer: 0,
+      poisonDps: 0,
+      inSpecialtyBiome,
+      specialtySkillCd: inSpecialtyBiome ? 1.5 : 0,
+      specialtySkillMaxCd: inSpecialtyBiome ? 4.8 : 8.0,
     },
     enemies: [],
     projectiles: [],
@@ -798,6 +856,9 @@ export function toggleCameraViewMode(session: GameSession): 'topdown' | 'charact
 function getEffectiveBiomeMastery(session: GameSession, persist: PersistentState): number {
   const p = session.player;
   const lobbyLv = persist.biomeMasteryLevels?.[session.biomeId] || 0;
+  if (session.biomeId === 'abyss_sanctum') {
+    return Math.min(8, lobbyLv + (p.inSpecialtyBiome ? 3 : 0));
+  }
   const runSkillId =
     session.biomeId === 'inferno'
       ? 'biome_inferno_boots'
@@ -832,6 +893,7 @@ function damageEnemy(
   cb: EngineCallbacks
 ) {
   if (!enemy || enemy.hp <= 0) return;
+  if (enemy.isBoss && (enemy.bossPortalTimer || 0) > 0) return;
 
   const p = session.player;
   let finalDmg = dmg;
@@ -970,34 +1032,49 @@ function damageEnemy(
   }
 
   if (enemy.hp <= 0) {
-    // Mạng 2: Quỷ Vương hoặc Boss Lv 30+ biến hình Hắc Ám, thanh máu ĐEN TUYỀN, trâu vượt trội & cuồng loạn sát thương gấp bội!
+    // Mạng 2: Boss bước qua Cổng Không Gian, khoác Giáp Level 2 & tiến hóa cực mạnh!
     if (enemy.isBoss && enemy.bossHasSecondLife && (enemy.bossLife || 1) === 1) {
       const isDemonKing = enemy.bossVariant === 'demon_king';
       enemy.bossLife = 2;
+      enemy.bossPortalTimer = 1.65;
+      enemy.bossLevel2Armor = true;
       const initHp = enemy.bossInitialMaxHp || enemy.maxHp;
-      enemy.maxHp = Math.round(initHp * (isDemonKing ? 2.65 : 2.0));
+      enemy.maxHp = Math.round(initHp * (isDemonKing ? 2.65 : 2.1));
       enemy.hp = enemy.maxHp;
       enemy.speed = Math.round(enemy.speed * (isDemonKing ? 1.56 : 1.42));
-      enemy.dmg = Math.round(enemy.dmg * (isDemonKing ? 2.35 : 1.55));
-      enemy.bossArmorPct = Math.max(enemy.bossArmorPct || 0, isDemonKing ? 0.56 : 0.26);
+      enemy.dmg = Math.round(enemy.dmg * (isDemonKing ? 2.1 : 1.52));
+      enemy.bossArmorPct = Math.max(enemy.bossArmorPct || 0, isDemonKing ? 0.56 : 0.3);
       if (isDemonKing) {
-        enemy.radius = Math.max(enemy.radius, 52);
+        enemy.radius = Math.max(enemy.radius, 56);
         enemy.bossFrenzyDashCount = 3;
       }
       enemy.bossPlates = isDemonKing ? 16 : 12;
       enemy.bossShieldTimer = isDemonKing ? 2.1 : 1.65;
       enemy.stunTimer = 0;
       enemy.slowTimer = 0;
-      enemy.skillCd = isDemonKing ? 0.05 : 0.12;
+      enemy.skillCd = isDemonKing ? 0.08 : 0.14;
       enemy.telegraphTimer = 0;
-      enemy.bossChaosFireTimer = isDemonKing ? 0.04 : 0.08;
-      enemy.bossChaosDashCd = isDemonKing ? 0.28 : 0.55;
+      enemy.bossChaosFireTimer = isDemonKing ? 0.05 : 0.09;
+      enemy.bossChaosDashCd = isDemonKing ? 0.32 : 0.55;
       enemy.bossReviveTimer = isDemonKing ? 2.2 : 1.8;
       enemy.bossName = isDemonKing
-        ? '☠️ QUỶ VƯƠNG TỐI THƯỢNG [HẮC ÁM]'
-        : `☠️ ${enemy.bossName || 'BOSS'} [MẠNG 2]`;
+        ? '☠️ QUỶ VƯƠNG TỐI THƯỢNG [GIÁP LV.2]'
+        : `🌀 ${enemy.bossName || 'BOSS'} [GIÁP LEVEL 2]`;
+      session.voidPortals.push({
+        id: session.nextEnemyId++,
+        x: enemy.x,
+        y: enemy.y,
+        radius: Math.max(54, enemy.radius + 14),
+        life: 1.8,
+        maxLife: 1.8,
+        kind: 'boss',
+        spawnedBoss: true,
+        color: '#a855f7',
+        phase: 0,
+        angle: 0,
+      });
       audioEngine.bossPhase2Alarm();
-      session.screenShake = Math.max(session.screenShake, isDemonKing ? 34 : 26);
+      session.screenShake = Math.max(session.screenShake, isDemonKing ? 32 : 24);
       session.shockwaves.push(
         { x: enemy.x, y: enemy.y, radius: 22, maxRadius: isDemonKing ? 540 : 420, life: 0.7, maxLife: 0.7, color: '#0b090e', lineWidth: 13 },
         { x: enemy.x, y: enemy.y, radius: 16, maxRadius: isDemonKing ? 420 : 340, life: 0.56, maxLife: 0.56, color: '#ff1e3c', lineWidth: 9 },
@@ -1021,15 +1098,15 @@ function damageEnemy(
       session.floatingTexts.push({
         x: enemy.x,
         y: enemy.y - enemy.radius - 34,
-        text: isDemonKing ? '☠️ THỨC TỈNH QUỶ VƯƠNG · MẠNG 2 HẮC ÁM!' : '☠️ MẠNG 2 · HẮC ÁM x2 TRÂU!',
-        color: '#ff2a4b',
+        text: isDemonKing ? '🌀 QUỶ VƯƠNG QUA CỔNG · GIÁP LV.2!' : '🌀 MỞ CỔNG KHÔNG GIAN · GIÁP LV.2!',
+        color: '#e599f7',
         life: 1.8,
         big: true,
       });
       cb.onToast(
         isDemonKing
-          ? '☠️ QUỶ VƯƠNG THỨC TỈNH MẠNG 2! THANH MÁU ĐEN TUYỀN · BẤT TỬ CỰC TRÂU · LƯỚT & ĐÁNH ĐIÊN LOẠN SÁT THƯƠNG KHỦNG KHIẾP!'
-          : '☠️ BOSS HỒI SINH MẠNG 2! THANH MÁU ĐEN · TRÂU GẤP ĐÔI & CUỒNG LOẠN MẤT KIỂM SOÁT!'
+          ? '🌀☠️ QUỶ VƯƠNG BƯỚC QUA CỔNG KHÔNG GIAN, KHOÁC GIÁP HẮC ÁM LEVEL 2!'
+          : '🌀 BOSS TRIỆU HỒI CỔNG KHÔNG GIAN, BUFF GIÁP CHUYỂN SANG LEVEL 2!'
       );
       return;
     }
@@ -1171,6 +1248,31 @@ function damageEnemy(
         bobPhase: 1.2,
         armorId: droppedArmorId,
       });
+      // Roll a Universal Vehicle Armor Plate drop from Boss chest/kill!
+      const diffDropLuck = getDifficultyById(session.difficulty).dropLuckMult;
+      if (Math.random() < Math.min(0.95, 0.42 * diffDropLuck)) {
+        const pickedPlate = VEHICLE_ARMOR_PLATES[Math.floor(Math.random() * VEHICLE_ARMOR_PLATES.length)];
+        if (!session.lootedVehiclePlates) session.lootedVehiclePlates = [];
+        if (!session.lootedVehiclePlates.includes(pickedPlate.slot)) {
+          session.lootedVehiclePlates.push(pickedPlate.slot);
+        }
+        // Repair or boost active plate in this run as immediate combat reward
+        const activePl = session.vehiclePlatesHp[pickedPlate.slot];
+        if (activePl) {
+          activePl.equipped = true;
+          activePl.broken = false;
+          activePl.hp = activePl.maxHp;
+        }
+        session.floatingTexts.push({
+          x: enemy.x,
+          y: enemy.y - 44,
+          text: `🛡️ RƠI ${pickedPlate.name}!`,
+          color: '#74c0fc',
+          life: 1.65,
+          big: true,
+        });
+        cb.onToast(`🛡️ NHẶT TỪ RƯƠNG BOSS: ${pickedPlate.name} — Đã gắn bảo vệ trực tiếp lên xe!`);
+      }
       // Every Boss killed guarantees +1 Gacha Key and Diamonds!
       const bossDiamonds = 12 + Math.min(28, session.wave * 2);
       session.runGachaKeys += 1;
@@ -1476,8 +1578,112 @@ function applyPlayerDamage(
   const tankClosedArmorBonus = tankClosedActive ? 0.26 : 0;
   const shieldStanceActive = !tankClosedActive && p.weaponMode === 'shield' && persist.equippedShieldId !== 'none';
   const stanceArmorBonus = shieldStanceActive ? 0.35 : 0;
-  const maxCap = shieldStanceActive || tankClosedActive ? 0.94 : 0.84;
-  const totalArmor = Math.min(maxCap, p.armorPct + oceanArmorBonus + stanceArmorBonus + tankClosedArmorBonus);
+  const specialtyArmorBonus = p.inSpecialtyBiome ? 0.12 : 0;
+
+  // Vehicle Armor Plates Deflection & Absorption (-X Damage to Armor Plates before Hero HP!)
+  let workingRawDmg = rawDmg;
+  const plateSlots: VehicleArmorPlateSlot[] = ['front', 'hull', 'wheels', 'rear', 'undercarriage'];
+  const intactSlots = plateSlots.filter((sl) => {
+    const rt = session.vehiclePlatesHp?.[sl];
+    return rt && !rt.broken && rt.hp > 0;
+  });
+  if (intactSlots.length > 0) {
+    const chosenSlot = intactSlots[Math.floor(Math.random() * intactSlots.length)];
+    const rt = session.vehiclePlatesHp[chosenSlot];
+    const pStats = getVehiclePlateStats(persist, chosenSlot);
+    if ((bypassShield || rawDmg >= p.maxHp * 0.08) && Math.random() < pStats.deflectChance) {
+      rt.hitFlash = 0.26;
+      audioEngine.bossShieldSound();
+      for (let sp = 0; sp < 5; sp++) {
+        const ra = Math.random() * Math.PI * 2;
+        const spd = 120 + Math.random() * 140;
+        pushParticleSafe(session, {
+          x: p.x + Math.cos(ra) * 14,
+          y: p.y + Math.sin(ra) * 10,
+          vx: Math.cos(ra) * spd,
+          vy: Math.sin(ra) * spd,
+          size: 3.4,
+          color: sp % 2 === 0 ? '#fff9db' : '#74c0fc',
+          life: 0.26,
+          maxLife: 0.26,
+          particleKind: 'spark',
+        });
+      }
+      pushFloatingTextSafe(session, {
+        x: p.x,
+        y: p.y - 34,
+        text: `🛡️ CHỆCH ĐẠN! (${pStats.cfg.shortLabel})`,
+        color: '#74c0fc',
+        life: 0.72,
+        big: true,
+      });
+      pushShockwaveSafe(session, { x: p.x, y: p.y, radius: 14, maxRadius: 56, life: 0.2, maxLife: 0.2, color: '#74c0fc', lineWidth: 3 });
+      return false;
+    }
+    const absorb = Math.max(1, Math.min(rt.hp, Math.round(workingRawDmg * pStats.cfg.absorbPct)));
+    rt.hp -= absorb;
+    rt.hitFlash = 0.28;
+    workingRawDmg = Math.max(0, workingRawDmg - absorb);
+    if (absorb >= 8) {
+      for (let sp = 0; sp < 2; sp++) {
+        const ra = Math.random() * Math.PI * 2;
+        pushParticleSafe(session, {
+          x: p.x + (Math.random() - 0.5) * 16,
+          y: p.y + (Math.random() - 0.5) * 12,
+          vx: Math.cos(ra) * 95,
+          vy: Math.sin(ra) * 95,
+          size: 2.6,
+          color: '#66d9e8',
+          life: 0.18,
+          maxLife: 0.18,
+          particleKind: 'spark',
+        });
+      }
+    }
+    pushFloatingTextSafe(session, {
+      x: p.x + (Math.random() - 0.5) * 18,
+      y: p.y - 28,
+      text: `-${absorb} 🛡️${pStats.cfg.shortLabel}`,
+      color: '#66d9e8',
+      life: 0.55,
+    });
+    if (rt.hp <= 0) {
+      rt.hp = 0;
+      rt.broken = true;
+      audioEngine.spikeCrack();
+      for (let sh = 0; sh < 8; sh++) {
+        const sa = (sh * Math.PI * 2) / 8 + Math.random() * 0.35;
+        const spd = 110 + Math.random() * 140;
+        pushParticleSafe(session, {
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(sa) * spd,
+          vy: Math.sin(sa) * spd - 30,
+          size: 4.4,
+          color: sh % 2 === 0 ? '#ffd43b' : '#ff8787',
+          life: 0.42,
+          maxLife: 0.42,
+          particleKind: 'crit_shard',
+        });
+      }
+      pushShockwaveSafe(session, { x: p.x, y: p.y, radius: 14, maxRadius: 74, life: 0.28, maxLife: 0.28, color: '#ff8787', lineWidth: 4 });
+      pushFloatingTextSafe(session, {
+        x: p.x,
+        y: p.y - 44,
+        text: `💥 VỠ ${pStats.cfg.name}!`,
+        color: '#ff8787',
+        life: 1.0,
+        big: true,
+      });
+    }
+    if (workingRawDmg <= 0) {
+      p.invulnTimer = Math.min(0.25, invulnDur);
+      return false;
+    }
+  }
+
+  const maxCap = shieldStanceActive || tankClosedActive ? 0.94 : 0.86;
+  const totalArmor = Math.min(maxCap, p.armorPct + oceanArmorBonus + stanceArmorBonus + tankClosedArmorBonus + specialtyArmorBonus);
   const effectiveArmor = Math.max(0, totalArmor * (1 - Math.min(1, Math.max(0, armorPierce))));
   const shieldMult = (p.shieldTimer > 0 && bypassShield ? 0.5 : 1) * (shieldStanceActive ? 0.62 : 1) * (tankClosedActive ? 0.68 : 1);
   if (shieldStanceActive) {
@@ -1485,7 +1691,7 @@ function applyPlayerDamage(
   }
   const manaShieldLv = p.skills.wiz_mana_shield || 0;
   const manaMitigation = manaShieldLv > 0 ? Math.max(0.55, 1 - (0.28 + manaShieldLv * 0.03)) : 1;
-  const finalDmg = Math.max(1, Math.round(rawDmg * (1 - effectiveArmor) * shieldMult * manaMitigation));
+  const finalDmg = Math.max(1, Math.round(workingRawDmg * (1 - effectiveArmor) * shieldMult * manaMitigation));
   p.hp = Math.max(0, p.hp - finalDmg);
   p.invulnTimer = invulnDur;
   if (shakeAmt > 0) {
@@ -1718,6 +1924,10 @@ function triggerPlayerDeath(session: GameSession) {
 export function triggerDash(session: GameSession, persist: PersistentState, input: InputState) {
   if (session.paused || session.choosingSkill || session.gameOver || session.dyingTimer > 0) return;
   const p = session.player;
+  if ((p.frozenTimer || 0) > 0) {
+    pushFloatingTextSafe(session, { x: p.x, y: p.y - 28, text: '❄️ ĐANG ĐÓNG BĂNG!', color: '#a5f3fc', life: 0.65, big: true });
+    return;
+  }
   if (p.dashCooldown > 0 || p.dashTimer > 0) return;
 
   let dx = 0;
@@ -2502,10 +2712,10 @@ function updateTankMainTurret(
   const p = session.player;
   const insideTank = !p.tankHatchOpen;
   const overdriveMult = (p.tankFortressTimer || 0) > 0 ? 1.85 : 1;
-  const rateMult = (insideTank ? 1.7 : 0.95) * (p.fireRateBoostTimer > 0 ? 1.35 : 1) * overdriveMult;
+  const rateMult = (insideTank ? 1.95 : 1.15) * (p.fireRateBoostTimer > 0 ? 1.35 : 1) * overdriveMult;
   p.tankCannonTimer = (p.tankCannonTimer || 0) - dt * rateMult;
   if (p.tankCannonTimer > 0) return;
-  p.tankCannonTimer = 0.48;
+  p.tankCannonTimer = 0.28;
 
   // Need at least an enemy in range or manual aim
   const aim = getAimAngle(session, input, 680);
@@ -3629,6 +3839,141 @@ export function triggerHeroSecondUltimate(
 }
 
 /**
+ * Chiêu Sở Trường Vùng Đất [H]:
+ * - Triệu hồi Bức Tường Đất Đá từ lòng đất (chỉ bị phá vỡ khi địch bắn/đánh hết máu!)
+ * - Triệu hồi Xúc Tu từ cơ thể đâm xuyên kẻ địch + Gai Đất Nứt Vỡ!
+ */
+export function triggerSpecialtySkill(
+  session: GameSession,
+  persist: PersistentState,
+  cb: EngineCallbacks,
+  input?: InputState,
+  autoTriggered = false
+) {
+  if (session.paused || session.choosingSkill || session.gameOver || session.dyingTimer > 0) return;
+  const p = session.player;
+  if ((p.specialtySkillCd || 0) > 0) return;
+
+  const heroCfg = HEROES.find((h) => h.id === session.heroId) || HEROES[0];
+  const inSpec = !!p.inSpecialtyBiome;
+  const baseCd = inSpec ? 4.8 : 8.0;
+  p.specialtySkillMaxCd = Math.max(2.6, baseCd * p.starCdrMult);
+  p.specialtySkillCd = p.specialtySkillMaxCd;
+
+  const dmgBase = getCurrentDamage(session, persist).amount;
+  const aim = getAimAngle(session, input, 580);
+  audioEngine.spikeCrack();
+  audioEngine.abyssCast();
+  session.screenShake = Math.max(session.screenShake, inSpec ? 14 : 9);
+
+  // 1. Erupt 3 Protective Stone/Earth Walls (only broken when HP drops to 0!)
+  const wallHp = Math.round(p.maxHp * (inSpec ? 5.5 : 3.2));
+  const wallColor =
+    session.biomeId === 'ice'
+      ? '#74c0fc'
+      : session.biomeId === 'inferno'
+      ? '#d9480f'
+      : session.biomeId === 'ocean'
+      ? '#20c997'
+      : session.biomeId === 'abyss_sanctum'
+      ? '#9c36b5'
+      : '#b07d4f';
+  for (let w = -1; w <= 1; w++) {
+    const wa = aim + w * 0.68;
+    const dist = 86;
+    const wall: EarthWallEntity = {
+      id: session.nextEnemyId++,
+      x: p.x + Math.cos(wa) * dist,
+      y: p.y + Math.sin(wa) * dist,
+      width: 68,
+      height: 24,
+      angle: wa + Math.PI / 2,
+      hp: wallHp,
+      maxHp: wallHp,
+      life: inSpec ? 14.0 : 10.0,
+      maxLife: inSpec ? 14.0 : 10.0,
+      color: wallColor,
+      hitFlash: 0,
+    };
+    session.earthWalls.push(wall);
+  }
+  if (session.earthWalls.length > 12) {
+    session.earthWalls.splice(0, session.earthWalls.length - 12);
+  }
+
+  // 2. Erupting Ground Spike Line
+  summonSpikeWallLine(
+    session,
+    p.x,
+    p.y,
+    aim,
+    inSpec ? 8 : 5,
+    Math.round(dmgBase * (inSpec ? 3.8 : 2.2)),
+    inSpec ? 8 : 5,
+    wallColor,
+    heroCfg.specialSkill.badgeColor || '#ffd43b'
+  );
+
+  // 3. Body Tentacles erupting out of character to impale nearby enemies!
+  const maxTentacles = inSpec ? 10 : 6;
+  const targets: EnemyEntity[] = [];
+  for (const e of session.enemies) {
+    if (e.hp > 0 && distSqWithin(e.x, e.y, p.x, p.y, 440)) {
+      targets.push(e);
+      if (targets.length >= maxTentacles) break;
+    }
+  }
+  const tentacleDmg = Math.round(dmgBase * (inSpec ? 4.6 : 2.8));
+  if (targets.length > 0) {
+    for (const tgt of targets) {
+      const tStrike: TentacleStrikeEntity = {
+        id: session.nextEnemyId++,
+        x: p.x,
+        y: p.y,
+        targetX: tgt.x,
+        targetY: tgt.y,
+        life: 0.42,
+        maxLife: 0.42,
+        color: heroCfg.palette.tunic || '#a855f7',
+        coreColor: heroCfg.specialSkill.badgeColor || '#ff2a4b',
+        width: inSpec ? 11 : 8,
+      };
+      session.tentacleStrikes.push(tStrike);
+      tgt.stunTimer = Math.max(tgt.stunTimer, tgt.isBoss ? 0.35 : 1.1);
+      damageEnemy(session, tgt, tentacleDmg, true, cb);
+    }
+  } else {
+    for (let t = 0; t < 4; t++) {
+      const ta = aim + (t - 1.5) * 0.42;
+      session.tentacleStrikes.push({
+        id: session.nextEnemyId++,
+        x: p.x,
+        y: p.y,
+        targetX: p.x + Math.cos(ta) * 260,
+        targetY: p.y + Math.sin(ta) * 260,
+        life: 0.4,
+        maxLife: 0.4,
+        color: heroCfg.palette.tunic || '#a855f7',
+        coreColor: heroCfg.specialSkill.badgeColor || '#ff2a4b',
+        width: inSpec ? 11 : 8,
+      });
+    }
+  }
+
+  if (!autoTriggered) {
+    pushFloatingTextSafe(session, {
+      x: p.x,
+      y: p.y - 42,
+      text: `🪨🐙 ${heroCfg.specialtySkillName.toUpperCase()}!`,
+      color: heroCfg.specialSkill.badgeColor || '#ffd43b',
+      life: 1.25,
+      big: true,
+    });
+    cb.onToast(`🪨🐙 ${heroCfg.specialtySkillName}! Tường Đất Đá & Xúc Tu trồi lên bảo vệ & đâm xuyên!`);
+  }
+}
+
+/**
  * Chiêu Mới Của Skin VIP [G] — Kích hoạt tuyệt kỹ riêng biệt theo Skin đang mặc!
  */
 export function triggerSkinSkill(
@@ -4355,23 +4700,24 @@ function rollSkillStarTier(
   level: number,
   heroStars: number,
   heroUnlockCost = 0,
-  bossKills = 0
+  bossKills = 0,
+  buffRarityMult = 1
 ): SkillStarTier {
   const isExpensiveHero = heroUnlockCost >= 100000;
 
-  // Before defeating the 1st Boss: strictly 1★–2★ buffs only!
+  // Before defeating the 1st Boss: high rarity difficulty buffs can still unlock 3★ occasionally in Easy
   if (bossKills < 1) {
-    const twoStarThreshold = isExpensiveHero ? 0.42 : 0.68;
+    if (buffRarityMult >= 1.8 && Math.random() < 0.25) return 3;
+    const twoStarThreshold = Math.max(0.25, (isExpensiveHero ? 0.42 : 0.68) / buffRarityMult);
     return Math.random() > twoStarThreshold ? 2 : 1;
   }
 
-  // After defeating the 1st Boss: 5★ rate increases notably, while >5★ (6★–10★) remains very rare!
   const expensiveBoost = isExpensiveHero ? 0.14 : heroUnlockCost >= 50000 ? 0.05 : 0;
   const luck = Math.min(
-    0.28,
-    Math.max(0, (bossKills - 1) * 0.03 + (level - 2) * 0.01 + (wave - 1) * 0.015 + heroStars * 0.012 + expensiveBoost * 0.5)
+    0.45,
+    Math.max(0, ((bossKills - 1) * 0.03 + (level - 2) * 0.01 + (wave - 1) * 0.015 + heroStars * 0.012 + expensiveBoost * 0.5) * buffRarityMult)
   );
-  const r = Math.random();
+  const r = Math.min(1, Math.random() + (buffRarityMult > 1 ? (buffRarityMult - 1) * 0.08 : (buffRarityMult - 1) * 0.14));
 
   if (bossKills >= 3 && level >= 10 && r > 0.992 - luck * 0.06) return 12;
   if (bossKills >= 3 && level >= 8 && r > 0.98 - luck * 0.1) return 11;
@@ -4398,11 +4744,14 @@ function triggerLevelUp(session: GameSession, persist: PersistentState, cb: Engi
   const isCheapHero = heroUnlockCost <= 35000;
   const isExpensiveHero = heroUnlockCost >= 100000;
   const bossKills = session.bossKills || 0;
+  const diffCfg = getDifficultyById(session.difficulty);
 
-  // Before 1st Boss kill: lock maxAllowedStar to 2★! Once 1st Boss dies, unlock 5★, then 6★-12★ progressively.
+  // Before 1st Boss kill: lock maxAllowedStar to 2★ (3★ in Easy); once 1st Boss dies, unlock 5★–12★ progressively.
   const maxAllowedStar: SkillStarTier =
     bossKills < 1
-      ? 2
+      ? diffCfg.buffRarityMult >= 1.8
+        ? 3
+        : 2
       : bossKills === 1 && p.level < 5
       ? isExpensiveHero
         ? 6
@@ -4427,18 +4776,13 @@ function triggerLevelUp(session: GameSession, persist: PersistentState, cb: Engi
   const weighted = pool.map((sk) => {
     const stack = p.skills[sk.id] || 0;
     const isNewBoost = stack === 0 ? 7.5 : sk.id === 'hero_default_weapon' ? 1.85 : 0.55;
+    const rareScale = diffCfg.buffRarityMult;
     const rarePenalty =
       sk.minStar && sk.minStar >= 10
-        ? isExpensiveHero
-          ? 0.45
-          : 0.16
+        ? (isExpensiveHero ? 0.45 : 0.16) * rareScale
         : sk.minStar && sk.minStar >= 5
-        ? isExpensiveHero
-          ? 0.9
-          : isCheapHero && p.level < 7
-          ? 0.3
-          : 0.48
-        : 1.75; // Common 1★–4★ skills stay dominant
+        ? (isExpensiveHero ? 0.9 : isCheapHero && p.level < 7 ? 0.3 : 0.48) * rareScale
+        : 1.75;
     const exclusiveBoost =
       sk.biomeExclusive === session.biomeId && biomeMastery === 0
         ? 3.0
@@ -4491,7 +4835,7 @@ function triggerLevelUp(session: GameSession, persist: PersistentState, cb: Engi
   recentOfferedSkillIds = chosen.map((s) => s.id);
 
   const offers: SkillOffer[] = chosen.map((skill) => {
-    let starTier = rollSkillStarTier(session.wave, p.level, heroStars, heroUnlockCost, bossKills);
+    let starTier = rollSkillStarTier(session.wave, p.level, heroStars, heroUnlockCost, bossKills, diffCfg.buffRarityMult);
     if (skill.minStar && starTier < skill.minStar && maxAllowedStar >= skill.minStar) {
       starTier = Math.max(skill.minStar, starTier) as SkillStarTier;
     }
@@ -4510,6 +4854,7 @@ function triggerGodChestUpgrade(session: GameSession, _persist: PersistentState,
   const p = session.player;
   session.choosingSkill = true;
   const bossKills = session.bossKills || 0;
+  const diffCfg = getDifficultyById(session.difficulty);
   audioEngine.heavyTierSkill(bossKills >= 1 ? 8 : 5);
 
   const maxChestStar: SkillStarTier = bossKills >= 1 ? 10 : 5;
@@ -4522,17 +4867,16 @@ function triggerGodChestUpgrade(session: GameSession, _persist: PersistentState,
   const candidates = eligibleAll.filter((s) => (p.skills[s.id] || 0) < (s.maxStacks + 4));
   const pool = candidates.length >= 3 ? candidates : eligibleAll;
 
-  // Keep >5★ / 10★ truly rare inside chests instead of guaranteeing 100% 8★-10★ every chest!
   const weighted = pool.map((sk) => {
     const stack = p.skills[sk.id] || 0;
     const rarityWeight =
-      sk.id === 'u10_immortal_shadow_shield'
+      (sk.id === 'u10_immortal_shadow_shield'
         ? 0.42
         : sk.minStar === 10
         ? 0.22
         : sk.minStar && sk.minStar >= 5
         ? 0.75
-        : 1.5;
+        : 1.5) * (sk.minStar && sk.minStar >= 5 ? diffCfg.buffRarityMult : 1);
     const newBoost = stack === 0 ? 3.5 : 1.0;
     return { skill: sk, weight: rarityWeight * newBoost * (0.75 + Math.random() * 0.5) };
   });
@@ -4555,14 +4899,13 @@ function triggerGodChestUpgrade(session: GameSession, _persist: PersistentState,
   }
 
   const offers: SkillOffer[] = chosen.map((skill) => {
-    const roll = Math.random();
+    const roll = Math.min(1, Math.random() + (diffCfg.buffRarityMult - 1) * 0.12);
     let starTier: SkillStarTier;
     if (bossKills < 1) {
       starTier = roll > 0.62 ? 5 : 4;
     } else if (skill.minStar === 10) {
       starTier = 10;
     } else {
-      // >5★ rate balanced (~45% total for 6★–10★, only ~18% for 8★–10★), 4★–5★ are standard chest rolls
       starTier =
         roll > 0.94
           ? 10
@@ -4603,97 +4946,150 @@ function gainExp(session: GameSession, persist: PersistentState, rawAmount: numb
 
 function spawnEnemy(session: GameSession, viewW: number, viewH: number) {
   const p = session.player;
+  const diffCfg = getDifficultyById(session.difficulty);
   const angle = Math.random() * Math.PI * 2;
   const dist = Math.hypot(viewW / 2, viewH / 2) + 34;
   const x = p.x + Math.cos(angle) * dist;
   const y = p.y + Math.sin(angle) * dist;
 
-  // Super-tanky HP scaling right from Wave 1 & endlessly increasing; damage ramps gradually!
   const lateWaves = Math.max(0, session.wave - 1);
   const timeTankMult = 1 + session.elapsed / 42;
-  const hpScale = (2.9 + lateWaves * 1.65 + Math.pow(lateWaves, 1.55) * 1.45 + (p.level - 1) * 0.65) * timeTankMult;
-  const dmgScale = 1.0 + lateWaves * 0.24 + (p.level - 1) * 0.06;
+  const hpScale =
+    (2.9 + lateWaves * 1.65 + Math.pow(lateWaves, 1.55) * 1.45 + (p.level - 1) * 0.65) *
+    timeTankMult *
+    diffCfg.enemyHpMult;
+  const dmgScale = (1.0 + lateWaves * 0.24 + (p.level - 1) * 0.06) * diffCfg.enemyDmgMult;
   const roll = Math.random();
   let archetype: EnemyArchetype = 'zombie';
 
-  if (session.wave === 1) {
-    if (roll < 0.28) archetype = 'skeleton_knight';
-    else if (roll < 0.54) archetype = 'blood_bat';
+  // Special gunner/witch mobs appear earlier & much more frequently on hard / super_hard!
+  const specialMobChance = Math.min(0.68, (0.14 + session.wave * 0.04) * diffCfg.specialMobWeight);
+  if (Math.random() < specialMobChance) {
+    const specials: EnemyArchetype[] = [
+      'witch_poison',
+      'gunner_raider',
+      'heavy_gunner',
+      'sniper_phantom',
+      'pyro_cultist',
+      'frost_stalker',
+    ];
+    archetype = specials[Math.floor(Math.random() * specials.length)];
+  } else if (session.wave === 1) {
+    if (roll < 0.22) archetype = 'skeleton_knight';
+    else if (roll < 0.44) archetype = 'blood_bat';
+    else if (roll < 0.56) archetype = 'gunner_raider';
     else archetype = 'zombie';
   } else if (session.wave === 2) {
-    if (roll < 0.16) archetype = 'thrower_hammer';
-    else if (roll < 0.30) archetype = 'thrower_kunai';
-    else if (roll < 0.44) archetype = 'slime_venom';
-    else if (roll < 0.58) archetype = 'blood_bat';
-    else if (roll < 0.72) archetype = 'skeleton_knight';
-    else if (roll < 0.86) archetype = 'brute';
-    else archetype = 'zombie';
+    if (roll < 0.14) archetype = 'thrower_hammer';
+    else if (roll < 0.26) archetype = 'thrower_kunai';
+    else if (roll < 0.38) archetype = 'slime_venom';
+    else if (roll < 0.50) archetype = 'witch_poison';
+    else if (roll < 0.62) archetype = 'gunner_raider';
+    else if (roll < 0.74) archetype = 'blood_bat';
+    else if (roll < 0.86) archetype = 'skeleton_knight';
+    else archetype = 'brute';
   } else {
-    if (roll < 0.10) archetype = 'thrower_hammer';
-    else if (roll < 0.19) archetype = 'thrower_kunai';
-    else if (roll < 0.28) archetype = 'archer_mob';
-    else if (roll < 0.37) archetype = 'bomber_mob';
-    else if (roll < 0.47) archetype = 'necromancer_mob';
-    else if (roll < 0.57 && session.wave >= 4) archetype = 'frost_wraith';
-    else if (roll < 0.67) archetype = 'golem_stone';
-    else if (roll < 0.76) archetype = 'slime_venom';
-    else if (roll < 0.85) archetype = 'blood_bat';
-    else if (roll < 0.93) archetype = 'skeleton_knight';
+    if (roll < 0.08) archetype = 'thrower_hammer';
+    else if (roll < 0.16) archetype = 'thrower_kunai';
+    else if (roll < 0.24) archetype = 'archer_mob';
+    else if (roll < 0.32) archetype = 'bomber_mob';
+    else if (roll < 0.40) archetype = 'necromancer_mob';
+    else if (roll < 0.48 && session.wave >= 4) archetype = 'frost_wraith';
+    else if (roll < 0.56) archetype = 'golem_stone';
+    else if (roll < 0.64) archetype = 'witch_poison';
+    else if (roll < 0.72) archetype = 'gunner_raider';
+    else if (roll < 0.79) archetype = 'heavy_gunner';
+    else if (roll < 0.85) archetype = 'sniper_phantom';
+    else if (roll < 0.91) archetype = 'pyro_cultist';
+    else if (roll < 0.96) archetype = 'frost_stalker';
     else archetype = 'brute';
   }
 
-  const isBrute = archetype === 'brute' || archetype === 'bomber_mob' || archetype === 'golem_stone';
+  const isBrute =
+    archetype === 'brute' || archetype === 'bomber_mob' || archetype === 'golem_stone' || archetype === 'heavy_gunner';
   let baseHp = 165;
   let speed = 88 + Math.min(58, session.wave * 4);
-  let radius = 14;
+  let radius = 17;
   let baseDmg = 9;
   let expVal = 14 + session.wave * 3;
 
   if (archetype === 'skeleton_knight') {
     baseHp = 265;
     speed = 86 + Math.min(48, session.wave * 3);
-    radius = 16;
+    radius = 19;
     baseDmg = 11;
     expVal = 18 + session.wave * 3;
   } else if (archetype === 'blood_bat') {
     baseHp = 135;
     speed = 122 + Math.min(62, session.wave * 4.5);
-    radius = 13;
+    radius = 16;
     baseDmg = 8;
     expVal = 15 + session.wave * 2;
   } else if (archetype === 'slime_venom') {
     baseHp = 220;
     speed = 78 + Math.min(40, session.wave * 3);
-    radius = 15;
+    radius = 18;
     baseDmg = 10;
     expVal = 17 + session.wave * 3;
   } else if (archetype === 'brute') {
     baseHp = 480;
     speed = 64;
-    radius = 20;
+    radius = 24;
     baseDmg = 15;
     expVal = 28 + session.wave * 4;
   } else if (archetype === 'golem_stone') {
     baseHp = 690;
     speed = 54;
-    radius = 23;
+    radius = 27;
     baseDmg = 18;
     expVal = 36 + session.wave * 5;
+  } else if (archetype === 'witch_poison') {
+    baseHp = 235;
+    speed = 76 + Math.min(34, session.wave * 2);
+    radius = 19;
+    baseDmg = 12;
+    expVal = 26 + session.wave * 4;
+  } else if (archetype === 'gunner_raider') {
+    baseHp = 240;
+    speed = 84 + Math.min(40, session.wave * 2.5);
+    radius = 19;
+    baseDmg = 12;
+    expVal = 22 + session.wave * 3;
+  } else if (archetype === 'heavy_gunner') {
+    baseHp = 520;
+    speed = 62;
+    radius = 25;
+    baseDmg = 15;
+    expVal = 34 + session.wave * 4;
+  } else if (archetype === 'sniper_phantom') {
+    baseHp = 210;
+    speed = 82;
+    radius = 18;
+    baseDmg = 16;
+    expVal = 28 + session.wave * 4;
+  } else if (archetype === 'pyro_cultist' || archetype === 'frost_stalker') {
+    baseHp = 270;
+    speed = 82 + Math.min(36, session.wave * 2);
+    radius = 19;
+    baseDmg = 13;
+    expVal = 25 + session.wave * 4;
   } else if (archetype === 'thrower_kunai' || archetype === 'archer_mob') {
     baseHp = 185;
     speed = 76 + Math.min(36, session.wave * 2);
+    radius = 18;
   } else if (archetype === 'necromancer_mob' || archetype === 'frost_wraith') {
     baseHp = 255;
     speed = 74 + Math.min(34, session.wave * 2);
-    radius = 16;
+    radius = 19;
     baseDmg = 13;
     expVal = 24 + session.wave * 4;
   }
 
   const powerAdapt = Math.max(1, (1 + (p.level - 1) * 0.28) * Math.min(18, Math.max(1, p.starDmgMult * 0.55)));
   const hp = Math.round(baseHp * hpScale * powerAdapt);
-  const mobMinDmg = Math.round(p.maxHp * (0.024 + Math.min(0.075, lateWaves * 0.007))) * 3;
-  const dmg = Math.max(Math.round(baseDmg * dmgScale * 3), mobMinDmg);
+  const mobMinDmg = Math.round(p.maxHp * (0.024 + Math.min(0.075, lateWaves * 0.007)) * diffCfg.enemyDmgMult) * 2;
+  const maxMobHit = Math.round(p.maxHp * 0.28);
+  const dmg = Math.min(maxMobHit, Math.max(Math.round(baseDmg * dmgScale * 2.5), mobMinDmg));
 
   session.enemies.push({
     id: session.nextEnemyId++,
@@ -4708,7 +5104,7 @@ function spawnEnemy(session: GameSession, viewW: number, viewH: number) {
     isBoss: false,
     isBrute,
     archetype,
-    skillCd: 1.5 + Math.random() * 1.2,
+    skillCd: 1.2 + Math.random() * 1.1,
     telegraphTimer: 0,
     telegraphMax: 0.6,
     expVal,
@@ -4723,6 +5119,8 @@ function spawnEnemy(session: GameSession, viewW: number, viewH: number) {
   });
 }
 
+const ALL_BOSS_VARIANTS = Object.keys(BOSS_SKILL_POOLS) as BossVariant[];
+
 function spawnBossEnemy(
   session: GameSession,
   viewW: number,
@@ -4734,30 +5132,22 @@ function spawnBossEnemy(
   presetVariant?: BossVariant
 ) {
   const p = session.player;
+  const diffCfg = getDifficultyById(session.difficulty);
   session.bossSpawnCount += 1;
   const idx = session.bossSpawnCount;
-  const bossDefs: Array<{ name: string; variant: BossVariant }> = [
-    { name: 'ĐẠI QUỶ VƯƠNG', variant: 'overlord' },
-    { name: 'THIÊN HỎA CỰ LONG', variant: 'sky_fire_dragon' },
-    { name: 'HẮC KIẾM TƯỚNG', variant: 'shadow_blade' },
-    { name: 'HỎA LONG ĐẠI ĐẾ', variant: 'boss_fire_dragon' },
-    { name: 'CHÚA TỂ HỎA NGỤC', variant: 'inferno_titan' },
-    { name: 'ĐẠI THÁNH KỴ SĨ HOÀNG KIM', variant: 'boss_grand_knight' },
-    { name: 'VUA PHÁP SƯ BẤT TỬ', variant: 'lich_king' },
-    { name: 'MÃNG XÀ CHÚA ĐỘC DƯỢC', variant: 'venom_hydra' },
-    { name: 'HOÀNG ĐẾ BÓNG TỐI', variant: 'void_emperor' },
-  ];
-  let def = bossDefs[(idx - 1) % bossDefs.length];
-  if (presetVariant === 'demon_king') {
-    def = { name: `QUỶ VƯƠNG MÀN ${session.wave}`, variant: 'demon_king' };
-  } else if (presetVariant) {
-    const matched = bossDefs.find((b) => b.variant === presetVariant);
-    if (matched) def = matched;
-  }
 
-  const isDemonKing = def.variant === 'demon_king';
-  const isDragonBoss = def.variant === 'boss_fire_dragon' || def.variant === 'sky_fire_dragon';
-  const isSkyDragon = def.variant === 'sky_fire_dragon';
+  const variant: BossVariant =
+    presetVariant || ALL_BOSS_VARIANTS[(idx - 1) % ALL_BOSS_VARIANTS.length];
+  const pool = BOSS_SKILL_POOLS[variant] || BOSS_SKILL_POOLS.overlord;
+  const bossTitleName =
+    variant === 'demon_king' ? `QUỶ VƯƠNG MÀN ${session.wave}` : pool.name;
+
+  const isDemonKing = variant === 'demon_king';
+  const isDragonBoss =
+    variant === 'boss_fire_dragon' ||
+    variant === 'sky_fire_dragon' ||
+    variant === 'storm_dragon';
+  const isSkyDragon = variant === 'sky_fire_dragon';
   const angle = Math.random() * Math.PI * 2;
   const dist = Math.hypot(viewW / 2, viewH / 2) * 0.92 + 50;
   const x = p.x + Math.cos(angle) * dist;
@@ -4772,33 +5162,48 @@ function spawnBossEnemy(
     p.starDmgMult *
     (p.hasMysticCircle ? 1.55 : 1);
   const waveFactor = Math.max(1, session.wave);
-  const hpBase = (420000 + waveFactor * 560000 + Math.pow(waveFactor, 2.35) * 720000) * (1 + session.elapsed / 34) * 3.0;
-  const normalMaxHp = Math.round(hpBase * playerCombatMult * (1 + (idx - 1) * 0.78) * portalBossMult * (isSkyDragon ? 1.25 : 1));
+  const hpBase =
+    (420000 + waveFactor * 560000 + Math.pow(waveFactor, 2.35) * 720000) *
+    (1 + session.elapsed / 34) *
+    3.0 *
+    diffCfg.bossHpMult;
+  const normalMaxHp = Math.round(
+    hpBase * playerCombatMult * (1 + (idx - 1) * 0.78) * portalBossMult * (isSkyDragon ? 1.25 : 1)
+  );
   const maxHp = isDemonKing ? Math.round(normalMaxHp * 2.35) : normalMaxHp;
   const baseSpeed = 104 + Math.min(76, session.wave * 4.5 + p.level * 1.7);
-  const speed = isDemonKing ? Math.round(baseSpeed * 1.28) : isDragonBoss ? Math.round(baseSpeed * 1.22) : baseSpeed;
+  const speed = isDemonKing
+    ? Math.round(baseSpeed * 1.28)
+    : isDragonBoss
+    ? Math.round(baseSpeed * 1.22)
+    : baseSpeed;
 
-  // Buff toàn bộ dame boss to hơn rõ rệt; Quỷ Vương & Rồng Lửa sát thương cực khủng!
+  // Difficulty-scaled Boss Damage (capped safely so even super_hard never 1-hit KOs!)
   const rawBossDmg = Math.round(
-    (138 + session.wave * 56) * (1 + (p.level - 1) * 0.145) * Math.min(3.6, Math.max(1, Math.pow(playerCombatMult, 0.24)))
+    (138 + session.wave * 56) *
+      (1 + (p.level - 1) * 0.145) *
+      Math.min(3.6, Math.max(1, Math.pow(playerCombatMult, 0.24))) *
+      diffCfg.bossDmgMult
   );
-  const minHpChunkDmg = Math.round(p.maxHp * Math.min(0.32, 0.18 + (session.wave - 1) * 0.022));
-  const maxHpCapDmg = Math.round(p.maxHp * (isDemonKing ? 0.62 : isDragonBoss ? 0.48 : 0.42));
+  const minHpChunkDmg = Math.round(
+    p.maxHp * Math.min(0.4, (0.17 + (session.wave - 1) * 0.022) * diffCfg.bossDmgMult)
+  );
+  const maxHpCapDmg = Math.round(p.maxHp * (isDemonKing ? 0.68 : isDragonBoss ? 0.56 : 0.48));
   const baseBossDmg = Math.min(maxHpCapDmg, Math.max(rawBossDmg, minHpChunkDmg));
   const dmg = isDemonKing
-    ? Math.min(maxHpCapDmg, Math.round(baseBossDmg * 1.65))
+    ? Math.min(maxHpCapDmg, Math.round(baseBossDmg * 1.45))
     : isSkyDragon
-    ? Math.min(maxHpCapDmg, Math.round(baseBossDmg * 1.24))
+    ? Math.min(maxHpCapDmg, Math.round(baseBossDmg * 1.2))
     : baseBossDmg;
-  const hasSecondLife = isDemonKing || p.level >= 30;
-  const isFlying = isDragonBoss || def.variant === 'void_emperor' || def.variant === 'demon_king' || Math.random() < 0.55;
+  const hasSecondLife = isDemonKing || pool.canPortal || p.level >= 15;
+  const isFlying = pool.isFlying || Math.random() < 0.35;
 
   session.enemies.push({
     id: session.nextEnemyId++,
     x,
     y,
     facingX: p.x >= x ? 1 : -1,
-    radius: isDemonKing ? (portalBossMult > 1 ? 48 : 44) : isSkyDragon ? (portalBossMult > 1 ? 46 : 42) : portalBossMult > 1 ? 42 : 36,
+    radius: isDemonKing ? (portalBossMult > 1 ? 56 : 52) : isSkyDragon ? (portalBossMult > 1 ? 54 : 50) : portalBossMult > 1 ? 48 : 44,
     hp: maxHp,
     maxHp,
     speed,
@@ -4810,14 +5215,11 @@ function spawnBossEnemy(
       : isSkyDragon
       ? `🐉 ${portalBossMult > 1 ? 'VÔ CỰC ' : ''}THIÊN HỎA CỰ LONG LV.${p.level}`
       : portalBossMult > 1
-      ? `🔥 VÔ CỰC ${def.name} LV.${p.level}`
-      : `${def.name} LV.${p.level}`,
-    bossVariant: def.variant,
-    bossPattern: isDemonKing
-      ? 'boss_demon_king_shadow_dash_barrage'
-      : isDragonBoss
-      ? 'boss_fire_dragon_breath'
-      : 'default_salvo',
+      ? `🔥 VÔ CỰC ${bossTitleName} LV.${p.level}`
+      : `${bossTitleName} LV.${p.level}`,
+    bossVariant: variant,
+    bossPattern: pool.skills[0]?.pattern || 'default_salvo',
+    bossCurrentSkillName: pool.skills[0]?.name || '',
     bossPatternTick: 0,
     bossPlates: isDemonKing ? 12 : Math.min(12, 4 + Math.floor(session.wave * 1.2)),
     bossPlateAngle: 0,
@@ -4852,12 +5254,16 @@ function spawnBossEnemy(
     stunTimer: 0,
     slowTimer: 0,
     isFlyingBoss: isFlying,
-    bossFlightAlt: isSkyDragon ? 58 : def.variant === 'boss_fire_dragon' ? 52 : def.variant === 'demon_king' ? 44 : 38,
+    bossFlightAlt: isSkyDragon ? 58 : variant === 'boss_fire_dragon' ? 52 : variant === 'demon_king' ? 44 : 38,
     bossFlightTimer: 0,
     bossDivePending: false,
     bossBreathTimer: 0,
     bossBreathAngle: 0,
     bossBreathDir: 1,
+    bossPortalTimer: 0,
+    bossLevel2Armor: false,
+    bossSpeedBuffTimer: 0,
+    bossDmgBuffTimer: 0,
   });
 
   audioEngine.bossSpawn();
@@ -4867,7 +5273,7 @@ function spawnBossEnemy(
       ? `☠️ CẢNH BÁO MỐC MÀN ${session.wave}: QUỶ VƯƠNG 2 MẠNG XUẤT HIỆN! CỰC TRÂU · SÁT THƯƠNG KHỦNG!`
       : isSkyDragon
       ? `🐉 RỒNG THẦN THIÊN HỎA CỰ LONG BAY ĐẾN! CẨN THẬN HƠI THỞ LỬA THIÊU ĐỐT!`
-      : `${hasSecondLife ? '💀 BOSS 2 MẠNG ' : '👑 '}${portalBossMult > 1 ? 'CỔNG VÔ CỰC ' : ''}${def.name} LV.${p.level} XUẤT HIỆN!`
+      : `${hasSecondLife ? '🌀 BOSS CỔNG KHÔNG GIAN ' : '👑 '}${portalBossMult > 1 ? 'CỔNG VÔ CỰC ' : ''}${bossTitleName} LV.${p.level} XUẤT HIỆN!`
   );
 }
 
@@ -5116,6 +5522,35 @@ function firePrimaryWeapon(
         isSingularity: isPlasmaVoid,
         splitCount: p.skills.rng_split_arrow || 0,
         hitSet: new Set(),
+      });
+    }
+
+    // Crisp muzzle flash burst & flying brass shell casing eject
+    const mxFlash = muzzleX + Math.cos(targetAngle) * 24;
+    const myFlash = muzzleY + Math.sin(targetAngle) * 24;
+    pushParticleSafe(session, {
+      x: mxFlash,
+      y: myFlash,
+      vx: Math.cos(targetAngle + (Math.random() - 0.5) * 0.6) * 95,
+      vy: Math.sin(targetAngle + (Math.random() - 0.5) * 0.6) * 95,
+      size: 3.4,
+      color: gStats.bulletGlowColor || '#fff3bf',
+      life: 0.14,
+      maxLife: 0.14,
+      particleKind: 'spark',
+    });
+    if (!isFlamethrower && Math.random() < 0.55) {
+      const ejectAng = targetAngle - Math.PI * 0.55 + (Math.random() - 0.5) * 0.3;
+      pushParticleSafe(session, {
+        x: muzzleX + Math.cos(targetAngle) * 8,
+        y: muzzleY + Math.sin(targetAngle) * 8,
+        vx: Math.cos(ejectAng) * (65 + Math.random() * 45),
+        vy: Math.sin(ejectAng) * (65 + Math.random() * 45) - 25,
+        size: 2.2,
+        color: '#ffd43b',
+        life: 0.34,
+        maxLife: 0.34,
+        particleKind: 'pixel',
       });
     }
   }
@@ -7402,9 +7837,9 @@ function updateVehicleAuxTurret(
   session.vehicleAuxAngle += diff * Math.min(1, dt * 14);
 
   session.skillTimers.vehicleAuxCd -= dt;
-  if (session.skillTimers.vehicleAuxCd > 0 || !nearest) return;
+  if (session.skillTimers.vehicleAuxCd > 0) return;
 
-  session.skillTimers.vehicleAuxCd = Math.max(0.14, aux.cfg.cooldownSec * p.starCdrMult);
+  session.skillTimers.vehicleAuxCd = Math.max(0.055, aux.cfg.cooldownSec * 0.45 * p.starCdrMult);
   const dmgInfo = getCurrentDamage(session, persist);
   const auxDmg = Math.max(10, Math.round(dmgInfo.amount * aux.dmgMult));
   const ox = p.x - p.facingX * 6;
@@ -7461,8 +7896,8 @@ function updateVehicleAuxTurret(
       });
     }
     session.hazardZones.push({
-      x: nearest.x,
-      y: nearest.y,
+      x: nearest ? nearest.x : ox + Math.cos(ang) * 180,
+      y: nearest ? nearest.y : oy + Math.sin(ang) * 180,
       radius: 44,
       kind: 'player_fire',
       dmg: Math.max(8, Math.round(auxDmg * 0.55)),
@@ -7631,23 +8066,23 @@ function fireVehicleMountedGuns(
 
   for (let s = 0; s < slots.length; s++) {
     timers[s] -= dt;
-    if (timers[s] > 0 || !nearest) continue;
+    if (timers[s] > 0) continue;
     const gId = slots[s];
     if (gId === 'none') continue;
     const gStats = getGunComputedStats(persist, gId as GunId);
-    const cd = Math.max(0.06, 0.52 / (gStats.fireRateMult * tankSlotRateMult));
+    const cd = Math.max(0.04, 0.34 / (gStats.fireRateMult * tankSlotRateMult));
     timers[s] = cd;
 
     const mountAng = session.elapsed * 0.7 + (s * Math.PI * 2) / slots.length;
     const ox = p.x + Math.cos(mountAng) * (activeVeh.isTank ? 30 : 24);
     const oy = p.y + Math.sin(mountAng) * (activeVeh.isTank ? 18 : 14);
-    const ang = Math.atan2(nearest.y - oy, nearest.x - ox) || aimAngle;
+    const ang = nearest ? Math.atan2(nearest.y - oy, nearest.x - ox) : aimAngle + (s - (slots.length - 1) / 2) * 0.08;
     const denom = primaryStats.isEmpty ? Math.max(1, getEquippedVehicleStats(persist).dmgMult) : Math.max(0.1, primaryStats.dmgMult);
     const gScale = gStats.dmgMult / denom;
-    const shotDmg = Math.max(4, Math.round(dmgInfo.amount * gScale * tankSlotDmgMult)); // 100%+ power of the inventory gun!
+    const shotDmg = Math.max(4, Math.round(dmgInfo.amount * gScale * tankSlotDmgMult));
 
     if (gId === 'shock_baton') {
-      if (distSqWithin(nearest.x, nearest.y, p.x, p.y, 135 + nearest.radius)) {
+      if (nearest && distSqWithin(nearest.x, nearest.y, p.x, p.y, 135 + nearest.radius)) {
         pushLightningArcSafe(session, { x1: ox, y1: oy, x2: nearest.x, y2: nearest.y, life: 0.16, color: '#00f0ff' });
         nearest.stunTimer = Math.max(nearest.stunTimer, nearest.isBoss ? 0.5 : 1.5);
         damageEnemy(session, nearest, nearest.isBoss ? Math.round(shotDmg * 3.5) : nearest.hp + 99999, true, cb);
@@ -9205,10 +9640,50 @@ export function stepGame(
   if (p.heroSkill2Cooldown > 0) p.heroSkill2Cooldown = Math.max(0, p.heroSkill2Cooldown - dt);
   if (p.skinSkillCooldown > 0) p.skinSkillCooldown = Math.max(0, p.skinSkillCooldown - dt);
   if (p.gunSkillCooldown > 0) p.gunSkillCooldown = Math.max(0, p.gunSkillCooldown - dt);
+  if ((p.specialtySkillCd || 0) > 0) p.specialtySkillCd = Math.max(0, (p.specialtySkillCd || 0) - dt);
   if ((p.tankFortressTimer || 0) > 0) p.tankFortressTimer = Math.max(0, (p.tankFortressTimer || 0) - dt);
   if (p.tankSkillCooldowns) {
     for (let ts = 0; ts < 5; ts++) {
       if (p.tankSkillCooldowns[ts] > 0) p.tankSkillCooldowns[ts] = Math.max(0, p.tankSkillCooldowns[ts] - dt);
+    }
+  }
+
+  // Hazard Status Effects: 5s Freeze DoT, Burn Fire DoT, Witch Poison DoT
+  if ((p.frozenTimer || 0) > 0) {
+    const prevTick = Math.floor((p.frozenTimer || 0) * 2.0);
+    p.frozenTimer = Math.max(0, (p.frozenTimer || 0) - dt);
+    if (Math.floor((p.frozenTimer || 0) * 2.0) < prevTick && !p.isFlyingAerial) {
+      const frostDmg = Math.max(5, Math.round(p.maxHp * 0.02));
+      if (applyPlayerDamage(session, persist, frostDmg, 0.12, 2, 0.25)) return;
+    }
+  }
+  if ((p.burnTimer || 0) > 0) {
+    const prevTick = Math.floor((p.burnTimer || 0) * 2.2);
+    p.burnTimer = Math.max(0, (p.burnTimer || 0) - dt);
+    if (Math.floor((p.burnTimer || 0) * 2.2) < prevTick && !p.isFlyingAerial) {
+      const fireDmg = Math.max(4, Math.round(p.maxHp * 0.016));
+      if (applyPlayerDamage(session, persist, fireDmg, 0.12, 2, 0.2)) return;
+    }
+  }
+  if ((p.poisonTimer || 0) > 0) {
+    const prevTick = Math.floor((p.poisonTimer || 0) * 2.0);
+    p.poisonTimer = Math.max(0, (p.poisonTimer || 0) - dt);
+    if (Math.floor((p.poisonTimer || 0) * 2.0) < prevTick && !p.isFlyingAerial) {
+      const pDmg = Math.max(4, p.poisonDps || Math.round(p.maxHp * 0.018));
+      if (applyPlayerDamage(session, persist, pDmg, 0.12, 2, 0.2)) return;
+    }
+  }
+
+  // Hero Specialty Biome VIP Buffs: 3.5x HP Regen, Faster Cooldowns, Auto-Cast Earth Wall & Tentacles!
+  if (p.inSpecialtyBiome) {
+    const specHealPerSec = Math.max(18, p.maxHp * 0.032);
+    p.hp = Math.min(p.maxHp, p.hp + specHealPerSec * dt);
+    p.stamina = Math.min(p.maxStamina, p.stamina + 14 * dt);
+    if (p.heroSkillCooldown > 0) p.heroSkillCooldown = Math.max(0, p.heroSkillCooldown - dt * 0.35);
+    if (p.heroSkill2Cooldown > 0) p.heroSkill2Cooldown = Math.max(0, p.heroSkill2Cooldown - dt * 0.35);
+    if (p.vehicleSkillCooldown > 0) p.vehicleSkillCooldown = Math.max(0, p.vehicleSkillCooldown - dt * 0.3);
+    if ((p.specialtySkillCd || 0) <= 0 && session.enemies.length > 0) {
+      triggerSpecialtySkill(session, persist, cb, input, true);
     }
   }
 
@@ -9224,7 +9699,7 @@ export function stepGame(
     input.keys['arrowleft'] ||
     input.keys['arrowright'] ||
     input.moveVec.active;
-  if (isMovingOrActive) {
+  if (isMovingOrActive && (p.frozenTimer || 0) <= 0) {
     p.stamina = Math.max(0, p.stamina - (p.staminaDrainRate || 5) * dt * (p.isFlyingAerial ? 0.4 : 1));
   } else {
     p.stamina = Math.min(p.maxStamina, p.stamina + 32 * dt);
@@ -9433,33 +9908,40 @@ export function stepGame(
 
   // === BIOME SPECIAL TERRAIN PHYSICS & INTERACTIVE HAZARDS ===
   const biomeMastery = getEffectiveBiomeMastery(session, persist);
+  const diffCfg = getDifficultyById(session.difficulty);
   let biomeSpeedMult = 1.0;
   let onQuicksand = false;
   let inBlizzard = false;
+  let inDeepSnow = false;
+  let inIceWaterPit = false;
 
-  // Periodic Biome Feature & Landmark Spawning
+  // Periodic Biome Feature & Landmark Spawning (Includes Ice Pits, Deep Snow, Flame Zones & Boss Buff Shrines)
   session.biomeFeatureTimer -= dt;
-  if (session.biomeFeatureTimer <= 0 && session.biomeFeatures.length < 13) {
-    session.biomeFeatureTimer = 2.7;
+  if (session.biomeFeatureTimer <= 0 && session.biomeFeatures.length < 16) {
+    session.biomeFeatureTimer = 2.3;
     const ang = Math.random() * Math.PI * 2;
-    const dist = 220 + Math.random() * 340;
+    const dist = 200 + Math.random() * 340;
     const roll = Math.random();
+    const hasActiveBoss = session.enemies.some((em) => em.isBoss && em.hp > 0);
     let kind: BiomeTerrainFeature['kind'];
     let featRad = 44;
 
-    if (roll < 0.36) {
-      // Tactical interactive landmarks across all biomes!
+    if (hasActiveBoss && Math.random() < Math.min(0.45, 0.18 * diffCfg.bossShrineMult)) {
+      const shrineRoll = Math.random();
+      kind = shrineRoll < 0.36 ? 'boss_buff_heal' : shrineRoll < 0.68 ? 'boss_buff_speed' : 'boss_buff_dmg';
+      featRad = 48;
+    } else if (roll < 0.34) {
       const lRoll = Math.random();
-      if (session.biomeId === 'ice' && lRoll < 0.3) {
+      if (session.biomeId === 'ice' && lRoll < 0.25) {
         kind = 'gift_box';
         featRad = 24;
-      } else if (lRoll < 0.28) {
+      } else if (lRoll < 0.26) {
         kind = 'heal_pillar';
         featRad = 48;
-      } else if (lRoll < 0.56) {
+      } else if (lRoll < 0.52) {
         kind = 'speed_pad';
         featRad = 38;
-      } else if (lRoll < 0.78) {
+      } else if (lRoll < 0.76) {
         kind = 'rage_altar';
         featRad = 40;
       } else if (lRoll < 0.9) {
@@ -9470,24 +9952,25 @@ export function stepGame(
         featRad = 28;
       }
     } else {
-      const isBeneficial = Math.random() < 0.45;
-      featRad = isBeneficial ? 26 : 56;
-      kind =
-        session.biomeId === 'inferno'
-          ? isBeneficial
-            ? 'fire_crystal'
-            : 'lava_pool'
-          : session.biomeId === 'ice'
-          ? isBeneficial
-            ? 'ice_crystal'
-            : 'blizzard_zone'
-          : session.biomeId === 'ocean'
-          ? isBeneficial
-            ? 'pearl_bubble'
-            : 'whirlpool'
-          : isBeneficial
-          ? 'desert_oasis'
-          : 'quicksand';
+      const isBeneficial = Math.random() < 0.32;
+      featRad = isBeneficial ? 26 : 58;
+      if (session.biomeId === 'inferno') {
+        kind = isBeneficial ? 'fire_crystal' : Math.random() < 0.55 ? 'flame_zone' : 'lava_pool';
+      } else if (session.biomeId === 'ice') {
+        if (isBeneficial) {
+          kind = 'ice_crystal';
+        } else {
+          const iceRoll = Math.random();
+          kind = iceRoll < 0.36 ? 'ice_water_pit' : iceRoll < 0.74 ? 'deep_snow' : 'blizzard_zone';
+          featRad = kind === 'deep_snow' ? 66 : kind === 'ice_water_pit' ? 50 : 56;
+        }
+      } else if (session.biomeId === 'ocean') {
+        kind = isBeneficial ? 'pearl_bubble' : 'whirlpool';
+      } else if (session.biomeId === 'abyss_sanctum') {
+        kind = isBeneficial ? 'rage_altar' : Math.random() < 0.5 ? 'boss_buff_dmg' : 'flame_zone';
+      } else {
+        kind = isBeneficial ? 'desert_oasis' : 'quicksand';
+      }
     }
     session.biomeFeatures.push({
       id: session.nextEnemyId++,
@@ -9513,7 +9996,67 @@ export function stepGame(
       continue;
     }
 
-    if (bf.kind === 'lava_pool') {
+    if (bf.kind === 'ice_water_pit') {
+      if (!p.isFlyingAerial && dPlayer <= bf.radius + p.radius * 0.45) {
+        inIceWaterPit = true;
+        p.stamina = Math.max(0, p.stamina - 36 * dt);
+        if (bf.tickTimer <= 0) {
+          bf.tickTimer = 0.85;
+          session.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🕳️ SỤT HỐ BĂNG! MẤT THỂ LỰC!', color: '#74c0fc', life: 0.7 });
+        }
+      }
+    } else if (bf.kind === 'deep_snow') {
+      if (!p.isFlyingAerial && dPlayer <= bf.radius + p.radius * 0.4) {
+        inDeepSnow = true;
+        if ((p.frozenTimer || 0) <= 0) {
+          p.freezeGauge = Math.min(100, (p.freezeGauge || 0) + 46 * dt);
+          if (p.freezeGauge >= 100) {
+            p.frozenTimer = 5.0;
+            p.freezeGauge = 0;
+            audioEngine.bossShieldSound();
+            session.floatingTexts.push({ x: p.x, y: p.y - 38, text: '🧊 ĐÓNG BĂNG 5 GIÂY!', color: '#a5f3fc', life: 1.5, big: true });
+            cb.onToast('🧊 TUYẾT DÀY ĐÃ ĐÓNG BĂNG BẠN TRONG 5 GIÂY!');
+          }
+        }
+      }
+    } else if (bf.kind === 'flame_zone') {
+      if (!p.isFlyingAerial && dPlayer <= bf.radius + p.radius * 0.5 && biomeMastery === 0) {
+        p.burnTimer = Math.max(p.burnTimer || 0, 3.0);
+        if (bf.tickTimer <= 0) {
+          bf.tickTimer = 0.75;
+          session.floatingTexts.push({ x: p.x, y: p.y - 30, text: '🔥 CHÁY RỰC!', color: '#ff922b', life: 0.65 });
+        }
+      }
+      if (bf.tickTimer <= 0) {
+        bf.tickTimer = 0.55;
+        for (const e of session.enemies) {
+          if (e.hp > 0 && Math.hypot(e.x - bf.x, e.y - bf.y) <= bf.radius + e.radius) {
+            damageEnemy(session, e, Math.max(10, Math.round(p.baseDmg * 0.4)), false, cb);
+          }
+        }
+      }
+    } else if (bf.kind === 'boss_buff_heal' || bf.kind === 'boss_buff_speed' || bf.kind === 'boss_buff_dmg') {
+      if (bf.tickTimer <= 0) {
+        bf.tickTimer = 0.85;
+        for (const e of session.enemies) {
+          if (e.isBoss && e.hp > 0 && Math.hypot(e.x - bf.x, e.y - bf.y) <= bf.radius + e.radius + 46) {
+            if (bf.kind === 'boss_buff_heal') {
+              const healAmt = Math.max(120, Math.round(e.maxHp * 0.032));
+              e.hp = Math.min(e.maxHp, e.hp + healAmt);
+              session.floatingTexts.push({ x: e.x, y: e.y - e.radius - 18, text: `💚 TRỤ BUFF +${healAmt} HP`, color: '#51cf66', life: 0.65 });
+            } else if (bf.kind === 'boss_buff_speed') {
+              e.bossSpeedBuffTimer = Math.max(e.bossSpeedBuffTimer || 0, 5.5);
+              session.floatingTexts.push({ x: e.x, y: e.y - e.radius - 18, text: '⚡ BOSS BUFF TỐC ĐỘ!', color: '#22d3ee', life: 0.65 });
+            } else {
+              e.bossDmgBuffTimer = Math.max(e.bossDmgBuffTimer || 0, 5.5);
+              session.floatingTexts.push({ x: e.x, y: e.y - e.radius - 18, text: '💢 BOSS BUFF SÁT THƯƠNG!', color: '#ff4d4f', life: 0.65 });
+            }
+          }
+        }
+      }
+    }
+
+    else if (bf.kind === 'lava_pool') {
       if (!p.isFlyingAerial && dPlayer <= bf.radius + p.radius * 0.5 && bf.tickTimer <= 0) {
         bf.tickTimer = 0.65;
         if (biomeMastery === 0 && p.invulnTimer <= 0) {
@@ -9729,6 +10272,10 @@ export function stepGame(
     }
   }
 
+  if (!inDeepSnow && (p.frozenTimer || 0) <= 0 && (p.freezeGauge || 0) > 0) {
+    p.freezeGauge = Math.max(0, (p.freezeGauge || 0) - 20 * dt);
+  }
+
   // Biome Speed & Drift Physics
   if (session.biomeId === 'inferno') {
     biomeSpeedMult = biomeMastery === 0 ? 0.85 : 1 + Math.min(0.24, 0.06 + biomeMastery * 0.035);
@@ -9750,6 +10297,8 @@ export function stepGame(
     } else {
       biomeSpeedMult = 1 + Math.min(0.36, 0.1 + (biomeMastery - 1) * 0.05);
     }
+  } else if (session.biomeId === 'abyss_sanctum') {
+    biomeSpeedMult = biomeMastery === 0 ? 0.92 : 1 + Math.min(0.32, 0.08 + biomeMastery * 0.04);
   }
 
   // Player Movement (Camera-relative forward/strafe in true First-Person POV!)
@@ -9776,10 +10325,21 @@ export function stepGame(
   }
 
   const aerialSpeedBonus = p.isFlyingAerial ? 1.42 : 1;
+  const iceWaterMult = inIceWaterPit ? (p.stamina <= 6 ? 0.34 : 0.54) : 1;
+  const deepSnowMult = inDeepSnow ? 0.58 : 1;
   const effectiveSpeed =
-    p.speed * (p.isFlyingAerial ? Math.max(1, biomeSpeedMult) : biomeSpeedMult) * (p.speedBoostTimer > 0 ? 1.45 : 1) * aerialSpeedBonus;
+    p.speed *
+    (p.isFlyingAerial ? Math.max(1, biomeSpeedMult) : biomeSpeedMult) *
+    iceWaterMult *
+    deepSnowMult *
+    (p.speedBoostTimer > 0 ? 1.45 : 1) *
+    aerialSpeedBonus;
 
-  if (p.dashTimer > 0) {
+  if ((p.frozenTimer || 0) > 0) {
+    p.vx = 0;
+    p.vy = 0;
+    p.dashTimer = 0;
+  } else if (p.dashTimer > 0) {
     p.dashTimer = Math.max(0, p.dashTimer - dt);
     const dashSpeed = effectiveSpeed * 3.65;
     p.vx = p.dashDirX * dashSpeed;
@@ -9870,6 +10430,35 @@ export function stepGame(
       const facing = angleToFacingDir(moveAng);
       p.facingDir = facing.dir;
       p.facingX = facing.facingX;
+    }
+
+    // Subtle vehicle tire dust / thruster exhaust sparks when driving at speed
+    if (
+      session.viewMode !== 'character_pov' &&
+      Math.hypot(p.vx, p.vy) > 45 &&
+      Math.random() < 0.35
+    ) {
+      const dustCol =
+        session.biomeId === 'ice'
+          ? '#e0f2fe'
+          : session.biomeId === 'inferno'
+          ? '#ff922b'
+          : session.biomeId === 'ocean'
+          ? '#74c0fc'
+          : session.biomeId === 'abyss_sanctum'
+          ? '#cc5de8'
+          : '#c2a878';
+      pushParticleSafe(session, {
+        x: p.x - p.facingX * 14 + (Math.random() - 0.5) * 12,
+        y: p.y + 14 + (Math.random() - 0.5) * 6,
+        vx: -p.vx * 0.14 + (Math.random() - 0.5) * 18,
+        vy: -p.vy * 0.14 - 8,
+        size: 3.4,
+        color: dustCol,
+        life: 0.3,
+        maxLife: 0.3,
+        particleKind: session.biomeId === 'inferno' || session.biomeId === 'abyss_sanctum' ? 'trail' : 'smoke',
+      });
     }
   }
 
@@ -10358,21 +10947,42 @@ export function stepGame(
     if (sw.life <= 0) swapPop(session.shockwaves, i);
   }
 
-  // Hyper-Dense Chasing Mob Swarm (Cực đông & liên tục đuổi theo người chơi!)
+  // Update Earth Walls (Unbreakable by time! Only break when enemies shoot them down to 0 HP)
+  for (let i = session.earthWalls.length - 1; i >= 0; i--) {
+    const ew = session.earthWalls[i];
+    if (ew.hitFlash > 0) ew.hitFlash = Math.max(0, ew.hitFlash - dt);
+    if (ew.hp <= 0 || Math.hypot(ew.x - p.x, ew.y - p.y) > 1650) {
+      session.earthWalls.splice(i, 1);
+    }
+  }
+  if (session.earthWalls.length > 14) {
+    session.earthWalls.splice(0, session.earthWalls.length - 14);
+  }
+
+  // Update Body Tentacle Strikes
+  for (let i = session.tentacleStrikes.length - 1; i >= 0; i--) {
+    const t = session.tentacleStrikes[i];
+    t.life -= dt;
+    t.x = p.x;
+    t.y = p.y;
+    if (t.life <= 0) session.tentacleStrikes.splice(i, 1);
+  }
+
+  // Hyper-Dense Chasing Mob Swarm (Scaled by Difficulty!)
   session.spawnTimer -= dt;
   if (session.spawnTimer <= 0) {
-    const maxEnemyCap = Math.min(165, 76 + session.wave * 14);
+    const maxEnemyCap = Math.min(180, Math.round((76 + session.wave * 14) * (session.difficulty === 'super_hard' ? 1.2 : 1)));
     if (session.enemies.length < maxEnemyCap) {
       const batch = session.wave === 1 ? 8 : session.wave === 2 ? 11 : Math.min(16, 9 + Math.floor(session.wave * 1.15));
       for (let i = 0; i < batch; i++) spawnEnemy(session, viewW, viewH);
     }
-    session.spawnTimer = Math.max(0.16, 0.38 - session.wave * 0.03);
+    session.spawnTimer = Math.max(0.14, (0.38 - session.wave * 0.03) * diffCfg.spawnIntervalMult);
   }
 
   // Periodic God Chest (Rương Thần) Drop — balanced spawn cadence
   session.skillTimers.godChestTimer -= dt;
   if (session.skillTimers.godChestTimer <= 0) {
-    session.skillTimers.godChestTimer = Math.max(62, 85 - session.wave * 2);
+    session.skillTimers.godChestTimer = Math.max(56, 85 - session.wave * 2);
     if (session.bossKills >= 1 || session.elapsed >= 70) {
       const ang = Math.random() * Math.PI * 2;
       const dist = 190 + Math.random() * 140;
@@ -10394,7 +11004,7 @@ export function stepGame(
       const milestoneMult = 1.2 + Math.floor(session.wave / 5) * 0.25;
       spawnBossEnemy(session, viewW, viewH, persist, cb, milestoneMult, false, 'demon_king');
     }
-    session.bossTimer = Math.max(16, 26 - session.wave * 1.0);
+    session.bossTimer = Math.max(12, (26 - session.wave * 1.0) * diffCfg.bossTimerMult);
   }
 
   session.bossTimer -= dt;
@@ -10403,7 +11013,7 @@ export function stepGame(
     if (activeBossCount < 4) {
       spawnBossEnemy(session, viewW, viewH, persist, cb);
     }
-    session.bossTimer = Math.max(16, 26 - session.wave * 1.0);
+    session.bossTimer = Math.max(12, (26 - session.wave * 1.0) * diffCfg.bossTimerMult);
   }
 
   // Stance timers
@@ -10551,13 +11161,7 @@ export function stepGame(
             ? getGunComputedStats(persist, persist.secondaryGunId)
             : null;
         const fireGun = !gunStats.isEmpty ? gunStats : secStats;
-        if (
-          fireGun &&
-          (p.level > 1 ||
-            (persist.gunLevels?.[fireGun.gun.id] || 1) > 1 ||
-            !!secStats ||
-            fireGun.gun.id !== 'pistol_silver')
-        ) {
+        if (fireGun) {
           session.attackTimer -= dt;
           const overdriveMult = p.gunOverdriveTimer > 0 ? 1.65 : 1;
           const rapidBonus =
@@ -10569,7 +11173,7 @@ export function stepGame(
             (p.fireRateBoostTimer > 0 ? 1.45 : 1) *
             (activeVehStats.veh.isTank ? 1.25 : 1) *
             overdriveMult;
-          const cd = Math.max(0.055, 0.5 / (fireGun.fireRateMult * rapidBonus));
+          const cd = Math.max(0.045, 0.42 / (fireGun.fireRateMult * rapidBonus));
           if (session.attackTimer <= 0) {
             session.attackTimer = cd;
             firePrimaryWeapon(session, persist, input, cb);
@@ -11119,13 +11723,41 @@ export function stepGame(
     }
     if (Math.abs(dx) > 4) e.facingX = dx >= 0 ? 1 : -1;
 
+    if (e.isBoss && e.bossPortalTimer && e.bossPortalTimer > 0) {
+      e.bossPortalTimer = Math.max(0, e.bossPortalTimer - dt);
+      e.hitFlash = 0;
+      if (e.bossPortalTimer <= 0) {
+        e.bossLevel2Armor = true;
+        e.bossArmorPct = Math.min(0.68, (e.bossArmorPct || 0.22) + 0.24);
+        e.bossPlates = Math.max(e.bossPlates || 0, 8);
+        e.maxHp = Math.round(e.maxHp * 1.15);
+        e.hp = Math.min(e.maxHp, Math.round(e.hp * 1.15) + Math.round(e.maxHp * 0.2));
+        audioEngine.abyssCast();
+        session.shockwaves.push({ x: e.x, y: e.y, radius: 18, maxRadius: 260, life: 0.45, maxLife: 0.45, color: '#cc5de8', lineWidth: 7 });
+        cb.onToast(`🌀 ${e.bossName || 'BOSS'} BƯỚC RA TỪ CỔNG KHÔNG GIAN — GIÁP CẤP 2 KÍCH HOẠT!`);
+      }
+      continue;
+    }
+
+    if (e.isBoss) {
+      if (e.bossSpeedBuffTimer && e.bossSpeedBuffTimer > 0) e.bossSpeedBuffTimer = Math.max(0, e.bossSpeedBuffTimer - dt);
+      if (e.bossDmgBuffTimer && e.bossDmgBuffTimer > 0) e.bossDmgBuffTimer = Math.max(0, e.bossDmgBuffTimer - dt);
+    }
+
     const slowMult = e.slowTimer > 0 ? 0.55 : e.poisonTimer > 0 ? 0.72 : 1;
     const keepDist =
-      e.archetype === 'archer_mob' ||
-      e.archetype === 'thrower_kunai' ||
-      e.archetype === 'bomber_mob' ||
-      e.archetype === 'necromancer_mob' ||
-      e.archetype === 'frost_wraith'
+      e.archetype === 'sniper_phantom'
+        ? 185
+        : e.archetype === 'witch_poison' || e.archetype === 'heavy_gunner'
+        ? 155
+        : e.archetype === 'archer_mob' ||
+          e.archetype === 'thrower_kunai' ||
+          e.archetype === 'bomber_mob' ||
+          e.archetype === 'necromancer_mob' ||
+          e.archetype === 'frost_wraith' ||
+          e.archetype === 'gunner_raider' ||
+          e.archetype === 'pyro_cultist' ||
+          e.archetype === 'frost_stalker'
         ? 135
         : 0;
 
@@ -11144,8 +11776,9 @@ export function stepGame(
           : 1.26
         : 1;
       const flightSpeedBonus = e.isBoss && e.isFlyingBoss ? 1.18 : 1;
+      const shrineSpeedBonus = e.isBoss && (e.bossSpeedBuffTimer || 0) > 0 ? 1.42 : 1;
       const effSlowMult = e.isBoss && e.isFlyingBoss ? Math.max(0.78, slowMult) : slowMult;
-      const moveAmt = e.speed * effSlowMult * enrage * flightSpeedBonus * dt;
+      const moveAmt = e.speed * effSlowMult * enrage * flightSpeedBonus * shrineSpeedBonus * dt;
       // Quỷ Vương & Rồng bay chủ động đón đầu hướng chạy của người chơi
       const predX = isDemonKing || e.isFlyingBoss ? p.x + p.vx * 0.24 : p.x;
       const predY = isDemonKing || e.isFlyingBoss ? p.y + p.vy * 0.24 : p.y;
@@ -11169,11 +11802,25 @@ export function stepGame(
       }
     }
 
+    // Solid Earth Walls push back grounded monsters!
+    if (!(e.isBoss && e.isFlyingBoss)) {
+      for (const ew of session.earthWalls) {
+        const blockR = Math.max(ew.width, ew.height) * 0.55 + e.radius;
+        const exw = e.x - ew.x;
+        const eyw = e.y - ew.y;
+        const dWall = Math.hypot(exw, eyw);
+        if (dWall < blockR && dWall > 0.5) {
+          e.x = ew.x + (exw / dWall) * blockR;
+          e.y = ew.y + (eyw / dWall) * blockR;
+        }
+      }
+    }
+
     // Boss plate rotation, flight/dive mechanics, continuous dragon fire breath, frenzied shooting, dash, shield, heal, & 10-star move
     if (e.isBoss) {
       const isLife2 = (e.bossLife || 1) === 2;
       const isDemonKing = e.bossVariant === 'demon_king';
-      const isDragonBoss = e.bossVariant === 'boss_fire_dragon' || e.bossVariant === 'sky_fire_dragon';
+      const isDragonBoss = e.bossVariant === 'boss_fire_dragon' || e.bossVariant === 'sky_fire_dragon' || e.bossVariant === 'storm_dragon';
       e.bossPlateAngle = (e.bossPlateAngle || 0) + dt * (isDemonKing && isLife2 ? 7.6 : isLife2 ? 5.8 : 3.4);
       e.bossAuraAngle = (e.bossAuraAngle || 0) + dt * (isDemonKing && isLife2 ? 7.2 : isLife2 ? 5.5 : 3.2);
       if (e.bossReviveTimer && e.bossReviveTimer > 0) e.bossReviveTimer = Math.max(0, e.bossReviveTimer - dt);
@@ -11596,15 +12243,16 @@ export function stepGame(
         const isFireDragon = variant === 'boss_fire_dragon' || variant === 'sky_fire_dragon';
         const dragonLabel = variant === 'sky_fire_dragon' ? 'THIÊN HỎA CỰ LONG' : 'HỎA LONG ĐẠI ĐẾ';
 
+        const bossPool = BOSS_SKILL_POOLS[variant];
         let chosenPattern: BossPatternType = patterns[e.bossPatternTick % patterns.length];
-        if (!isDemonKing && !isFireDragon && e.bossPatternTick % 4 === 1) {
-          chosenPattern = 'boss_aerial_dive_slam';
+        if (bossPool && bossPool.skills.length > 0) {
+          const pickedSkill = bossPool.skills[Math.floor(Math.random() * bossPool.skills.length)];
+          chosenPattern = pickedSkill.pattern;
+          e.bossCurrentSkillName = pickedSkill.name;
         }
-        if (isDemonKing) {
-          if (e.bossPatternTick % (isLife2 ? 2 : 3) !== 0) {
-            chosenPattern = demonKingExclusivePatterns[e.bossPatternTick % demonKingExclusivePatterns.length];
-          }
-        } else if (isFireDragon) {
+        if (isDemonKing && e.bossPatternTick % (isLife2 ? 2 : 3) === 1) {
+          chosenPattern = demonKingExclusivePatterns[e.bossPatternTick % demonKingExclusivePatterns.length];
+        } else if (isFireDragon && e.bossPatternTick % 3 === 1) {
           chosenPattern = fireDragonExclusivePatterns[e.bossPatternTick % fireDragonExclusivePatterns.length];
         }
         if (canDemonSummon5Portals && !(isDemonKing && e.bossPatternTick % 2 === 1)) {
@@ -12539,10 +13187,16 @@ export function stepGame(
       e.archetype === 'bomber_mob' ||
       e.archetype === 'necromancer_mob' ||
       e.archetype === 'golem_stone' ||
-      e.archetype === 'frost_wraith'
+      e.archetype === 'frost_wraith' ||
+      e.archetype === 'witch_poison' ||
+      e.archetype === 'gunner_raider' ||
+      e.archetype === 'heavy_gunner' ||
+      e.archetype === 'sniper_phantom' ||
+      e.archetype === 'pyro_cultist' ||
+      e.archetype === 'frost_stalker'
     ) {
       e.skillCd -= dt;
-      if (e.skillCd <= 0 && dist < 660) {
+      if (e.skillCd <= 0 && dist < 680) {
         const baseAng = Math.atan2(dy, dx);
         const volleyCount = session.wave >= 5 ? 3 : session.wave >= 3 ? 2 : 1;
         const volleySpread = 0.22;
@@ -12559,12 +13213,10 @@ export function stepGame(
           e.telegraphMax = isDemonKing ? (isLife2 ? 0.1 : 0.18) : isLife2 ? 0.16 : 0.28;
           e.telegraphTimer = e.telegraphMax;
         } else if (e.archetype === 'skeleton_knight') {
-          // Skeleton Knight raises bone shield
           e.skillCd = 4.5 + Math.random() * 2;
           e.mobShieldTimer = 2.4;
           session.floatingTexts.push({ x: e.x, y: e.y - 18, text: '🛡️ GIÁP XƯƠNG', color: '#f1f3f5', life: 0.5 });
         } else if (e.archetype === 'brute') {
-          // Brute telegraphed charge attack
           e.skillCd = 3.8 + Math.random() * 2;
           e.mobDashTimer = 0.55;
           e.mobDashVx = (dx / dist) * 360;
@@ -12596,7 +13248,6 @@ export function stepGame(
           }
         } else if (e.archetype === 'necromancer_mob') {
           e.skillCd = Math.max(2.2, 3.2 - session.wave * 0.06);
-          // Necromancer fires curse orbs and summons minion
           const count = volleyCount + 1;
           for (let v = 0; v < count; v++) {
             const off = (v - (count - 1) / 2) * 0.18;
@@ -12608,7 +13259,7 @@ export function stepGame(
               x: e.x + (Math.random() - 0.5) * 30,
               y: e.y + (Math.random() - 0.5) * 30,
               facingX: dx >= 0 ? 1 : -1,
-              radius: 12,
+              radius: 14,
               hp: 65,
               maxHp: 65,
               speed: 90,
@@ -12630,7 +13281,6 @@ export function stepGame(
           }
         } else if (e.archetype === 'golem_stone') {
           e.skillCd = Math.max(2.2, 3.2 - session.wave * 0.06);
-          // Golem ground slam
           audioEngine.spikeCrack();
           session.shockwaves.push({ x: e.x, y: e.y, radius: 10, maxRadius: 160, life: 0.35, maxLife: 0.35, color: '#868e96', lineWidth: 4 });
           for (let v = 0; v < volleyCount; v++) {
@@ -12639,13 +13289,121 @@ export function stepGame(
           }
         } else if (e.archetype === 'frost_wraith') {
           e.skillCd = Math.max(1.5, 2.4 - session.wave * 0.05);
-          // Frost wraith blink
           e.x += (Math.random() - 0.5) * 80;
           e.y += (Math.random() - 0.5) * 80;
           const count = volleyCount + 2;
           for (let v = 0; v < count; v++) {
             const off = (v - (count - 1) / 2) * 0.18;
             session.enemyProjectiles.push({ x: e.x, y: e.y, vx: Math.cos(baseAng + off) * 255, vy: Math.sin(baseAng + off) * 255, radius: 6, dmg: Math.round(e.dmg * 0.8), color: '#74c0fc', kind: 'frost_shard', angle: baseAng + off, life: 2.2 });
+          }
+        } else if (e.archetype === 'witch_poison') {
+          e.skillCd = Math.max(1.5, 2.35 - session.wave * 0.05);
+          for (let v = 0; v < Math.min(3, volleyCount + 1); v++) {
+            const off = (v - Math.min(2, volleyCount) * 0.5) * 0.24;
+            session.enemyProjectiles.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(baseAng + off) * 250,
+              vy: Math.sin(baseAng + off) * 250,
+              radius: 9,
+              dmg: Math.round(e.dmg * 0.85),
+              color: '#8ce99a',
+              kind: 'poison_potion',
+              spin: 0,
+              life: 2.2,
+            });
+          }
+        } else if (e.archetype === 'gunner_raider') {
+          e.skillCd = Math.max(1.05, 1.85 - session.wave * 0.05);
+          for (let v = -1; v <= 1; v++) {
+            const a = baseAng + v * 0.1;
+            session.enemyProjectiles.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(a) * 380,
+              vy: Math.sin(a) * 380,
+              radius: 6,
+              dmg: Math.round(e.dmg * 0.82),
+              color: '#ffd43b',
+              kind: 'mob_bullet',
+              angle: a,
+              life: 2.0,
+            });
+          }
+        } else if (e.archetype === 'heavy_gunner') {
+          e.skillCd = Math.max(1.4, 2.2 - session.wave * 0.05);
+          for (let v = -2; v <= 2; v++) {
+            const a = baseAng + v * 0.14;
+            session.enemyProjectiles.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(a) * 335,
+              vy: Math.sin(a) * 335,
+              radius: 7.5,
+              dmg: Math.round(e.dmg * 0.92),
+              color: '#ff922b',
+              kind: 'mob_bullet',
+              angle: a,
+              life: 2.1,
+            });
+          }
+        } else if (e.archetype === 'sniper_phantom') {
+          e.skillCd = Math.max(1.9, 2.75 - session.wave * 0.05);
+          session.laserBeams.push({
+            x1: e.x,
+            y1: e.y,
+            x2: e.x + Math.cos(baseAng) * 520,
+            y2: e.y + Math.sin(baseAng) * 520,
+            width: 4,
+            color: '#ff2a4b',
+            life: 0.22,
+            maxLife: 0.22,
+          });
+          session.enemyProjectiles.push({
+            x: e.x,
+            y: e.y,
+            vx: Math.cos(baseAng) * 540,
+            vy: Math.sin(baseAng) * 540,
+            radius: 7,
+            dmg: Math.round(e.dmg * 1.15),
+            color: '#ff4d4f',
+            kind: 'sniper_beam',
+            angle: baseAng,
+            life: 1.8,
+          });
+        } else if (e.archetype === 'pyro_cultist') {
+          e.skillCd = Math.max(1.45, 2.25 - session.wave * 0.05);
+          for (let v = -1; v <= 1; v++) {
+            const a = baseAng + v * 0.18;
+            session.enemyProjectiles.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(a) * 290,
+              vy: Math.sin(a) * 290,
+              radius: 9,
+              dmg: Math.round(e.dmg * 0.85),
+              color: '#ff6b00',
+              kind: 'boss_flame',
+              angle: a,
+              life: 2.1,
+            });
+          }
+        } else if (e.archetype === 'frost_stalker') {
+          e.skillCd = Math.max(1.35, 2.1 - session.wave * 0.05);
+          for (let v = -1; v <= 1; v++) {
+            const a = baseAng + v * 0.16;
+            session.enemyProjectiles.push({
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(a) * 320,
+              vy: Math.sin(a) * 320,
+              radius: 7,
+              dmg: Math.round(e.dmg * 0.8),
+              color: '#74c0fc',
+              kind: 'frost_bolt',
+              angle: a,
+              life: 2.1,
+            });
           }
         }
       }
@@ -12688,7 +13446,41 @@ export function stepGame(
     ep.x += ep.vx * epDt;
     ep.y += ep.vy * epDt;
     ep.life -= dt;
-    if (ep.kind === 'hammer' || ep.kind === 'boulder' || ep.kind === 'shuriken') ep.spin = (ep.spin || 0) + epDt * 14;
+    if (ep.kind === 'hammer' || ep.kind === 'boulder' || ep.kind === 'shuriken' || ep.kind === 'poison_potion') {
+      ep.spin = (ep.spin || 0) + epDt * 14;
+    }
+
+    // Solid Earth Walls intercept and block enemy bullets — wall ONLY breaks when shot to 0 HP!
+    let hitEarthWall = false;
+    for (let wi = session.earthWalls.length - 1; wi >= 0; wi--) {
+      const ew = session.earthWalls[wi];
+      const blockR = Math.max(ew.width, ew.height) * 0.56 + ep.radius;
+      if (distSqWithin(ep.x, ep.y, ew.x, ew.y, blockR)) {
+        ew.hp -= Math.max(12, ep.dmg);
+        ew.hitFlash = 0.16;
+        hitEarthWall = true;
+        pushParticleSafe(session, {
+          x: ep.x,
+          y: ep.y,
+          vx: (Math.random() - 0.5) * 90,
+          vy: (Math.random() - 0.5) * 90,
+          size: 4,
+          color: '#b08968',
+          life: 0.25,
+          maxLife: 0.25,
+        });
+        if (ew.hp <= 0) {
+          pushShockwaveSafe(session, { x: ew.x, y: ew.y, radius: 10, maxRadius: 72, life: 0.25, maxLife: 0.25, color: '#d4a373', lineWidth: 4 });
+          pushFloatingTextSafe(session, { x: ew.x, y: ew.y - 24, text: '🪨 TƯỜNG ĐẤT ĐÃ VỠ!', color: '#dda15e', life: 0.7 });
+          session.earthWalls.splice(wi, 1);
+        }
+        break;
+      }
+    }
+    if (hitEarthWall) {
+      swapPop(session.enemyProjectiles, i);
+      continue;
+    }
 
     const edx = ep.x - p.x;
     const edy = ep.y - p.y;
@@ -12726,6 +13518,31 @@ export function stepGame(
 
     const hitPlayerR = ep.radius + p.radius;
     if (distEpSq <= hitPlayerR * hitPlayerR) {
+      if (ep.kind === 'poison_potion') {
+        p.poisonTimer = Math.max(p.poisonTimer || 0, 3.6);
+        p.poisonDps = Math.max(p.poisonDps || 0, Math.max(6, Math.round(ep.dmg * 0.45)));
+        pushHazardZoneSafe(session, {
+          x: ep.x,
+          y: ep.y,
+          radius: 48,
+          life: 3.8,
+          maxLife: 3.8,
+          tickTimer: 0.3,
+          dmg: Math.max(6, Math.round(ep.dmg * 0.4)),
+          kind: 'boss_acid_pool',
+          color: '#8ce99a',
+        });
+      } else if (ep.kind === 'frost_bolt' || ep.kind === 'frost_shard') {
+        p.freezeGauge = Math.min(100, (p.freezeGauge || 0) + 18);
+        if (p.freezeGauge >= 100 && (p.frozenTimer || 0) <= 0) {
+          p.frozenTimer = 5.0;
+          p.freezeGauge = 0;
+          cb.onToast('🧊 ĐẠN BĂNG ĐÃ ĐÓNG BĂNG BẠN 5 GIÂY!');
+        }
+      } else if (ep.kind === 'boss_flame') {
+        p.burnTimer = Math.max(p.burnTimer || 0, 2.5);
+      }
+
       const isBossProj =
         ep.kind === 'boss_orb' ||
         ep.kind === 'boss_flame' ||
@@ -12841,10 +13658,28 @@ export function stepGame(
           big: pk.type === 'coin_jackpot',
         });
       } else if (pk.type === 'god_chest') {
+        const diffCfg = getDifficultyById(session.difficulty);
         const bonusCoins = 180 + session.wave * 65;
         const healAmt = Math.round(p.maxHp * 0.4);
         session.runCoins += bonusCoins;
         p.hp = Math.min(p.maxHp, p.hp + healAmt);
+        // Roll a Vehicle Armor Plate drop inside God Chest!
+        if (Math.random() < Math.min(0.85, 0.42 * diffCfg.dropLuckMult)) {
+          const slots = VEHICLE_ARMOR_PLATES.map((vp) => vp.slot);
+          const pickedSlot = slots[Math.floor(Math.random() * slots.length)];
+          if (!session.lootedVehiclePlates) session.lootedVehiclePlates = [];
+          if (!session.lootedVehiclePlates.includes(pickedSlot)) {
+            session.lootedVehiclePlates.push(pickedSlot);
+          }
+          const vpState = session.vehiclePlatesHp[pickedSlot];
+          if (vpState) {
+            vpState.equipped = true;
+            vpState.broken = false;
+            vpState.hp = vpState.maxHp;
+          }
+          const plateCfg = getVehiclePlateStats(persist, pickedSlot).cfg;
+          cb.onToast(`🛡️ MỞ RƯƠNG THẦN RƠI GIÁP XE: ${plateCfg.name} (Đã lắp lên xe!)`);
+        }
         pushShockwaveSafe(session, {
           x: p.x,
           y: p.y,
@@ -12992,10 +13827,12 @@ export function getHudSnapshot(
       ? session.biomeId === 'desert'
         ? '⚠️ Lún Cát & Gió Thổi Lùi'
         : session.biomeId === 'ice'
-        ? '⚠️ Trượt Băng (-20% Tốc)'
+        ? '⚠️ Trượt Băng & Tuyết Đóng Băng'
         : session.biomeId === 'ocean'
         ? '⚠️ Lực Cản Nước (-22% Tốc)'
-        : '⚠️ Thiêu Nóng (-15% Tốc)'
+        : session.biomeId === 'abyss_sanctum'
+        ? '⚠️ Áp Lực Vực Thẳm'
+        : '⚠️ Thiêu Nóng & Ngọn Lửa'
       : `✅ ${biomeMeta.statName} LV.${biomeMasteryLv}`;
 
   return {
@@ -13113,6 +13950,25 @@ export function getHudSnapshot(
           summary: sk.summary,
         }))
       : undefined,
+    difficulty: session.difficulty || 'normal',
+    freezeGauge: Math.round(p.freezeGauge || 0),
+    frozenTimer: p.frozenTimer || 0,
+    burnTimer: p.burnTimer || 0,
+    inSpecialtyBiome: !!p.inSpecialtyBiome,
+    specialtySkillCd: p.specialtySkillCd || 0,
+    specialtySkillMaxCd: p.specialtySkillMaxCd || 7.5,
+    specialtySkillName: heroComputed.base.specialtySkillName || 'Tuyệt Kỹ Địa Hình',
+    vehiclePlates: VEHICLE_ARMOR_PLATES.map((vp) => {
+      const st = session.vehiclePlatesHp?.[vp.slot];
+      return {
+        slot: vp.slot,
+        name: vp.shortLabel,
+        hp: Math.round(st?.hp || 0),
+        maxHp: Math.round(st?.maxHp || vp.baseHp),
+        broken: !!st?.broken,
+        equipped: !!st?.equipped,
+      };
+    }),
   };
 }
 
@@ -13427,6 +14283,15 @@ export function renderGameSession(
       ctx.fillStyle = '#69db7c';
       ctx.textAlign = 'center';
       ctx.fillText('RƯƠNG CỔ RONG RÊU', bf.x, bf.y - 22 + Math.sin(bf.phase * 3.2) * 3);
+    } else if (
+      bf.kind === 'ice_water_pit' ||
+      bf.kind === 'deep_snow' ||
+      bf.kind === 'flame_zone' ||
+      bf.kind === 'boss_buff_heal' ||
+      bf.kind === 'boss_buff_speed' ||
+      bf.kind === 'boss_buff_dmg'
+    ) {
+      drawBiomeTerrainFeature(ctx, bf, session.elapsed);
     }
     ctx.restore();
   }
@@ -13644,10 +14509,17 @@ export function renderGameSession(
     ctx.restore();
   }
 
-  // 2.5 Erupting Underground Spike Walls
+  // 2.5 Erupting Underground Spike Walls & Unbreakable Earth Stone Walls
   for (const sp of session.spikeWalls) {
     if (sp.x < minCamX || sp.x > maxCamX || sp.y < minCamY || sp.y > maxCamY) continue;
     drawSpikeWall(ctx, sp, session.elapsed);
+  }
+  for (const ew of session.earthWalls) {
+    if (ew.x + 80 < minCamX || ew.x - 80 > maxCamX || ew.y + 80 < minCamY || ew.y - 80 > maxCamY) continue;
+    drawEarthWall(ctx, ew, session.elapsed);
+  }
+  for (const ts of session.tentacleStrikes) {
+    drawTentacleStrike(ctx, ts, session.elapsed);
   }
 
   // 3. EXP Orbs (Batched multi-pass draw for high FPS + emerald glow)
@@ -13963,7 +14835,7 @@ export function renderGameSession(
       'thief',
       sc.x,
       sc.y - 6,
-      1.85,
+      2.15,
       0,
       sc.facingX,
       false,
@@ -13974,7 +14846,8 @@ export function renderGameSession(
       false,
       'none',
       0,
-      persist.equippedSkins?.thief || 'default'
+      persist.equippedSkins?.thief || 'default',
+      persist.equippedHeroArmorPieces
     );
     ctx.restore();
   }
@@ -14065,7 +14938,7 @@ export function renderGameSession(
       img.heroId,
       img.x,
       img.y - 9,
-      2.0,
+      2.38,
       0,
       img.facingX,
       true,
@@ -14076,7 +14949,8 @@ export function renderGameSession(
       false,
       persist.equippedArmorId || 'none',
       persist.forgedHeroes?.[img.heroId] || 0,
-      persist.equippedSkins?.[img.heroId] || 'default'
+      persist.equippedSkins?.[img.heroId] || 'default',
+      persist.equippedHeroArmorPieces
     );
     ctx.restore();
   }
@@ -14439,7 +15313,9 @@ export function renderGameSession(
       const heroOffsetX = facingDir === 'left' || facingDir === 'right' ? -p.facingX * 2 : 0;
       const isTankVeh = !!getEquippedVehicleStats(persist).veh.isTank;
       const showHeroInVeh = !isTankVeh || !!p.tankHatchOpen;
-      const heroHatchY = isTankVeh ? p.y - 14 : p.y - 9;
+      const heroHatchY = isTankVeh ? p.y - 16 : p.y - 11;
+      const heroScale = 2.42;
+      const vehScale = isTankVeh ? 2.88 : 2.62;
       if (facingDir === 'up') {
         if (showHeroInVeh) {
           drawActiveStanceWeapon();
@@ -14448,7 +15324,7 @@ export function renderGameSession(
             session.heroId,
             p.x,
             heroHatchY,
-            2.0,
+            heroScale,
             bob,
             p.facingX,
             true,
@@ -14459,7 +15335,8 @@ export function renderGameSession(
             darkAura,
             armorId,
             heroForgeLv,
-            heroSkinId
+            heroSkinId,
+            persist.equippedHeroArmorPieces
           );
         }
         drawVehicleSprite(
@@ -14467,7 +15344,7 @@ export function renderGameSession(
           persist.equippedVehicleId,
           p.x,
           p.y + 8,
-          isTankVeh ? 2.45 : 2.2,
+          vehScale,
           p.facingX,
           p.walkPhase,
           'up',
@@ -14478,13 +15355,25 @@ export function renderGameSession(
           p.aimAngle,
           !!p.tankHatchOpen
         );
+        drawVehicleArmorPlatesOverlay(
+          ctx,
+          persist.equippedVehicleId,
+          p.x,
+          p.y + 8,
+          vehScale,
+          p.facingX,
+          'up',
+          session.vehiclePlatesHp,
+          session.elapsed,
+          vehSkinId
+        );
         if (persist.vehicleAuxGunId && persist.vehicleAuxGunId !== 'none') {
           drawVehicleAuxTurret(
             ctx,
             persist.vehicleAuxGunId,
             p.x,
             p.y + 2,
-            1.85,
+            2.15,
             session.vehicleAuxAngle,
             session.elapsed
           );
@@ -14496,7 +15385,7 @@ export function renderGameSession(
             session.heroId,
             p.x + heroOffsetX,
             heroHatchY,
-            2.0,
+            heroScale,
             bob,
             p.facingX,
             true,
@@ -14507,7 +15396,8 @@ export function renderGameSession(
             darkAura,
             armorId,
             heroForgeLv,
-            heroSkinId
+            heroSkinId,
+            persist.equippedHeroArmorPieces
           );
         }
         drawVehicleSprite(
@@ -14515,7 +15405,7 @@ export function renderGameSession(
           persist.equippedVehicleId,
           p.x,
           p.y + 8,
-          isTankVeh ? 2.45 : 2.2,
+          vehScale,
           p.facingX,
           p.walkPhase,
           facingDir,
@@ -14526,13 +15416,25 @@ export function renderGameSession(
           p.aimAngle,
           !!p.tankHatchOpen
         );
+        drawVehicleArmorPlatesOverlay(
+          ctx,
+          persist.equippedVehicleId,
+          p.x,
+          p.y + 8,
+          vehScale,
+          p.facingX,
+          facingDir,
+          session.vehiclePlatesHp,
+          session.elapsed,
+          vehSkinId
+        );
         if (persist.vehicleAuxGunId && persist.vehicleAuxGunId !== 'none') {
           drawVehicleAuxTurret(
             ctx,
             persist.vehicleAuxGunId,
-            p.x - p.facingX * 7,
+            p.x - p.facingX * 8,
             p.y + 1,
-            1.85,
+            2.15,
             session.vehicleAuxAngle,
             session.elapsed
           );
@@ -15494,6 +16396,53 @@ export function renderGameSession(
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-4, -1.2, 12, 2.4);
+    } else if (ep.kind === 'mob_bullet') {
+      ctx.rotate(ep.angle || 0);
+      ctx.fillStyle = '#0b0d0c';
+      ctx.fillRect(-8, -3.5, 16, 7);
+      ctx.fillStyle = ep.color || '#ffd43b';
+      ctx.fillRect(-6, -2.5, 12, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(2, -1.5, 4, 3);
+    } else if (ep.kind === 'poison_potion') {
+      ctx.rotate(ep.spin || 0);
+      ctx.fillStyle = '#14331b';
+      ctx.beginPath();
+      ctx.arc(0, 2, ep.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#69db7c';
+      ctx.beginPath();
+      ctx.arc(0, 2, ep.radius - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d8f5a2';
+      ctx.fillRect(-3, -ep.radius - 2, 6, 4);
+    } else if (ep.kind === 'sniper_beam') {
+      ctx.rotate(ep.angle || 0);
+      ctx.fillStyle = '#ff1e3c';
+      ctx.fillRect(-16, -3, 32, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-12, -1.5, 24, 3);
+    } else if (ep.kind === 'frost_bolt') {
+      ctx.rotate(ep.angle || 0);
+      ctx.fillStyle = '#339af0';
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-4, -5.5);
+      ctx.lineTo(-9, 0);
+      ctx.lineTo(-4, 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e7f5ff';
+      ctx.fillRect(-3, -1.5, 9, 3);
+    } else if (ep.kind === 'thunder_orb') {
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.arc(0, 0, ep.radius + 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, ep.radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = ep.color;
       ctx.beginPath();
@@ -15699,6 +16648,43 @@ export function renderGameSession(
     ctx.restore();
   }
 
+  // Screen-Edge Frost Vignette & Crystal Shards when Freezing or Frozen for 5s!
+  if (((p.freezeGauge || 0) > 15 || (p.frozenTimer || 0) > 0) && !session.deathBurstDone) {
+    const iceAlpha = (p.frozenTimer || 0) > 0 ? 0.55 : Math.min(0.42, ((p.freezeGauge || 0) / 100) * 0.42);
+    ctx.save();
+    ctx.strokeStyle = `rgba(116, 192, 252, ${iceAlpha + 0.28})`;
+    ctx.lineWidth = (p.frozenTimer || 0) > 0 ? 22 : 12;
+    ctx.strokeRect(0, 0, viewW, viewH);
+    ctx.fillStyle = `rgba(165, 243, 252, ${iceAlpha * 0.35})`;
+    ctx.fillRect(0, 0, viewW, viewH);
+    // Corner ice spikes
+    ctx.fillStyle = `rgba(231, 245, 255, ${iceAlpha + 0.22})`;
+    for (const [cx, cy, sx, sy] of [
+      [0, 0, 1, 1],
+      [viewW, 0, -1, 1],
+      [0, viewH, 1, -1],
+      [viewW, viewH, -1, -1],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + sx * 95, cy);
+      ctx.lineTo(cx + sx * 42, cy + sy * 42);
+      ctx.lineTo(cx, cy + sy * 95);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Screen-Edge Flame Vignette when Burning
+  if ((p.burnTimer || 0) > 0 && !session.deathBurstDone) {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 107, 0, ${0.42 + Math.sin(session.elapsed * 16) * 0.16})`;
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, viewW, viewH);
+    ctx.restore();
+  }
+
   // Desert Sandstorm Wind Streaks Across Screen
   if (session.biomeId === 'desert' && session.desertWindActive && !session.deathBurstDone) {
     ctx.save();
@@ -15779,6 +16765,7 @@ function renderFirstPersonGameSession(
     ice: ['#061324', '#0f2c4c', '#2a5a8a'],
     ocean: ['#02101a', '#06283d', '#0b4d63'],
     desert: ['#1d1106', '#5e3410', '#c27929'],
+    abyss_sanctum: ['#0d0414', '#2a0826', '#69123a'],
   };
   const pal = skyColors[session.biomeId] || skyColors.inferno;
   const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
@@ -15799,11 +16786,20 @@ function renderFirstPersonGameSession(
       ? 'rgba(116, 192, 252, 0.3)'
       : session.biomeId === 'ocean'
       ? 'rgba(56, 217, 169, 0.25)'
+      : session.biomeId === 'abyss_sanctum'
+      ? 'rgba(204, 93, 232, 0.36)'
       : 'rgba(255, 224, 102, 0.36)';
   ctx.beginPath();
   ctx.arc(celestialX, horizonY * 0.42, 46, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = session.biomeId === 'inferno' ? '#ff6b6b' : session.biomeId === 'ice' ? '#d0ebff' : '#fff3bf';
+  ctx.fillStyle =
+    session.biomeId === 'inferno'
+      ? '#ff6b6b'
+      : session.biomeId === 'ice'
+      ? '#d0ebff'
+      : session.biomeId === 'abyss_sanctum'
+      ? '#ff2a4b'
+      : '#fff3bf';
   ctx.beginPath();
   ctx.arc(celestialX, horizonY * 0.42, 24, 0, Math.PI * 2);
   ctx.fill();
@@ -15816,6 +16812,8 @@ function renderFirstPersonGameSession(
       ? '#0b2238'
       : session.biomeId === 'ocean'
       ? '#041c2c'
+      : session.biomeId === 'abyss_sanctum'
+      ? '#1b0724'
       : '#3b2109';
   const peakStep = 95;
   const shiftPx = ((camYaw * 240) % peakStep + peakStep) % peakStep;
@@ -15837,6 +16835,7 @@ function renderFirstPersonGameSession(
     ice: ['#0c2033', '#163856', 'rgba(165, 243, 252, 0.24)'],
     ocean: ['#051824', '#092c40', 'rgba(56, 217, 169, 0.2)'],
     desert: ['#3d2710', '#5a3a18', 'rgba(255, 212, 59, 0.2)'],
+    abyss_sanctum: ['#12061c', '#240b30', 'rgba(255, 42, 75, 0.24)'],
   };
   const gPal = groundColors[session.biomeId] || groundColors.inferno;
   const gGrad = ctx.createLinearGradient(0, horizonY, 0, viewH);
@@ -16010,11 +17009,36 @@ function renderFirstPersonGameSession(
               ? 'rgba(34, 211, 238, 0.35)'
               : bf.kind === 'quicksand'
               ? 'rgba(180, 120, 45, 0.5)'
-              : 'rgba(255, 80, 30, 0.35)';
+              : bf.kind === 'ice_water_pit'
+              ? 'rgba(12, 74, 138, 0.65)'
+              : bf.kind === 'deep_snow'
+              ? 'rgba(224, 242, 254, 0.62)'
+              : bf.kind === 'boss_buff_heal'
+              ? 'rgba(81, 207, 102, 0.45)'
+              : bf.kind === 'boss_buff_speed'
+              ? 'rgba(34, 211, 238, 0.45)'
+              : 'rgba(255, 80, 30, 0.38)';
           ctx.beginPath();
           ctx.ellipse(pr.sx, pr.sy, rx, rx * 0.28, 0, 0, Math.PI * 2);
           ctx.fill();
         }
+      },
+    });
+  }
+
+  // Earth Stone Walls in FPS
+  for (const ew of session.earthWalls) {
+    const pr = toScreen(ew.x, ew.y, 16);
+    if (!pr) continue;
+    items.push({
+      fwd: pr.fwd,
+      draw: () => {
+        const sc = Math.max(0.32, Math.min(3.5, pr.scale * 0.095));
+        ctx.save();
+        ctx.translate(pr.sx, pr.sy);
+        ctx.scale(sc, sc);
+        drawEarthWall(ctx, { ...ew, x: 0, y: 0 }, session.elapsed);
+        ctx.restore();
       },
     });
   }
@@ -16621,7 +17645,7 @@ function renderFirstPersonGameSession(
 
 
 
-  // 6. Immortal Dark Spike Shield Screen Barrier Vignette
+  // 6. Immortal Dark Spike Shield & Freeze/Burn Screen Vignettes
   if ((p.immortalSpikeShieldTimer || 0) > 0) {
     ctx.save();
     ctx.fillStyle = getCachedImmortalScreenGrad(ctx, viewW, viewH);
@@ -16629,6 +17653,23 @@ function renderFirstPersonGameSession(
     ctx.strokeStyle = '#ffd43b';
     ctx.lineWidth = 3;
     ctx.strokeRect(8, 8, viewW - 16, viewH - 16);
+    ctx.restore();
+  }
+  if ((p.freezeGauge || 0) > 15 || (p.frozenTimer || 0) > 0) {
+    const iceA = (p.frozenTimer || 0) > 0 ? 0.52 : Math.min(0.4, ((p.freezeGauge || 0) / 100) * 0.4);
+    ctx.save();
+    ctx.strokeStyle = `rgba(116, 192, 252, ${iceA + 0.3})`;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(0, 0, viewW, viewH);
+    ctx.fillStyle = `rgba(165, 243, 252, ${iceA * 0.35})`;
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.restore();
+  }
+  if ((p.burnTimer || 0) > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 107, 0, 0.55)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(0, 0, viewW, viewH);
     ctx.restore();
   }
 

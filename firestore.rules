@@ -91,7 +91,9 @@ service cloud.firestore {
         data.armorFragments is number && data.armorFragments >= 0 && data.armorFragments <= 1000000000 &&
         data.darkSteel is number && data.darkSteel >= 0 && data.darkSteel <= 1000000000 &&
         data.bestTimeSec is number && data.bestTimeSec >= 0 && data.bestTimeSec <= 10000000 &&
-        data.bestKills is number && data.bestKills >= 0 && data.bestKills <= 100000000;
+        data.bestKills is number && data.bestKills >= 0 && data.bestKills <= 100000000 &&
+        (!('totalKills' in data) || (data.totalKills is number && data.totalKills >= 0 && data.totalKills <= 1000000000)) &&
+        (!('totalGachaPulls' in data) || (data.totalGachaPulls is number && data.totalGachaPulls >= 0 && data.totalGachaPulls <= 1000000000));
     }
 
     function isValidSaveEquipment(data) {
@@ -103,7 +105,8 @@ service cloud.firestore {
         isConfigKey(data.vehicleAuxGunId, 40) &&
         isConfigKey(data.equippedShieldId, 40) &&
         isConfigKey(data.equippedArmorId, 40) &&
-        isConfigKey(data.selectedBiomeId, 30);
+        isConfigKey(data.selectedBiomeId, 30) &&
+        (!('difficulty' in data) || data.difficulty in ['easy', 'normal', 'hard', 'super_hard']);
     }
 
     function isValidSaveMaps(data) {
@@ -142,7 +145,7 @@ service cloud.firestore {
         (!('equippedVehicleSkins' in data) || (data.equippedVehicleSkins is map && data.equippedVehicleSkins.size() <= 30)) &&
         (!('equippedShieldSkins' in data) || (data.equippedShieldSkins is map && data.equippedShieldSkins.size() <= 30)) &&
         (!('equippedGunSkins' in data) || (data.equippedGunSkins is map && data.equippedGunSkins.size() <= 40)) &&
-        (!('defeatedBosses' in data) || (data.defeatedBosses is map && data.defeatedBosses.size() <= 20)) &&
+        (!('defeatedBosses' in data) || (data.defeatedBosses is map && data.defeatedBosses.size() <= 30)) &&
         (!('dailyQuests' in data) || (
           data.dailyQuests is map &&
           data.dailyQuests.size() <= 10 &&
@@ -150,6 +153,12 @@ service cloud.firestore {
           (!('progress' in data.dailyQuests) || (data.dailyQuests.progress is map && data.dailyQuests.progress.size() <= 20)) &&
           (!('claimed' in data.dailyQuests) || (data.dailyQuests.claimed is map && data.dailyQuests.claimed.size() <= 30))
         )) &&
+        (!('claimedAchievements' in data) || (data.claimedAchievements is map && data.claimedAchievements.size() <= 60)) &&
+        (!('unlockedVehicleArmorPlates' in data) || (data.unlockedVehicleArmorPlates is map && data.unlockedVehicleArmorPlates.size() <= 15)) &&
+        (!('equippedVehicleArmorPlates' in data) || (data.equippedVehicleArmorPlates is map && data.equippedVehicleArmorPlates.size() <= 15)) &&
+        (!('vehicleArmorPlateLevels' in data) || (data.vehicleArmorPlateLevels is map && data.vehicleArmorPlateLevels.size() <= 15)) &&
+        (!('unlockedHeroArmorPieces' in data) || (data.unlockedHeroArmorPieces is map && data.unlockedHeroArmorPieces.size() <= 15)) &&
+        (!('equippedHeroArmorPieces' in data) || (data.equippedHeroArmorPieces is map && data.equippedHeroArmorPieces.size() <= 15)) &&
         data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
         data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
         data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
@@ -198,6 +207,9 @@ service cloud.firestore {
           'selectedBiomeId', 'biomeMasteryLevels',
           'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled',
           'defeatedBosses', 'dailyQuests',
+          'totalKills', 'totalGachaPulls', 'claimedAchievements', 'difficulty',
+          'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
+          'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -323,7 +335,11 @@ service cloud.firestore {
                 'unlockedArmors', 'forgedGuns', 'forgedVehicles', 'forgedShields', 'forgedHeroes',
                 'unlockedHeroes', 'heroStars',
                 'selectedBiomeId', 'biomeMasteryLevels',
-                'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'defeatedBosses', 'dailyQuests', 'updatedAt'
+                'lastGiftClaimAt', 'darkCosmetics', 'soundEnabled', 'defeatedBosses', 'dailyQuests',
+                'totalKills', 'totalGachaPulls', 'claimedAchievements', 'difficulty',
+                'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
+                'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
+                'updatedAt'
               ])
             )
           );

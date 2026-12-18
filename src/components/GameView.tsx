@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Crosshair, Diamond, Flame, Gamepad2, Hammer, KeyRound, Maximize2, Music, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Shield, Skull, Swords, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Camera, Crosshair, Diamond, Flame, Gamepad2, Hammer, KeyRound, Maximize2, Music, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Shield, Skull, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react';
 import {
   getBiomeById,
+  getDifficultyById,
   getEquippedGunStats,
   getEquippedVehicleStats,
   getHeroById,
@@ -26,10 +27,11 @@ import {
   triggerHeroUltimate,
   triggerSkinSkill,
   triggerSkullArmySummon,
+  triggerSpecialtySkill,
   triggerTankActiveSkill,
   triggerVehicleSpecial,
 } from '../engine/gameEngine';
-import { BossArmorId, GameSession, HeroId, HudSnapshot, PersistentState, SkillOffer } from '../types/game';
+import { BossArmorId, GameSession, HeroId, HudSnapshot, PersistentState, SkillOffer, VehicleArmorPlateSlot } from '../types/game';
 import { audioEngine } from '../utils/audio';
 import { MossyChestModal, MossyInGameReward } from './MossyChestModal';
 import { SkillSimulatorCanvas } from './SpritePreview';
@@ -217,7 +219,8 @@ interface GameViewProps {
     lootedArmors?: BossArmorId[],
     runDiamonds?: number,
     runGachaKeys?: number,
-    runDefeatedBosses?: Record<string, number>
+    runDefeatedBosses?: Record<string, number>,
+    lootedVehiclePlates?: VehicleArmorPlateSlot[]
   ) => void;
   onExitLobby: (
     runCoins: number,
@@ -228,7 +231,8 @@ interface GameViewProps {
     lootedArmors?: BossArmorId[],
     runDiamonds?: number,
     runGachaKeys?: number,
-    runDefeatedBosses?: Record<string, number>
+    runDefeatedBosses?: Record<string, number>,
+    lootedVehiclePlates?: VehicleArmorPlateSlot[]
   ) => void;
   onToggleFullscreen: () => void;
   onToggleSound: () => void;
@@ -264,8 +268,11 @@ export const GameView: React.FC<GameViewProps> = ({
   const [mossyChestOpen, setMossyChestOpen] = useState(false);
   const [endModal, setEndModal] = useState<'paused' | 'gameover' | null>(null);
   const [bossTrailPct, setBossTrailPct] = useState(100);
+  const [masterVol, setMasterVol] = useState(() => Math.round(audioEngine.getMasterVolume() * 100));
   const [sfxVol, setSfxVol] = useState(() => Math.round(audioEngine.getSfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(audioEngine.getBgmVolume() * 100));
+  const [gunshotsVol, setGunshotsVol] = useState(() => Math.round(audioEngine.getGunshotsVolume() * 100));
+  const [uiVol, setUiVol] = useState(() => Math.round(audioEngine.getUiVolume() * 100));
   const [showJoystick, setShowJoystick] = useState(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -313,7 +320,8 @@ export const GameView: React.FC<GameViewProps> = ({
           sess.lootedArmors,
           finalDiamonds ?? sess.runDiamonds,
           finalGachaKeys ?? sess.runGachaKeys,
-          sess.defeatedBosses
+          sess.defeatedBosses,
+          sess.lootedVehiclePlates
         );
       }
       setEndModal('gameover');
@@ -534,6 +542,8 @@ export const GameView: React.FC<GameViewProps> = ({
         triggerHeroUltimate(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === 'f') {
         triggerHeroSecondUltimate(sess, persistRef.current, callbacksRef.current, inputRef.current);
+      } else if (key === 'h') {
+        triggerSpecialtySkill(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === 'g') {
         triggerSkinSkill(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === 'o') {
@@ -782,6 +792,64 @@ export const GameView: React.FC<GameViewProps> = ({
       className="relative w-full h-full bg-[#4c7f47] overflow-hidden"
     >
       <canvas ref={canvasRef} className="block w-full h-full pixel-canvas" />
+
+      {/* Full-Screen 5s Deep Snow Ice Crystal Freeze Overlay + Frost & Flame Vignettes */}
+      {hud && hud.frozenTimer > 0 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-15 flex items-center justify-center"
+          style={{
+            background:
+              'radial-gradient(circle at center, rgba(165,243,252,0.12) 25%, rgba(56,189,248,0.42) 70%, rgba(14,116,144,0.72) 100%)',
+            boxShadow: 'inset 0 0 90px rgba(186,230,253,0.9)',
+            backdropFilter: 'blur(1.5px)',
+          }}
+        >
+          {/* Crystalline Ice Edges */}
+          <svg
+            viewBox="0 0 1000 600"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full opacity-75"
+          >
+            <polygon points="0,0 180,0 75,110 0,180" fill="#bae6fd" fillOpacity="0.45" />
+            <polygon points="1000,0 820,0 925,110 1000,180" fill="#bae6fd" fillOpacity="0.45" />
+            <polygon points="0,600 180,600 75,490 0,420" fill="#bae6fd" fillOpacity="0.45" />
+            <polygon points="1000,600 820,600 925,490 1000,420" fill="#bae6fd" fillOpacity="0.45" />
+            <path
+              d="M0 0 L130 90 L70 150 M1000 0 L870 90 L930 150 M0 600 L130 510 L70 450 M1000 600 L870 510 L930 450"
+              stroke="#e0f2fe"
+              strokeWidth="4"
+              fill="none"
+            />
+          </svg>
+          <div className="relative px-6 py-3 rounded-xl bg-[#072438]/90 border-2 border-[#7dd3fc] shadow-[0_0_32px_rgba(56,189,248,0.85)] text-center">
+            <div className="font-arcade text-lg sm:text-2xl font-black text-[#e0f2fe] tracking-wider">
+              ❄️ ĐÓNG BĂNG TOÀN THÂN ({hud.frozenTimer.toFixed(1)}s)
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-[#7dd3fc] mt-0.5">
+              KHÔNG THỂ DI CHUYỂN · CHỊU SÁT THƯƠNG GIÁ RÉT LIÊN TỤC!
+            </div>
+          </div>
+        </div>
+      )}
+
+      {hud && hud.frozenTimer <= 0 && hud.freezeGauge > 12 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-14 transition-opacity duration-150"
+          style={{
+            opacity: Math.min(0.68, hud.freezeGauge / 115),
+            boxShadow: 'inset 0 0 85px rgba(56,189,248,0.85)',
+          }}
+        />
+      )}
+
+      {hud && hud.burnTimer > 0 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-14"
+          style={{
+            boxShadow: 'inset 0 0 90px rgba(249,115,22,0.68)',
+          }}
+        />
+      )}
 
       {/* Top HUD */}
       {hud && (
@@ -1071,10 +1139,21 @@ export const GameView: React.FC<GameViewProps> = ({
               <div className="hud-glass rounded-lg px-2 py-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                 <span
                   className="px-1.5 py-0.5 rounded text-[#111412]"
+                  style={{ backgroundColor: getDifficultyById(hud.difficulty).color }}
+                >
+                  {getDifficultyById(hud.difficulty).name}
+                </span>
+                <span
+                  className="px-1.5 py-0.5 rounded text-[#111412]"
                   style={{ backgroundColor: getBiomeById(hud.biomeId).badgeColor }}
                 >
                   {hud.biomeName}
                 </span>
+                {hud.inSpecialtyBiome && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#2b8a3e] text-[#d3f9d8] border border-[#69db7c]/60">
+                    ★ SỞ TRƯỜNG
+                  </span>
+                )}
                 <span
                   className={`px-1.5 py-0.5 rounded ${
                     hud.biomePenaltyActive
@@ -1135,6 +1214,16 @@ export const GameView: React.FC<GameViewProps> = ({
                     Pháo xe: {hud.vehicleAuxGunName}
                   </span>
                 )}
+                {hud.freezeGauge > 0 && hud.frozenTimer <= 0 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#0c2d48] text-[#7dd3fc] border border-[#38bdf8]/60 rounded-md">
+                    ❄️ Rét {Math.round(hud.freezeGauge)}%
+                  </span>
+                )}
+                {hud.burnTimer > 0 && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#5c190c] text-[#ffa94d] border border-[#ff6b00]/70 rounded-md">
+                    🔥 Cháy {hud.burnTimer.toFixed(1)}s
+                  </span>
+                )}
                 {hud.fireBoostActive && (
                   <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#e8590c] text-white rounded-md">
                     +45% TỐC BẮN
@@ -1171,6 +1260,41 @@ export const GameView: React.FC<GameViewProps> = ({
                   </span>
                 )}
               </div>
+
+              {/* 5 Vehicle Armor Plates HP Mini-Bars */}
+              {hud.vehiclePlates.some((vp) => vp.equipped) && (
+                <div className="hud-glass rounded-lg px-2 py-1 flex flex-wrap items-center gap-1.5">
+                  {hud.vehiclePlates
+                    .filter((vp) => vp.equipped)
+                    .map((vp) => {
+                      const pct = vp.broken ? 0 : Math.max(0, Math.min(100, (vp.hp / Math.max(1, vp.maxHp)) * 100));
+                      return (
+                        <div
+                          key={vp.slot}
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-mono-num flex flex-col min-w-[54px] ${
+                            vp.broken
+                              ? 'bg-[#2a0f12]/90 border-[#ff6b6b]/60 text-[#ffa8a8]'
+                              : 'bg-[#0e1920]/90 border-[#74c0fc]/45 text-[#d0ebff]'
+                          }`}
+                          title={`${vp.name}: ${vp.broken ? 'Đã vỡ!' : `${Math.ceil(vp.hp)}/${vp.maxHp} HP`}`}
+                        >
+                          <div className="flex items-center justify-between gap-1 font-bold leading-none">
+                            <span>{vp.name}</span>
+                            <span>{vp.broken ? 'VỠ' : `${Math.ceil(vp.hp)}`}</span>
+                          </div>
+                          <div className="w-full h-1 bg-black/70 rounded-xs overflow-hidden mt-0.5">
+                            <div
+                              className={`h-full transition-all duration-150 ${
+                                vp.broken ? 'bg-[#e03131]' : pct < 50 ? 'bg-[#ff922b]' : 'bg-[#51cf66]'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
 
               <ActiveSkillsStrip skills={hud.activeSkills} />
             </div>
@@ -1848,6 +1972,46 @@ export const GameView: React.FC<GameViewProps> = ({
             </span>
           </button>
 
+          {/* [H] Specialty Terrain Skill (Earth Wall + Body Tentacles) */}
+          <button
+            onClick={() => {
+              if (sessionRef.current)
+                triggerSpecialtySkill(sessionRef.current, persistRef.current, callbacksRef.current, inputRef.current);
+            }}
+            disabled={hud.specialtySkillCd > 0}
+            title={`[H] ${hud.specialtySkillName}: ${heroCfg.specialtySkillDesc}`}
+            className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[76px] sm:min-w-[92px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
+              hud.specialtySkillCd > 0
+                ? 'hud-glass border-white/10 text-[#869689] cursor-not-allowed'
+                : hud.inSpecialtyBiome
+                ? 'bg-gradient-to-b from-[#12b886] to-[#087f5b] border-[#ffd43b] text-white shadow-[0_0_22px_rgba(32,201,151,0.65)] hover:brightness-110'
+                : 'bg-gradient-to-b from-[#2b3a34] to-[#19231f] border-[#69db7c]/55 text-[#d3f9d8] shadow-[0_6px_18px_rgba(32,201,151,0.28)] hover:brightness-110'
+            }`}
+          >
+            {hud.specialtySkillCd > 0 && (
+              <div
+                className="absolute bottom-0 left-0 right-0 bg-black/55 pointer-events-none"
+                style={{
+                  height: `${Math.min(100, (hud.specialtySkillCd / Math.max(0.1, hud.specialtySkillMaxCd)) * 100)}%`,
+                }}
+              />
+            )}
+            <div className="relative z-10 flex items-center gap-1 text-[11px] font-bold">
+              <span className="tactical-kbd text-[10px] px-1 py-0 text-[#69db7c]">H</span>
+              <Shield className="w-3.5 h-3.5 text-[#69db7c]" />
+            </div>
+            <span className="relative z-10 text-[9.5px] sm:text-[10px] truncate max-w-[72px] sm:max-w-[88px] font-semibold mt-1">
+              {hud.specialtySkillName}
+            </span>
+            <span className="relative z-10 font-mono-num text-[10px] font-bold text-[#ffd43b] mt-0.5 tabular-nums">
+              {hud.specialtySkillCd > 0
+                ? `${hud.specialtySkillCd.toFixed(1)}s`
+                : hud.inSpecialtyBiome
+                ? '★ SỞ TRƯỜNG'
+                : 'ĐẤT & XÚC TU'}
+            </span>
+          </button>
+
           {/* [G] Skin Signature Skill */}
           {hud.skinSkill && (
             <button
@@ -2348,9 +2512,31 @@ export const GameView: React.FC<GameViewProps> = ({
             )}
 
             {endModal === 'paused' && (
-              <div className="pixel-panel-soft p-3 text-left flex flex-col gap-2.5 shrink-0">
+              <div className="pixel-panel-soft p-3 text-left flex flex-col gap-2 shrink-0">
+                <div className="flex items-center justify-between gap-3 pb-1.5 border-b border-white/10">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-white whitespace-nowrap">
+                    <Volume2 className="w-3.5 h-3.5 text-[#ffd43b]" />
+                    <span>Âm lượng tổng (Master)</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-1 max-w-[200px]">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={masterVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setMasterVol(v);
+                        audioEngine.setMasterVolume(v / 100);
+                      }}
+                      className="w-full accent-[#fff3bf] cursor-pointer"
+                      aria-label="Âm lượng tổng (Master Volume)"
+                    />
+                    <span className="font-mono-num text-[11px] font-bold text-[#ffd43b] w-9 text-right">{masterVol}%</span>
+                  </div>
+                </div>
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#ffe066]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#ffe066] whitespace-nowrap">
                     <Volume2 className="w-3.5 h-3.5 text-[#ffd43b]" />
                     <span>Hiệu ứng (SFX)</span>
                   </div>
@@ -2366,13 +2552,13 @@ export const GameView: React.FC<GameViewProps> = ({
                         audioEngine.setSfxVolume(v / 100);
                       }}
                       className="w-full accent-[#ffd43b] cursor-pointer"
-                      aria-label="Âm lượng hiệu ứng"
+                      aria-label="Âm lượng hiệu ứng (Sound Effects)"
                     />
                     <span className="font-mono-num text-[11px] font-bold text-white w-9 text-right">{sfxVol}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#74c0fc]">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#74c0fc] whitespace-nowrap">
                     <Music className="w-3.5 h-3.5 text-[#74c0fc]" />
                     <span>Nhạc nền (BGM)</span>
                   </div>
@@ -2388,9 +2574,53 @@ export const GameView: React.FC<GameViewProps> = ({
                         audioEngine.setBgmVolume(v / 100);
                       }}
                       className="w-full accent-[#74c0fc] cursor-pointer"
-                      aria-label="Âm lượng nhạc nền"
+                      aria-label="Âm lượng nhạc nền (BGM)"
                     />
                     <span className="font-mono-num text-[11px] font-bold text-white w-9 text-right">{bgmVol}%</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#ff922b] whitespace-nowrap">
+                    <Crosshair className="w-3.5 h-3.5 text-[#ff922b]" />
+                    <span>Tiếng súng</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-1 max-w-[200px]">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={gunshotsVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setGunshotsVol(v);
+                        audioEngine.setGunshotsVolume(v / 100);
+                      }}
+                      className="w-full accent-[#ff922b] cursor-pointer"
+                      aria-label="Âm lượng tiếng súng"
+                    />
+                    <span className="font-mono-num text-[11px] font-bold text-white w-9 text-right">{gunshotsVol}%</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#51cf66] whitespace-nowrap">
+                    <Sparkles className="w-3.5 h-3.5 text-[#51cf66]" />
+                    <span>Âm thanh UI</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-1 max-w-[200px]">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={uiVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setUiVol(v);
+                        audioEngine.setUiVolume(v / 100);
+                      }}
+                      className="w-full accent-[#51cf66] cursor-pointer"
+                      aria-label="Âm lượng giao diện"
+                    />
+                    <span className="font-mono-num text-[11px] font-bold text-white w-9 text-right">{uiVol}%</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-white/10">
@@ -2438,7 +2668,8 @@ export const GameView: React.FC<GameViewProps> = ({
                       sessionRef.current.lootedArmors,
                       sessionRef.current.runDiamonds,
                       sessionRef.current.runGachaKeys,
-                      sessionRef.current.defeatedBosses
+                      sessionRef.current.defeatedBosses,
+                      sessionRef.current.lootedVehiclePlates
                     );
                   }
                   initSession();
@@ -2460,7 +2691,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     endModal === 'paused' && sess ? sess.lootedArmors : [],
                     endModal === 'paused' && sess ? sess.runDiamonds : 0,
                     endModal === 'paused' && sess ? sess.runGachaKeys : 0,
-                    endModal === 'paused' && sess ? sess.defeatedBosses : undefined
+                    endModal === 'paused' && sess ? sess.defeatedBosses : undefined,
+                    endModal === 'paused' && sess ? sess.lootedVehiclePlates : []
                   );
                 }}
                 className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#2e383c] text-white font-bold text-sm"

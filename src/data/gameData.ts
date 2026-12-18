@@ -3,12 +3,17 @@ import {
   BiomeId,
   BossArmorConfig,
   BossArmorId,
+  BossSkillDef,
   BossVariant,
+  DifficultyConfig,
+  DifficultyId,
   ExhaustSmokeColorId,
   GearSkinConfig,
   GearSkinKind,
   GunConfig,
   GunId,
+  HeroArmorPieceConfig,
+  HeroArmorPieceSlot,
   HeroConfig,
   HeroId,
   HeroSkinConfig,
@@ -23,6 +28,8 @@ import {
   SkillStarTier,
   SkillStarTierMeta,
   UnlockableGearSkill,
+  VehicleArmorPlateConfig,
+  VehicleArmorPlateSlot,
   VehicleAuxGunConfig,
   VehicleAuxGunId,
   VehicleConfig,
@@ -124,10 +131,105 @@ export const BIOMES: BiomeConfig[] = [
     statWithBonus: 'Có chỉ số: Chống trượt cát, giảm mạnh gió thổi lùi · Miễn nhiễm Hố Cát Lún & +12%→+36% Tốc Chạy!',
     upgradeBaseCost: 350,
   },
+  {
+    id: 'abyss_sanctum',
+    name: 'THÁNH ĐỊA HUYẾT NGỤC',
+    subtitle: 'Lãnh Địa Cổ Xưa · Đất Đá & Xúc Tu Hắc Ám',
+    badgeColor: '#e03131',
+    accentColor: '#cc5de8',
+    bgGradient: 'linear-gradient(135deg, #120618 0%, #3b0820 55%, #9c1c3b 100%)',
+    monsterArmorName: 'Giáp Hư Không Huyết Thạch',
+    monsterArmorColor: '#ff2a4b',
+    specialFeatureName: 'Tường Đất Đá Bất Hoại & Xúc Tu Hắc Ám',
+    specialFeatureDesc: 'Vùng đất sở trường của Chúa Tể Hắc Ám! Triệu hồi tường đất đá chắn đạn và xúc tu cơ thể xuyên đâm kẻ thù.',
+    statName: 'Ấn Ký Vực Thẳm',
+    statWithoutPenalty: 'Chưa có: Áp lực vực thẳm tăng sát thương Boss & quái súng xuất hiện dày đặc!',
+    statWithBonus: 'Có chỉ số: +15%→+45% Dame Vực Thẳm, +12% Máu Tối Đa & Hồi HP liên tục!',
+    upgradeBaseCost: 500,
+  },
 ];
 
 export function getBiomeById(id?: BiomeId): BiomeConfig {
   return BIOMES.find((b) => b.id === id) || BIOMES[0];
+}
+
+export const DIFFICULTIES: DifficultyConfig[] = [
+  {
+    id: 'easy',
+    name: 'DỄ',
+    tag: 'Luyện Tập & Săn Đồ',
+    color: '#51cf66',
+    enemyHpMult: 0.58,
+    enemyDmgMult: 0.52,
+    bossHpMult: 0.55,
+    bossDmgMult: 0.55,
+    spawnIntervalMult: 1.32,
+    bossTimerMult: 1.25,
+    specialMobWeight: 0.55,
+    dropLuckMult: 2.25,
+    buffRarityMult: 2.15,
+    healDropMult: 1.85,
+    bossShrineMult: 0.5,
+    desc: 'Quái & Boss yếu hơn rõ rệt, tỷ lệ rớt Giáp Xe & Kim Cương cực cao, roll Buff Sao Cao cực dễ!',
+  },
+  {
+    id: 'normal',
+    name: 'VỪA',
+    tag: 'Cân Bằng Tiêu Chuẩn',
+    color: '#339af0',
+    enemyHpMult: 1.0,
+    enemyDmgMult: 1.0,
+    bossHpMult: 1.0,
+    bossDmgMult: 1.0,
+    spawnIntervalMult: 1.0,
+    bossTimerMult: 1.0,
+    specialMobWeight: 1.0,
+    dropLuckMult: 1.0,
+    buffRarityMult: 1.0,
+    healDropMult: 1.0,
+    bossShrineMult: 1.0,
+    desc: 'Trải nghiệm chuẩn mực: Quái, Boss, tỷ lệ rơi đồ và xác suất Buff Sao cân bằng.',
+  },
+  {
+    id: 'hard',
+    name: 'KHÓ',
+    tag: 'Chiến Trường Khốc Liệt',
+    color: '#ff922b',
+    enemyHpMult: 1.58,
+    enemyDmgMult: 1.38,
+    bossHpMult: 1.68,
+    bossDmgMult: 1.42,
+    spawnIntervalMult: 0.78,
+    bossTimerMult: 0.85,
+    specialMobWeight: 1.5,
+    dropLuckMult: 0.82,
+    buffRarityMult: 0.7,
+    healDropMult: 0.72,
+    bossShrineMult: 1.45,
+    desc: 'Quái cầm súng & Phù Thủy Độc xuất hiện nhiều hơn, Boss trâu và Trụ Buff Boss mọc thường xuyên.',
+  },
+  {
+    id: 'super_hard',
+    name: 'SIÊU KHÓ',
+    tag: 'Ác Mộng Sinh Tồn',
+    color: '#ff2a4b',
+    enemyHpMult: 2.65,
+    enemyDmgMult: 1.82,
+    bossHpMult: 3.05,
+    bossDmgMult: 1.78,
+    spawnIntervalMult: 0.54,
+    bossTimerMult: 0.72,
+    specialMobWeight: 2.45,
+    dropLuckMult: 0.52,
+    buffRarityMult: 0.34,
+    healDropMult: 0.42,
+    bossShrineMult: 2.15,
+    desc: 'Quái súng & Phù Thủy Độc tràn ngập, Boss siêu trâu & dame lớn (không sốc chết 1 hit), Buff xịn rất hiếm!',
+  },
+];
+
+export function getDifficultyById(id?: DifficultyId): DifficultyConfig {
+  return DIFFICULTIES.find((d) => d.id === id) || DIFFICULTIES[1];
 }
 
 export const HERO_STAR_EVOLUTIONS: Array<{ star: number; title: string; detail: string }> = [
@@ -710,24 +812,585 @@ export function getBossArmorById(id?: BossArmorId): BossArmorConfig | null {
 export function getBossArmorForBossVariant(variant?: BossVariant): Exclude<BossArmorId, 'none'> {
   switch (variant) {
     case 'shadow_blade':
+    case 'blood_valkyrie':
+    case 'chronos_reaper':
       return 'shadow_cloak';
     case 'inferno_titan':
+    case 'flame_lord':
       return 'magma_carapace';
     case 'lich_king':
     case 'venom_hydra':
+    case 'frost_emperor':
+    case 'abyss_kraken':
       return 'frost_aegis';
     case 'boss_fire_dragon':
     case 'sky_fire_dragon':
     case 'boss_grand_knight':
+    case 'storm_dragon':
+    case 'sand_pharaoh':
+    case 'fallen_celestial':
       return 'dragon_mail';
     case 'void_emperor':
     case 'demon_king':
+    case 'thunder_colossus':
+    case 'mech_annihilator':
       return 'void_overlord';
     case 'overlord':
     default:
       return 'demon_plate';
   }
 }
+
+export const VEHICLE_ARMOR_PLATES: VehicleArmorPlateConfig[] = [
+  {
+    slot: 'front',
+    name: 'Giáp Húc Đầu Xe',
+    shortLabel: 'ĐẦU XE',
+    baseHp: 280,
+    deflectChance: 0.14,
+    absorbPct: 0.68,
+    unlockCost: 14000,
+    upgradeBaseCost: 4200,
+    desc: 'Lắp trực tiếp vào mũi xe với lưỡi húc thép đa tầng. Chặn đạn trực diện, trừ sát thương và có tỷ lệ làm chệch đạn Boss!',
+  },
+  {
+    slot: 'rear',
+    name: 'Giáp Đuôi Phản Lực',
+    shortLabel: 'ĐUÔI XE',
+    baseHp: 240,
+    deflectChance: 0.1,
+    absorbPct: 0.62,
+    unlockCost: 12000,
+    upgradeBaseCost: 3800,
+    desc: 'Bao bọc đuôi xe & ống xả bằng tấm thép chịu nhiệt, đổi màu theo loại xe đang lái.',
+  },
+  {
+    slot: 'wheels',
+    name: 'Giáp Bảo Vệ Bánh Xe',
+    shortLabel: 'BÁNH XE',
+    baseHp: 250,
+    deflectChance: 0.11,
+    absorbPct: 0.64,
+    unlockCost: 13000,
+    upgradeBaseCost: 4000,
+    desc: 'Vành giáp bọc lốp chống nổ & đinh thép, bảo vệ bánh xe/xích xe tăng khỏi quái lao vào.',
+  },
+  {
+    slot: 'undercarriage',
+    name: 'Giáp Gầm Siêu Cứng',
+    shortLabel: 'GẦM XE',
+    baseHp: 260,
+    deflectChance: 0.09,
+    absorbPct: 0.65,
+    unlockCost: 13500,
+    upgradeBaseCost: 4100,
+    desc: 'Tấm giáp gầm nặng gia cố khung sườn dưới, giảm mạnh sát thương từ gai đất & bẫy mặt đất.',
+  },
+  {
+    slot: 'hull',
+    name: 'Giáp Thân & Nóc Chiến Đấu',
+    shortLabel: 'THÂN XE',
+    baseHp: 340,
+    deflectChance: 0.18,
+    absorbPct: 0.74,
+    unlockCost: 18000,
+    upgradeBaseCost: 5200,
+    desc: 'Lớp giáp trung tâm bọc sườn & nóc xe, máu giáp cao nhất và tỷ lệ làm chệch đạn Boss cao nhất!',
+  },
+];
+
+export function getVehiclePlateStats(st: PersistentState, slot: VehicleArmorPlateSlot) {
+  const cfg = VEHICLE_ARMOR_PLATES.find((p) => p.slot === slot) || VEHICLE_ARMOR_PLATES[0];
+  const lv = st.vehicleArmorPlateLevels?.[slot] || 1;
+  const maxHp = Math.round(cfg.baseHp * (1 + (lv - 1) * 0.35));
+  const deflectChance = Math.min(0.32, cfg.deflectChance + (lv - 1) * 0.015);
+  return { cfg, lv, maxHp, deflectChance };
+}
+
+export const HERO_ARMOR_PIECES: HeroArmorPieceConfig[] = [
+  {
+    slot: 'helm',
+    name: 'Mũ Chiến Giáp Hợp Kim',
+    hpBonus: 85,
+    armorBonus: 0.04,
+    dmgPctBonus: 0.06,
+    speedBonus: 2,
+    unlockCost: 9000,
+    desc: 'Lắp trực tiếp lên đầu nhân vật, tự động đổi tông màu hợp với chiến binh đang chọn.',
+  },
+  {
+    slot: 'chest',
+    name: 'Giáp Ngực Lõi Năng Lượng',
+    hpBonus: 145,
+    armorBonus: 0.07,
+    dmgPctBonus: 0.08,
+    speedBonus: 0,
+    unlockCost: 14000,
+    desc: 'Áo giáp ngực đa lớp gắn ngay lên thân nhân vật, tăng mạnh Máu Tối Đa & Giáp.',
+  },
+  {
+    slot: 'pauldrons',
+    name: 'Cầu Vai Thép Khắc Ấn',
+    hpBonus: 95,
+    armorBonus: 0.05,
+    dmgPctBonus: 0.1,
+    speedBonus: 3,
+    unlockCost: 11500,
+    desc: 'Đôi cầu vai hầm hố gắn vào hai vai nhân vật, tự đổi màu theo trang phục & nhân vật.',
+  },
+  {
+    slot: 'gauntlets',
+    name: 'Găng Tay Sắt Cường Hóa',
+    hpBonus: 65,
+    armorBonus: 0.03,
+    dmgPctBonus: 0.14,
+    speedBonus: 4,
+    unlockCost: 10500,
+    desc: 'Găng chiến đấu gắn trực tiếp vào hai tay, gia tăng sát thương vũ khí.',
+  },
+  {
+    slot: 'greaves',
+    name: 'Giáp Chân Lướt Chiến',
+    hpBonus: 90,
+    armorBonus: 0.04,
+    dmgPctBonus: 0.05,
+    speedBonus: 16,
+    unlockCost: 10000,
+    desc: 'Giáp ống chân & ủng thép bảo vệ đôi chân và tăng tốc độ di chuyển.',
+  },
+];
+
+export function getHeroArmorPiecesBonus(st: PersistentState) {
+  let hpBonus = 0;
+  let armorBonus = 0;
+  let dmgPctBonus = 0;
+  let speedBonus = 0;
+  const equipped = st.equippedHeroArmorPieces || {};
+  for (const piece of HERO_ARMOR_PIECES) {
+    if (st.unlockedHeroArmorPieces?.[piece.slot] && equipped[piece.slot]) {
+      hpBonus += piece.hpBonus;
+      armorBonus += piece.armorBonus;
+      dmgPctBonus += piece.dmgPctBonus;
+      speedBonus += piece.speedBonus;
+    }
+  }
+  return { hpBonus, armorBonus, dmgPctBonus, speedBonus };
+}
+
+export const BOSS_SKILL_POOLS: Record<
+  BossVariant,
+  {
+    name: string;
+    title: string;
+    isFlying: boolean;
+    canPortal: boolean;
+    accentColor: string;
+    secondaryColor: string;
+    skills: BossSkillDef[];
+  }
+> = {
+  overlord: {
+    name: 'ĐẠI QUỶ VƯƠNG',
+    title: 'Bạo Chúa Vực Sâu',
+    isFlying: false,
+    canPortal: true,
+    accentColor: '#ff2a4b',
+    secondaryColor: '#9c36b5',
+    skills: [
+      { id: 'ov_1', name: 'Liên Hoàn Cầu Máu', pattern: 'default_salvo', dmgMult: 1.0, desc: 'Bắn chùm cầu năng lượng huyết ma.' },
+      { id: 'ov_2', name: 'Địa Ngục Chông Gai', pattern: 'boss_spike_cross', dmgMult: 1.15, desc: 'Triệu hồi chông gai chữ thập từ lòng đất.' },
+      { id: 'ov_3', name: 'Sóng Âm Phá Giáp', pattern: 'sonic_knockback', dmgMult: 1.05, desc: 'Gầm rú sóng xung kích hất văng xe.' },
+      { id: 'ov_4', name: '12 Tia Hủy Diệt', pattern: 'laser_12', dmgMult: 1.2, desc: 'Phóng 12 tia năng lượng quét 360°.' },
+      { id: 'ov_5', name: 'Mưa Bom Hắc Ám', pattern: 'chain_bombs', dmgMult: 1.15, desc: 'Đặt chuỗi bom nổ liên hoàn dưới bánh xe.' },
+      { id: 'ov_6', name: 'Hộ Thuẫn Lục Giác', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Dựng khiên bất khả xâm phạm ngắn hạn.' },
+      { id: 'ov_7', name: 'Lao Húc Cuồng Nộ', pattern: 'boss_dash', dmgMult: 1.25, desc: 'Lao tốc độ cao húc trực diện.' },
+      { id: 'ov_8', name: 'Vòng Hồi Phục Ma Vương', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Tạo ấn ký hồi máu cho bản thân.' },
+      { id: 'ov_9', name: 'Hố Đen Hút Hồn', pattern: 'boss_black_hole', dmgMult: 1.2, desc: 'Tạo hố đen hút xe vào tâm nổ.' },
+      { id: 'ov_10', name: 'Triệu Hồi Cổng Không Gian', pattern: 'boss_5_portals', dmgMult: 1.3, desc: 'Mở 5 cổng dị giới gọi thêm Boss viện binh!' },
+    ],
+  },
+  shadow_blade: {
+    name: 'HẮC KIẾM TƯỚNG',
+    title: 'Kiếm Sĩ Bóng Đêm',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#be4bdb',
+    secondaryColor: '#3bc9db',
+    skills: [
+      { id: 'sb_1', name: 'Bão Phi Tiêu Đoạt Mệnh', pattern: 'boss_shuriken_storm', dmgMult: 1.05, desc: 'Vung hàng chục phi tiêu xoáy.' },
+      { id: 'sb_2', name: 'Kiếm Khí Ngũ Giác', pattern: 'boss_blade_pentagram', dmgMult: 1.2, desc: 'Vẽ ngũ giác kiếm khí cắt ngang.' },
+      { id: 'sb_3', name: 'Ảnh Phân Thân Bóng Tối', pattern: 'boss_void_clones', dmgMult: 1.15, desc: 'Phân thân phóng đạn từ nhiều góc.' },
+      { id: 'sb_4', name: 'Bão Kiếm Quét Sạch', pattern: 'blade_tempest', dmgMult: 1.25, desc: 'Tạo cơn bão đao kiếm xoay tròn.' },
+      { id: 'sb_5', name: 'Quạt Dao Tử Thần', pattern: 'boss_fan_of_knives', dmgMult: 1.0, desc: 'Phóng dao găm hình quạt tốc độ cao.' },
+      { id: 'sb_6', name: 'Đột Kích Ám Sát', pattern: 'boss_dash', dmgMult: 1.3, desc: 'Lướt xuyên chiến trường chém chí mạng.' },
+      { id: 'sb_7', name: 'Lưới Laser Chữ Thập', pattern: 'boss_cross_laser_grid', dmgMult: 1.15, desc: 'Cắt chiến trường bằng lưới tia chéo.' },
+      { id: 'sb_8', name: 'Xuyên Ảnh Liên Xạ', pattern: 'boss_mirror_barrage', dmgMult: 1.1, desc: 'Phản chiếu đạn kiếm từ hai hướng.' },
+      { id: 'sb_9', name: 'Khiên Bóng Ảnh', pattern: 'boss_shield', dmgMult: 0.85, desc: 'Bật màn chắn bóng đêm né sát thương.' },
+      { id: 'sb_10', name: 'Huyệt Mộ Thập Tự', pattern: 'boss_blood_pentagram', dmgMult: 1.25, desc: 'Triệu hồi trận đồ huyết kiếm.' },
+    ],
+  },
+  inferno_titan: {
+    name: 'CHÚA TỂ HỎA NGỤC',
+    title: 'Người Khổng Lồ Dung Nham',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#ff6b00',
+    secondaryColor: '#ffd43b',
+    skills: [
+      { id: 'it_1', name: 'Bức Tường Lửa Ngục', pattern: 'boss_fire_wall', dmgMult: 1.1, desc: 'Dựng hàng rào lửa thiêu đốt.' },
+      { id: 'it_2', name: 'Mưa Thiên Thạch 12 Tầng', pattern: 'boss_meteor_barrage_12', dmgMult: 1.25, desc: 'Giáng 12 thiên thạch nổ rực trời.' },
+      { id: 'it_3', name: 'Sóng Dung Nham Phun Trào', pattern: 'flame_stream', dmgMult: 1.05, desc: 'Phun dòng lửa liên tục về phía mục tiêu.' },
+      { id: 'it_4', name: 'Động Đất Nứt Vỡ', pattern: 'boss_earthquake', dmgMult: 1.2, desc: 'Dậm nát mặt đất tạo chấn động.' },
+      { id: 'it_5', name: 'Bùng Nổ Mặt Trời', pattern: 'boss_solar_flare', dmgMult: 1.25, desc: 'Tỏa vầng hào quang lửa cực đại.' },
+      { id: 'it_6', name: 'Búa Xoay Dung Nham', pattern: 'boss_orbit_hammers', dmgMult: 1.1, desc: 'Ném búa lửa xoay quanh chiến trường.' },
+      { id: 'it_7', name: 'Lao Húc Nham Thạch', pattern: 'boss_dash', dmgMult: 1.2, desc: 'Húc tới kèm vệt lửa nóng chảy.' },
+      { id: 'it_8', name: 'Mưa Sao Băng Hủy Diệt', pattern: 'boss_meteor_rain', dmgMult: 1.15, desc: 'Rải mưa cầu lửa diện rộng.' },
+      { id: 'it_9', name: 'Chùm Bom Nhiệt Hạch', pattern: 'boss_bomb_cluster', dmgMult: 1.2, desc: 'Quăng chùm bom phát nổ nhiều mảnh.' },
+      { id: 'it_10', name: 'Giáp Nham Thạch', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bao phủ lớp vỏ magma cứng rắn.' },
+    ],
+  },
+  void_emperor: {
+    name: 'HOÀNG ĐẾ BÓNG TỐI',
+    title: 'Đế Vương Không Gian',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#9c36b5',
+    secondaryColor: '#00f0ff',
+    skills: [
+      { id: 've_1', name: 'Tia Mắt Vực Thẳm', pattern: 'boss_abyss_eyebeam', dmgMult: 1.2, desc: 'Bắn tia laser tử thần quét ngang.' },
+      { id: 've_2', name: 'Hố Đen Trọng Lực', pattern: 'boss_black_hole', dmgMult: 1.15, desc: 'Hút mọi thứ vào tâm xoáy không gian.' },
+      { id: 've_3', name: 'Nghiền Nát Trọng Lực', pattern: 'boss_gravity_crush', dmgMult: 1.25, desc: 'Ép trọng lực cực đại gây choáng.' },
+      { id: 've_4', name: 'Vòng Xoáy Thập Tinh', pattern: 'boss_10_star_apocalypse', dmgMult: 1.3, desc: 'Phóng đạn xoắn ốc tận thế.' },
+      { id: 've_5', name: '10 Tia Sáng Hư Không', pattern: 'boss_10_light_rays', dmgMult: 1.15, desc: 'Phóng 10 tia laser xuyên phá.' },
+      { id: 've_6', name: 'Cổng Viện Binh Hắc Ám', pattern: 'boss_5_portals', dmgMult: 1.2, desc: 'Mở vết nứt không gian triệu hồi đệ.' },
+      { id: 've_7', name: 'Bắn Tỏa Siêu Cấp', pattern: 'boss_hyper_spread', dmgMult: 1.1, desc: 'Mưa đạn năng lượng tỏa 360°.' },
+      { id: 've_8', name: 'Sà Xuống Từ Không Trung', pattern: 'boss_aerial_dive_slam', dmgMult: 1.25, desc: 'Bay cao rồi lao xuống oanh tạc.' },
+      { id: 've_9', name: 'Nổ Hạt Nhân Plasma', pattern: 'boss_plasma_nova', dmgMult: 1.2, desc: 'Tạo sóng xung kích plasma tím.' },
+      { id: 've_10', name: 'Khiên Không Gian', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bẻ cong không gian chặn mọi đòn.' },
+    ],
+  },
+  lich_king: {
+    name: 'VUA PHÁP SƯ BẤT TỬ',
+    title: 'Chúa Tể Tử Linh & Băng',
+    isFlying: true,
+    canPortal: false,
+    accentColor: '#74c0fc',
+    secondaryColor: '#b197fc',
+    skills: [
+      { id: 'lk_1', name: 'Bão Tuyết Tử Thần', pattern: 'boss_frost_blizzard', dmgMult: 1.15, desc: 'Gọi bão tuyết đóng băng người chơi.' },
+      { id: 'lk_2', name: 'Triệu Hồi Binh Đoàn Xác Sống', pattern: 'boss_necromancer_horde', dmgMult: 1.05, desc: 'Gọi bầy xác sống & pháp sư.' },
+      { id: 'lk_3', name: 'Đầu Lâu Truy Đuổi', pattern: 'boss_homing_skulls', dmgMult: 1.15, desc: 'Phóng bầy đầu lâu tự tìm mục tiêu.' },
+      { id: 'lk_4', name: 'Lồng Giam Sét Lạnh', pattern: 'boss_thunder_prison', dmgMult: 1.2, desc: 'Nhốt mục tiêu trong vòng sét.' },
+      { id: 'lk_5', name: 'Bùng Nổ Băng Giá', pattern: 'boss_frost_nova', dmgMult: 1.1, desc: 'Phóng vòng mảnh băng 360°.' },
+      { id: 'lk_6', name: 'Tia Chết Chóc Xoay Tròn', pattern: 'boss_death_laser', dmgMult: 1.25, desc: 'Quét tia tử quang quanh trục.' },
+      { id: 'lk_7', name: 'Hồi Phục Linh Hồn', pattern: 'boss_heal_ring', dmgMult: 0.9, desc: 'Hấp thụ linh hồn để hồi HP.' },
+      { id: 'lk_8', name: 'Cơn Cuồng Loạn Đầu Lâu', pattern: 'boss_skull_frenzy', dmgMult: 1.2, desc: 'Xả hàng loạt sọ ma phát nổ.' },
+      { id: 'lk_9', name: 'Sét Trời Phán Xét', pattern: 'sky_lightning', dmgMult: 1.15, desc: 'Gọi sấm sét giáng liên hoàn.' },
+      { id: 'lk_10', name: 'Ngục Băng Bất Hoại', pattern: 'boss_iron_cage', dmgMult: 1.2, desc: 'Vây hãm bằng cọc sắt & băng.' },
+    ],
+  },
+  venom_hydra: {
+    name: 'MÃNG XÀ CHÚA ĐỘC DƯỢC',
+    title: 'Quái Thú Độc Tố 9 Đầu',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#51cf66',
+    secondaryColor: '#94d82d',
+    skills: [
+      { id: 'vh_1', name: 'Đầm Lầy Axit Chết Người', pattern: 'boss_acid_swamp', dmgMult: 1.15, desc: 'Phủ kín mặt đất bằng hồ axit độc.' },
+      { id: 'vh_2', name: 'Mưa Độc Mãng Xà', pattern: 'venom_hydra', dmgMult: 1.2, desc: 'Phun nọc độc 9 hướng kèm làm chậm.' },
+      { id: 'vh_3', name: 'Hiến Tế Huyết Độc', pattern: 'boss_blood_sacrifice', dmgMult: 1.1, desc: 'Tăng sát thương & bắn sóng độc.' },
+      { id: 'vh_4', name: 'Chùm Bom Độc Dược', pattern: 'boss_bomb_cluster', dmgMult: 1.15, desc: 'Ném bọc nọc phát nổ.' },
+      { id: 'vh_5', name: 'Hồ Hồi Sinh Xà Vương', pattern: 'boss_heal_ring', dmgMult: 0.9, desc: 'Tái tạo vảy độc hồi phục máu.' },
+      { id: 'vh_6', name: 'Lao Phóng Đớp Mồi', pattern: 'boss_dash', dmgMult: 1.2, desc: 'Trườn lao cực nhanh cắn xé.' },
+      { id: 'vh_7', name: 'Xoáy Độc Đỏ Tím', pattern: 'boss_crimson_vortex', dmgMult: 1.15, desc: 'Phóng xoáy cầu độc xoay tròn.' },
+      { id: 'vh_8', name: 'Chông Độc Gai Sắt', pattern: 'boss_spike_cross', dmgMult: 1.1, desc: 'Đẩy hàng chông độc xuyên đất.' },
+      { id: 'vh_9', name: 'Chuỗi Bom Axit', pattern: 'chain_bombs', dmgMult: 1.15, desc: 'Nổ liên tiếp tạo vệt độc.' },
+      { id: 'vh_10', name: 'Vảy Rắn Bất Hoại', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Dựng lá chắn vảy rắn phản đòn.' },
+    ],
+  },
+  boss_fire_dragon: {
+    name: 'HỎA LONG ĐẠI ĐẾ',
+    title: 'Long Vương Lửa Thiêng',
+    isFlying: true,
+    canPortal: false,
+    accentColor: '#ff4d4f',
+    secondaryColor: '#ffd43b',
+    skills: [
+      { id: 'fd_1', name: 'Hơi Thở Long Vương', pattern: 'boss_fire_dragon_breath', dmgMult: 1.25, desc: 'Phun ngọn lửa rồng quét hình nón.' },
+      { id: 'fd_2', name: 'Bão Thiên Thạch Rồng', pattern: 'boss_fire_dragon_meteor_swarm', dmgMult: 1.2, desc: 'Triệu hồi mưa sao băng lửa.' },
+      { id: 'fd_3', name: 'Cuồng Phong Cánh Rồng', pattern: 'boss_fire_dragon_wing_gust', dmgMult: 1.1, desc: 'Đập cánh tạo gió bão đẩy lùi.' },
+      { id: 'fd_4', name: 'Quét Lửa Tận Thế', pattern: 'boss_dragon_inferno_sweep', dmgMult: 1.25, desc: 'Bay lượn phun cột lửa ngang màn hình.' },
+      { id: 'fd_5', name: 'Long Tức Bầu Trời', pattern: 'boss_aerial_dive_slam', dmgMult: 1.3, desc: 'Lao từ trên không đập tan mặt đất.' },
+      { id: 'fd_6', name: 'Triệu Hồi Rồng Con Lửa', pattern: 'boss_hellfire_dragon', dmgMult: 1.2, desc: 'Phóng linh hồn hỏa long truy đuổi.' },
+      { id: 'fd_7', name: 'Tường Lửa Địa Ngục', pattern: 'boss_fire_wall', dmgMult: 1.15, desc: 'Bao vây bằng biển lửa.' },
+      { id: 'fd_8', name: 'Vầng Hào Quang Mặt Trời', pattern: 'boss_solar_flare', dmgMult: 1.2, desc: 'Bùng nổ cầu lửa 360°.' },
+      { id: 'fd_9', name: 'Giáp Vảy Rồng Vàng', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bật hộ thuẫn vảy rồng.' },
+      { id: 'fd_10', name: 'Ngày Tận Thế Rơi', pattern: 'boss_apocalypse_skyfall', dmgMult: 1.3, desc: 'Mưa thiên thạch hủy diệt toàn vùng.' },
+    ],
+  },
+  sky_fire_dragon: {
+    name: 'THIÊN HỎA CỰ LONG',
+    title: 'Thần Rồng Bầu Trời',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#ff922b',
+    secondaryColor: '#ffe066',
+    skills: [
+      { id: 'sfd_1', name: 'Thiên Hỏa Long Tức', pattern: 'boss_fire_dragon_breath', dmgMult: 1.3, desc: 'Phun hơi thở lửa vàng siêu nóng.' },
+      { id: 'sfd_2', name: 'Phi Thiên Quét Lửa', pattern: 'boss_dragon_inferno_sweep', dmgMult: 1.3, desc: 'Lượn vòng quanh mục tiêu phun lửa.' },
+      { id: 'sfd_3', name: 'Bão Thiên Thạch Hoàng Kim', pattern: 'boss_fire_dragon_meteor_swarm', dmgMult: 1.25, desc: 'Ném hàng loạt thiên thạch.' },
+      { id: 'sfd_4', name: 'Sải Cánh Phá Không', pattern: 'boss_fire_dragon_wing_gust', dmgMult: 1.15, desc: 'Sóng gió lửa thổi bay xe.' },
+      { id: 'sfd_5', name: 'Cú Bổ Nhào Thần Long', pattern: 'boss_aerial_dive_slam', dmgMult: 1.35, desc: 'Đột kích từ độ cao tối đa.' },
+      { id: 'sfd_6', name: '12 Tia Quang Hỏa', pattern: 'laser_12', dmgMult: 1.2, desc: 'Bắn 12 tia nhiệt hạch.' },
+      { id: 'sfd_7', name: 'Lồng Đạn Thần Long', pattern: 'boss_hyper_spread', dmgMult: 1.15, desc: 'Xả mưa cầu lửa dày đặc.' },
+      { id: 'sfd_8', name: 'Cộng Hưởng Sét Lửa', pattern: 'boss_chain_lightning', dmgMult: 1.2, desc: 'Phóng sét nhiệt hạch giật lan.' },
+      { id: 'sfd_9', name: 'Thánh Hộ Thuẫn Rồng', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Tạo khiên năng lượng rồng.' },
+      { id: 'sfd_10', name: 'Thiên Phạt Giáng Lâm', pattern: 'boss_apocalypse_skyfall', dmgMult: 1.35, desc: 'Trút bão lửa toàn chiến trường.' },
+    ],
+  },
+  boss_grand_knight: {
+    name: 'ĐẠI THÁNH KỴ SĨ HOÀNG KIM',
+    title: 'Thủ Lĩnh Thánh Chiến',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#ffd43b',
+    secondaryColor: '#ffffff',
+    skills: [
+      { id: 'gk_1', name: '10 Tia Thánh Quang', pattern: 'boss_10_light_rays', dmgMult: 1.2, desc: 'Phóng 10 tia ánh sáng thánh phạt.' },
+      { id: 'gk_2', name: 'Búa Thần Xoay Vòng', pattern: 'boss_orbit_hammers', dmgMult: 1.15, desc: 'Quăng búa vàng bay quanh.' },
+      { id: 'gk_3', name: 'Ngục Sắt Thập Tự', pattern: 'boss_iron_cage', dmgMult: 1.2, desc: 'Vây chặt xe bằng trụ thép.' },
+      { id: 'gk_4', name: 'Xung Phong Thánh Kỵ', pattern: 'boss_dash', dmgMult: 1.25, desc: 'Lao thẳng húc tung đội hình.' },
+      { id: 'gk_5', name: 'Vòng Thánh Hồi Phục', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Hồi máu dưới ánh sáng thánh.' },
+      { id: 'gk_6', name: 'Khiên Hoàng Kim Tuyệt Đối', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Dựng khiên vàng chắn mọi đòn.' },
+      { id: 'gk_7', name: 'Địa Chấn Trọng Chùy', pattern: 'boss_earthquake', dmgMult: 1.2, desc: 'Nện búa rung chuyển mặt đất.' },
+      { id: 'gk_8', name: 'Lưới Kiếm Hoàng Đạo', pattern: 'boss_cross_laser_grid', dmgMult: 1.2, desc: 'Cắt chiến trường bằng lưới thánh.' },
+      { id: 'gk_9', name: 'Sét Phán Quyết', pattern: 'sky_lightning', dmgMult: 1.15, desc: 'Gọi sét vàng đánh thẳng xuống.' },
+      { id: 'gk_10', name: 'Bão Kiếm Thánh Chiến', pattern: 'blade_tempest', dmgMult: 1.25, desc: 'Xoáy kiếm hoàng kim 360°.' },
+    ],
+  },
+  demon_king: {
+    name: 'QUỶ VƯƠNG ĐỊA NGỤC',
+    title: 'Đấng Tối Cao Hắc Ám',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#ff1e3c',
+    secondaryColor: '#7209b7',
+    skills: [
+      { id: 'dk_1', name: 'Ảnh Bộ Huyết Đạn', pattern: 'boss_demon_king_shadow_dash_barrage', dmgMult: 1.3, desc: 'Lướt ảnh liên hoàn xả mưa đạn.' },
+      { id: 'dk_2', name: 'Trụ Lửa Địa Ngục', pattern: 'boss_demon_king_hell_pillars', dmgMult: 1.25, desc: 'Đánh sập 8 cột hỏa ngục.' },
+      { id: 'dk_3', name: 'Lưỡi Hái Vực Thẳm', pattern: 'boss_demon_king_abyss_scythes', dmgMult: 1.3, desc: 'Phóng lưỡi hái tử thần xoay.' },
+      { id: 'dk_4', name: 'Thập Tự Đại Thảm Họa', pattern: 'boss_demon_king_cataclysm_cross', dmgMult: 1.35, desc: 'Quét chữ thập hủy diệt cực đại.' },
+      { id: 'dk_5', name: '5 Cổng Địa Ngục', pattern: 'boss_5_portals', dmgMult: 1.35, desc: 'Mở 5 cổng triệu hồi quân đoàn Boss.' },
+      { id: 'dk_6', name: 'Mắt Quỷ Laser', pattern: 'boss_abyss_eyebeam', dmgMult: 1.25, desc: 'Chiếu tia mắt đỏ hủy diệt.' },
+      { id: 'dk_7', name: 'Thập Tinh Tận Thế', pattern: 'boss_10_star_apocalypse', dmgMult: 1.35, desc: 'Xoáy đạn 10 sao hủy diệt.' },
+      { id: 'dk_8', name: 'Ngũ Giác Huyết Tế', pattern: 'boss_blood_pentagram', dmgMult: 1.25, desc: 'Triệu hồi ấn ký máu nổ tung.' },
+      { id: 'dk_9', name: 'Cú Bổ Nhào Quỷ Vương', pattern: 'boss_aerial_dive_slam', dmgMult: 1.35, desc: 'Bay vút lên và giáng xuống hủy diệt.' },
+      { id: 'dk_10', name: 'Bất Tử Hộ Thuẫn', pattern: 'boss_shield', dmgMult: 0.95, desc: 'Khiên hắc ám bảo vệ tuyệt đối.' },
+    ],
+  },
+  // ==================== 10 BRAND NEW BOSSES ====================
+  frost_emperor: {
+    name: 'BĂNG ĐẾ VĨNH CỬU',
+    title: 'Hoàng Đế Tuyết Lạnh (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#74c0fc',
+    secondaryColor: '#e7f5ff',
+    skills: [
+      { id: 'fe_1', name: 'Bão Tuyết Đóng Băng', pattern: 'boss_frost_blizzard', dmgMult: 1.2, desc: 'Phủ băng tuyết làm cóng người chơi.' },
+      { id: 'fe_2', name: 'Bùng Nổ Mảnh Băng', pattern: 'boss_frost_nova', dmgMult: 1.15, desc: 'Bắn hàng chục mảnh băng sắc bén.' },
+      { id: 'fe_3', name: 'Nhà Tù Pha Lê Băng', pattern: 'boss_iron_cage', dmgMult: 1.2, desc: 'Dựng cọc băng bao vây mục tiêu.' },
+      { id: 'fe_4', name: 'Tia Quang Băng Vĩnh Cửu', pattern: 'boss_10_light_rays', dmgMult: 1.25, desc: 'Phóng 10 tia sáng lạnh buốt.' },
+      { id: 'fe_5', name: 'Lao Xuyên Bão Tuyết', pattern: 'boss_aerial_dive_slam', dmgMult: 1.25, desc: 'Bay lượn rồi bổ nhào tạo sóng băng.' },
+      { id: 'fe_6', name: 'Mưa Đá Băng 12 Tầng', pattern: 'boss_meteor_barrage_12', dmgMult: 1.2, desc: 'Giáng tảng băng khổng lồ xuống.' },
+      { id: 'fe_7', name: 'Lưới Lazer Bắc Cực', pattern: 'boss_cross_laser_grid', dmgMult: 1.15, desc: 'Quét tia cực quang cắt ngang.' },
+      { id: 'fe_8', name: 'Khiên Pha Lê Bất Hoại', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bao bọc bằng giáp băng vĩnh cửu.' },
+      { id: 'fe_9', name: 'Hồi Sinh Băng Tâm', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Hấp thu hơi lạnh để hồi máu.' },
+      { id: 'fe_10', name: 'Cổng Băng Giới', pattern: 'boss_5_portals', dmgMult: 1.25, desc: 'Mở cổng dị giới gọi quái băng.' },
+    ],
+  },
+  flame_lord: {
+    name: 'CHÚA TỂ LỬA ĐỎ',
+    title: 'Vua Dung Nham Bất Diệt',
+    isFlying: false,
+    canPortal: true,
+    accentColor: '#ff5722',
+    secondaryColor: '#ffd43b',
+    skills: [
+      { id: 'fl_1', name: 'Cột Lửa Địa Ngục', pattern: 'boss_demon_king_hell_pillars', dmgMult: 1.25, desc: 'Phun trào 8 cột lửa từ dưới đất.' },
+      { id: 'fl_2', name: 'Mặt Trời Đỏ Rực', pattern: 'boss_solar_flare', dmgMult: 1.2, desc: 'Phóng quả cầu lửa mặt trời.' },
+      { id: 'fl_3', name: 'Tường Lửa Thiêu Rụi', pattern: 'boss_fire_wall', dmgMult: 1.15, desc: 'Dựng hàng rào lửa chặn đường.' },
+      { id: 'fl_4', name: 'Suối Phun Dung Nham', pattern: 'flame_stream', dmgMult: 1.1, desc: 'Phun liên hoàn dòng lửa đỏ.' },
+      { id: 'fl_5', name: 'Mưa Thiên Thạch Đỏ', pattern: 'boss_meteor_rain', dmgMult: 1.2, desc: 'Trút mưa cầu lửa liên tục.' },
+      { id: 'fl_6', name: 'Chùm Bom Lửa Nổ', pattern: 'boss_bomb_cluster', dmgMult: 1.15, desc: 'Rải chùm bom magma.' },
+      { id: 'fl_7', name: 'Xung Kích Lửa Giận', pattern: 'sonic_knockback', dmgMult: 1.05, desc: 'Đẩy lùi mọi xe xung quanh.' },
+      { id: 'fl_8', name: 'Chông Lửa Xuyên Đất', pattern: 'boss_spike_cross', dmgMult: 1.2, desc: 'Đâm lên hàng chông dung nham.' },
+      { id: 'fl_9', name: 'Giáp Hỏa Thần', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Khiên lửa thiêu đốt đạn bắn tới.' },
+      { id: 'fl_10', name: 'Triệu Hồi Hỏa Long', pattern: 'boss_hellfire_dragon', dmgMult: 1.3, desc: 'Gọi đầu rồng lửa càn quét.' },
+    ],
+  },
+  storm_dragon: {
+    name: 'BÃO TỐ THẦN LONG',
+    title: 'Thanh Long Phong Lôi (Bay)',
+    isFlying: true,
+    canPortal: false,
+    accentColor: '#20c997',
+    secondaryColor: '#66d9e8',
+    skills: [
+      { id: 'sd_1', name: 'Hơi Thở Bão Tố', pattern: 'boss_fire_dragon_breath', dmgMult: 1.2, desc: 'Phun luồng gió sét cực mạnh.' },
+      { id: 'sd_2', name: 'Quét Phong Lôi Trên Không', pattern: 'boss_dragon_inferno_sweep', dmgMult: 1.25, desc: 'Bay vòng quét bão sấm sét.' },
+      { id: 'sd_3', name: 'Cuồng Phong Bão Táp', pattern: 'boss_fire_dragon_wing_gust', dmgMult: 1.15, desc: 'Đập cánh thổi lốc xoáy.' },
+      { id: 'sd_4', name: 'Sét Chuỗi Thần Long', pattern: 'boss_chain_lightning', dmgMult: 1.2, desc: 'Giật sét liên hoàn tốc độ cao.' },
+      { id: 'sd_5', name: 'Lồng Sấm Sét', pattern: 'boss_thunder_prison', dmgMult: 1.25, desc: 'Nhốt xe vào vòng điện áp cao.' },
+      { id: 'sd_6', name: 'Cú Lao Bầu Trời', pattern: 'boss_aerial_dive_slam', dmgMult: 1.3, desc: 'Lao xuống từ tầng mây tạo nổ.' },
+      { id: 'sd_7', name: 'Sấm Trời Liên Hoàn', pattern: 'sky_lightning', dmgMult: 1.15, desc: 'Gọi sét đánh xuống vị trí người chơi.' },
+      { id: 'sd_8', name: '12 Tia Phong Quang', pattern: 'laser_12', dmgMult: 1.2, desc: 'Phóng 12 tia năng lượng bão.' },
+      { id: 'sd_9', name: 'Bão Đạn Xoáy Lốc', pattern: 'boss_hyper_spread', dmgMult: 1.15, desc: 'Xả đạn bão tố 360°.' },
+      { id: 'sd_10', name: 'Vảy Rồng Bão Táp', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Dựng lá chắn phong lôi.' },
+    ],
+  },
+  thunder_colossus: {
+    name: 'LÔI THẦN KHỔNG LỒ',
+    title: 'Người Máy Sấm Sét',
+    isFlying: false,
+    canPortal: true,
+    accentColor: '#ffe066',
+    secondaryColor: '#3bc9db',
+    skills: [
+      { id: 'tc_1', name: 'Nhà Tù Sấm Sét', pattern: 'boss_thunder_prison', dmgMult: 1.25, desc: 'Phóng điện trường vây hãm.' },
+      { id: 'tc_2', name: 'Chuỗi Sét Hủy Diệt', pattern: 'boss_chain_lightning', dmgMult: 1.2, desc: 'Bắn hàng loạt tia sét đuổi.' },
+      { id: 'tc_3', name: 'Sét Trời Giáng Lâm', pattern: 'sky_lightning', dmgMult: 1.2, desc: 'Gọi cột sét giáng liên tiếp.' },
+      { id: 'tc_4', name: 'Nổ Plasma Siêu Tụ', pattern: 'boss_plasma_nova', dmgMult: 1.25, desc: 'Giải phóng sóng xung kích điện.' },
+      { id: 'tc_5', name: 'Động Đất Lôi Đình', pattern: 'boss_earthquake', dmgMult: 1.2, desc: 'Đập tay xuống gây địa chấn.' },
+      { id: 'tc_6', name: 'Búa Sét Bay Vòng', pattern: 'boss_orbit_hammers', dmgMult: 1.15, desc: 'Ném búa điện xoay quanh.' },
+      { id: 'tc_7', name: '12 Tia Laser Lôi Điện', pattern: 'laser_12', dmgMult: 1.2, desc: 'Bắn 12 tia cao áp.' },
+      { id: 'tc_8', name: 'Tia Tử Thần Quét Ngang', pattern: 'boss_death_laser', dmgMult: 1.3, desc: 'Quét tia điện khổng lồ.' },
+      { id: 'tc_9', name: 'Từ Trường Hút Sắt', pattern: 'boss_black_hole', dmgMult: 1.15, desc: 'Hút xe vào tâm phóng điện.' },
+      { id: 'tc_10', name: 'Khiên Điện Từ', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bật màn chắn từ trường.' },
+    ],
+  },
+  abyss_kraken: {
+    name: 'THỦY QUÁI VỰC THẲM',
+    title: 'Kraken Xúc Tu Cổ Đại',
+    isFlying: false,
+    canPortal: true,
+    accentColor: '#15aabf',
+    secondaryColor: '#9c36b5',
+    skills: [
+      { id: 'ak_1', name: 'Xoáy Nước Đen Hút Hồn', pattern: 'boss_black_hole', dmgMult: 1.25, desc: 'Tạo xoáy nước khổng lồ.' },
+      { id: 'ak_2', name: 'Đầm Lầy Mực Độc', pattern: 'boss_acid_swamp', dmgMult: 1.2, desc: 'Phun mực axit ăn mòn.' },
+      { id: 'ak_3', name: 'Mưa Xúc Tu Axit', pattern: 'venom_hydra', dmgMult: 1.15, desc: 'Bắn chùm nọc độc biển sâu.' },
+      { id: 'ak_4', name: 'Nghiền Nát Áp Suất', pattern: 'boss_gravity_crush', dmgMult: 1.25, desc: 'Áp suất đại dương làm chậm & đau.' },
+      { id: 'ak_5', name: 'Sóng Âm Hải Quái', pattern: 'sonic_knockback', dmgMult: 1.1, desc: 'Đẩy văng mục tiêu ra xa.' },
+      { id: 'ak_6', name: 'Cổng Hải Vực', pattern: 'boss_5_portals', dmgMult: 1.25, desc: 'Triệu hồi quái từ vực sâu.' },
+      { id: 'ak_7', name: 'Mưa Bom Thủy Lôi', pattern: 'chain_bombs', dmgMult: 1.2, desc: 'Thả chuỗi thủy lôi nổ liên hoàn.' },
+      { id: 'ak_8', name: 'Xoáy Đạn Vực Sâu', pattern: 'boss_crimson_vortex', dmgMult: 1.15, desc: 'Phóng cầu năng lượng xoáy.' },
+      { id: 'ak_9', name: 'Hồi Sinh Biển Cả', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Hút sinh lực nước hồi HP.' },
+      { id: 'ak_10', name: 'Khiên Vỏ Sò Cổ', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Đóng vỏ thép chống sát thương.' },
+    ],
+  },
+  sand_pharaoh: {
+    name: 'PHARAOH SA MẠC',
+    title: 'Thần Hoàng Kim Tự Tháp (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#fab005',
+    secondaryColor: '#e67700',
+    skills: [
+      { id: 'sp_1', name: 'Thiên Thạch Cát Vàng', pattern: 'boss_boulder_avalanche', dmgMult: 1.2, desc: 'Lăn tảng đá kim tự tháp khổng lồ.' },
+      { id: 'sp_2', name: '10 Tia Nắng Thần Ra', pattern: 'boss_10_light_rays', dmgMult: 1.25, desc: 'Bắn 10 tia sáng thiêu đốt.' },
+      { id: 'sp_3', name: 'Bão Cát Hủy Diệt', pattern: 'boss_solar_flare', dmgMult: 1.2, desc: 'Tạo vụ nổ năng lượng mặt trời.' },
+      { id: 'sp_4', name: 'Đạo Quân Xác Ướp', pattern: 'boss_necromancer_horde', dmgMult: 1.1, desc: 'Gọi xác ướp trỗi dậy từ cát.' },
+      { id: 'sp_5', name: 'Ngục Đá Cổ Đại', pattern: 'boss_iron_cage', dmgMult: 1.2, desc: 'Nhốt xe bằng cột đá Pharaoh.' },
+      { id: 'sp_6', name: 'Tia Mắt Horus', pattern: 'boss_abyss_eyebeam', dmgMult: 1.25, desc: 'Quét tia laser vàng sắc lẹm.' },
+      { id: 'sp_7', name: 'Động Đất Kim Tự Tháp', pattern: 'boss_earthquake', dmgMult: 1.2, desc: 'Rung chuyển sa mạc.' },
+      { id: 'sp_8', name: 'Đầu Lâu Lời Nguyền', pattern: 'boss_homing_skulls', dmgMult: 1.15, desc: 'Phóng sọ vàng truy đuổi.' },
+      { id: 'sp_9', name: 'Hộ Thuẫn Hoàng Kim', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bật khiên vàng bất hoại.' },
+      { id: 'sp_10', name: 'Cú Giáng Thần Sa Mạc', pattern: 'boss_aerial_dive_slam', dmgMult: 1.3, desc: 'Bay cao rồi giáng xuống nổ tung.' },
+    ],
+  },
+  blood_valkyrie: {
+    name: 'NỮ THẦN CHIẾN TRANH MÁU',
+    title: 'Valkyrie Huyết Dực (Bay)',
+    isFlying: true,
+    canPortal: false,
+    accentColor: '#ff2a4b',
+    secondaryColor: '#ffe066',
+    skills: [
+      { id: 'bv_1', name: 'Ngũ Giác Huyết Kiếm', pattern: 'boss_blade_pentagram', dmgMult: 1.25, desc: 'Vung ấn kiếm máu 5 cánh.' },
+      { id: 'bv_2', name: 'Đột Kích Huyết Dực', pattern: 'boss_demon_king_shadow_dash_barrage', dmgMult: 1.3, desc: 'Lướt nhanh tung mưa đao máu.' },
+      { id: 'bv_3', name: 'Cơn Bão Dao Găm', pattern: 'boss_fan_of_knives', dmgMult: 1.1, desc: 'Phóng loạt dao máu hình quạt.' },
+      { id: 'bv_4', name: 'Huyết Tế Tái Sinh', pattern: 'boss_blood_sacrifice', dmgMult: 1.2, desc: 'Hiến tế máu tăng cuồng nộ.' },
+      { id: 'bv_5', name: 'Cú Bổ Nhào Thiên Thần Máu', pattern: 'boss_aerial_dive_slam', dmgMult: 1.3, desc: 'Đâm thẳng từ không trung xuống.' },
+      { id: 'bv_6', name: 'Xoáy Máu Tận Thế', pattern: 'boss_crimson_vortex', dmgMult: 1.2, desc: 'Tạo vòng xoáy cầu máu.' },
+      { id: 'bv_7', name: 'Lưỡi Hái Đỏ Rực', pattern: 'boss_demon_king_abyss_scythes', dmgMult: 1.25, desc: 'Phóng lưỡi hái cắt đôi màn hình.' },
+      { id: 'bv_8', name: 'Bão Kiếm Cánh Máu', pattern: 'blade_tempest', dmgMult: 1.2, desc: 'Xoáy kiếm không ngừng quanh thân.' },
+      { id: 'bv_9', name: 'Ấn Ký Huyết Thệ', pattern: 'boss_blood_pentagram', dmgMult: 1.25, desc: 'Kích nổ trận đồ máu.' },
+      { id: 'bv_10', name: 'Khiên Cánh Thiên Thần', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Khép cánh đỡ sát thương.' },
+    ],
+  },
+  mech_annihilator: {
+    name: 'CƠ GIÁP HỦY DIỆT',
+    title: 'Pháo Đài Bay Cơ Khí (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#00f0ff',
+    secondaryColor: '#ff922b',
+    skills: [
+      { id: 'ma_1', name: 'Lưới Laser Quét Sạch', pattern: 'boss_cross_laser_grid', dmgMult: 1.25, desc: 'Chiếu lưới laser chính xác cao.' },
+      { id: 'ma_2', name: '12 Tia Pháo Hạt Nhân', pattern: 'laser_12', dmgMult: 1.25, desc: 'Phóng 12 tia railgun 360°.' },
+      { id: 'ma_3', name: 'Tia Hủy Diệt Xoay 360°', pattern: 'boss_death_laser', dmgMult: 1.3, desc: 'Quét tia laser hạng nặng.' },
+      { id: 'ma_4', name: 'Chùm Tên Lửa Bầy Đàn', pattern: 'boss_bomb_cluster', dmgMult: 1.2, desc: 'Phóng loạt tên lửa nổ lan.' },
+      { id: 'ma_5', name: 'Bão Đạn Gatling Plasma', pattern: 'boss_hyper_spread', dmgMult: 1.15, desc: 'Xả đạn plasma không ngừng.' },
+      { id: 'ma_6', name: 'Sóng Phản Chiếu Gương', pattern: 'boss_mirror_barrage', dmgMult: 1.2, desc: 'Bắn đạn tách đôi đa hướng.' },
+      { id: 'ma_7', name: 'Hạt Nhân Plasma Đen', pattern: 'boss_plasma_nova', dmgMult: 1.25, desc: 'Kích nổ lò phản ứng plasma.' },
+      { id: 'ma_8', name: 'Trụ Sắt Vây Hãm', pattern: 'boss_iron_cage', dmgMult: 1.15, desc: 'Bắn cọc từ tính khóa xe.' },
+      { id: 'ma_9', name: 'Khiên Năng Lượng Nano', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bật trường lực nano phòng thủ.' },
+      { id: 'ma_10', name: 'Oanh Tạc Phản Lực', pattern: 'boss_aerial_dive_slam', dmgMult: 1.3, desc: 'Bay cao thả bom và đáp đất.' },
+    ],
+  },
+  fallen_celestial: {
+    name: 'THIÊN THẦN SA NGÃ',
+    title: 'Lục Dực Thần Sứ Hắc Ám (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#ffd43b',
+    secondaryColor: '#9c36b5',
+    skills: [
+      { id: 'fc_1', name: 'Thập Tự Đại Thảm Họa', pattern: 'boss_demon_king_cataclysm_cross', dmgMult: 1.3, desc: 'Giáng ánh sáng đen chữ thập.' },
+      { id: 'fc_2', name: '10 Tia Thần Phạt', pattern: 'boss_10_light_rays', dmgMult: 1.25, desc: 'Phóng 10 tia quang âm.' },
+      { id: 'fc_3', name: 'Thiên Sứ Hủy Diệt Bầu Trời', pattern: 'boss_apocalypse_skyfall', dmgMult: 1.3, desc: 'Trút thiên thạch thánh hắc ám.' },
+      { id: 'fc_4', name: 'Mắt Thần Sa Ngã', pattern: 'boss_abyss_eyebeam', dmgMult: 1.25, desc: 'Tia sáng tử thần từ đỉnh đầu.' },
+      { id: 'fc_5', name: 'Vòng Thập Tinh Đen', pattern: 'boss_10_star_apocalypse', dmgMult: 1.3, desc: 'Xoáy 10 cánh sao hủy diệt.' },
+      { id: 'fc_6', name: 'Phân Thân Thiên Giới', pattern: 'boss_void_clones', dmgMult: 1.2, desc: 'Gọi 2 bản thể thiên thần.' },
+      { id: 'fc_7', name: 'Cổng Thiên Giới Vỡ', pattern: 'boss_5_portals', dmgMult: 1.3, desc: 'Mở 5 cổng triệu hồi quân đoàn.' },
+      { id: 'fc_8', name: 'Hồi Sinh Thánh Đen', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Hồi máu bằng hào quang sa ngã.' },
+      { id: 'fc_9', name: 'Lục Dực Phản Đòn', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Khép 6 cánh chắn mọi sát thương.' },
+      { id: 'fc_10', name: 'Thiên Giáng Phán Quyết', pattern: 'boss_aerial_dive_slam', dmgMult: 1.35, desc: 'Lao từ trời cao xuống nổ tung.' },
+    ],
+  },
+  chronos_reaper: {
+    name: 'THẦN CHẾT THỜI GIAN',
+    title: 'Tử Thần Đồng Hồ Cát (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#3bc9db',
+    secondaryColor: '#ff1e3c',
+    skills: [
+      { id: 'cr_1', name: 'Lưỡi Hái Cắt Thời Gian', pattern: 'boss_demon_king_abyss_scythes', dmgMult: 1.3, desc: 'Phóng lưỡi hái thời không.' },
+      { id: 'cr_2', name: 'Xuyên Ảnh Đoạt Hồn', pattern: 'boss_demon_king_shadow_dash_barrage', dmgMult: 1.25, desc: 'Dịch chuyển liên tục tấn công.' },
+      { id: 'cr_3', name: 'Hố Đen Ngưng Đọng', pattern: 'boss_black_hole', dmgMult: 1.2, desc: 'Bóp méo không gian hút mục tiêu.' },
+      { id: 'cr_4', name: 'Bầy Sọ Tử Thần', pattern: 'boss_skull_frenzy', dmgMult: 1.2, desc: 'Thả bầy đầu lâu truy sát.' },
+      { id: 'cr_5', name: 'Kim Đồng Hồ Laser', pattern: 'boss_death_laser', dmgMult: 1.3, desc: 'Quét tia tử thần như kim đồng hồ.' },
+      { id: 'cr_6', name: 'Mưa Phi Tiêu Thời Không', pattern: 'boss_shuriken_storm', dmgMult: 1.15, desc: 'Phóng bánh răng & phi tiêu xoay.' },
+      { id: 'cr_7', name: 'Trọng Lực Ngưng Kết', pattern: 'boss_gravity_crush', dmgMult: 1.25, desc: 'Đè nặng không gian xung quanh.' },
+      { id: 'cr_8', name: 'Cổng Thời Gian Hỗn Loạn', pattern: 'boss_5_portals', dmgMult: 1.3, desc: 'Mở 5 cổng xuyên không gian.' },
+      { id: 'cr_9', name: 'Đảo Ngược Sinh Mệnh', pattern: 'boss_heal_ring', dmgMult: 0.95, desc: 'Quay ngược thời gian hồi HP.' },
+      { id: 'cr_10', name: 'Màn Chắn Thời Không', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Đóng băng đạn trước khi chạm.' },
+    ],
+  },
+};
 
 export function getForgeBonusStats(tier = 0) {
   const lv = Math.max(0, Math.min(10, Math.floor(tier)));
@@ -2038,6 +2701,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#ff6b6b',
       summary: 'Tạo lốc xoáy đại kiếm quay liên tục quanh xe trong 2.4s, chém tan mọi quái áp sát và hồi 15% HP.',
     },
+    specialtyBiomeId: 'inferno',
+    specialtyBuffDesc: 'Vùng Sở Trường (ĐỊA NGỤC): +45% Máu Tối Đa, Hồi HP nhanh x3, +55% Sát Thương, +25% Tốc Chạy.',
+    specialtySkillName: 'Tường Đá Nham Thạch',
+    specialtySkillDesc: 'Triệu hồi Bức Tường Đất Đá Bất Hoại chắn đạn & đẩy lùi quái, kèm hàng chông nham thạch nổ tung!',
     palette: { helmet: '#8d9296', visor: '#c7a47c', tunic: '#6f7375', cape: '#b83227', skin: '#f2cba7' },
   },
   {
@@ -2061,6 +2728,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#69db7c',
       summary: 'Phóng 18 mũi tên ngọc lục bảo tỏa quạt cực nhanh, xuyên thủng hàng dài quái vật và chí mạng cao.',
     },
+    specialtyBiomeId: 'desert',
+    specialtyBuffDesc: 'Vùng Sở Trường (SA MẠC): +45% Máu Tối Đa, Hồi HP cực nhanh, +55% Sát Thương & miễn gió cát.',
+    specialtySkillName: 'Lũy Đá Sa Mạc & Mưa Tên',
+    specialtySkillDesc: 'Dựng tường đá chắn bão cát và bắn 24 mũi tên chí mạng xuyên phá xung quanh!',
     palette: { helmet: '#2b8a3e', visor: '#f2cba7', tunic: '#37b24d', cape: '#1e3a29', skin: '#f2cba7' },
   },
   {
@@ -2084,6 +2755,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#da77f2',
       summary: 'Bung 16 phi tiêu bóng đêm chí mạng 100% tỏa 360° kèm sóng tàng hình miễn sát thương 1.5s.',
     },
+    specialtyBiomeId: 'ocean',
+    specialtyBuffDesc: 'Vùng Sở Trường (BIỂN KHƠI): +45% Máu Tối Đa, Hồi HP cực nhanh, +55% Sát Thương & +20% Chí Mạng.',
+    specialtySkillName: 'San Hô Chắn Đạn & Xúc Tu Biển',
+    specialtySkillDesc: 'Dựng tường đá san hô chắn đạn và phóng xúc tu hắc ám chọc xuyên bầy quái!',
     palette: { helmet: '#2d333f', visor: '#ffd43b', tunic: '#1e222a', cape: '#8a1414', skin: '#f2cba7' },
   },
   {
@@ -2107,6 +2782,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#9775fa',
       summary: 'Triệu hồi 5 thiên thạch tím giáng xuống bầy quái đông nhất, gây nổ diện rộng & giật sét chuỗi.',
     },
+    specialtyBiomeId: 'ice',
+    specialtyBuffDesc: 'Vùng Sở Trường (BĂNG GIÁ): +45% Máu Tối Đa, Hồi HP cực nhanh, Kháng Đóng Băng & +55% Sát Thương.',
+    specialtySkillName: 'Tường Băng Thạch Cổ Đại',
+    specialtySkillDesc: 'Dựng bức tường băng đá bất hoại chắn đạn địch & đóng băng toàn bộ kẻ thù xung quanh!',
     palette: { helmet: '#5f3dc4', visor: '#e9ecef', tunic: '#4c2889', cape: '#2f1c59', skin: '#f2cba7' },
   },
   {
@@ -2130,6 +2809,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#ffd43b',
       summary: 'Thanh tẩy toàn bộ đạn quái trên màn hình, tạo vùng Thánh Quang nổ lan & hồi ngay 32% HP tối đa.',
     },
+    specialtyBiomeId: 'ice',
+    specialtyBuffDesc: 'Vùng Sở Trường (BĂNG GIÁ): +45% Máu Tối Đa, Hồi HP siêu tốc, +25% Giáp & +55% Sát Thương Thánh.',
+    specialtySkillName: 'Pháo Đài Thánh Thạch',
+    specialtySkillDesc: 'Triệu hồi bức tường đá thánh quang bất hoại chắn mọi đạn & hồi ngay 20% HP!',
     palette: { helmet: '#e6b84c', visor: '#f2cba7', tunic: '#d99b26', cape: '#c92a2a', skin: '#f2cba7' },
   },
   {
@@ -2153,6 +2836,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#ffd43b',
       summary: 'Thả Siêu Bom Nguyên Tử phát sóng xung kích đẩy văng rồi nổ tan nát toàn bộ chiến trường!',
     },
+    specialtyBiomeId: 'inferno',
+    specialtyBuffDesc: 'Vùng Sở Trường (ĐỊA NGỤC): +45% Máu Tối Đa, Hồi HP thần tốc, +65% Sát Thương & -25% Hồi Chiêu.',
+    specialtySkillName: 'Tường Thần Thạch & Sấm Sét',
+    specialtySkillDesc: 'Dựng tường đất đá thiên giới chắn đạn và giáng 8 cột sét thánh xuống quái!',
     palette: { helmet: '#ffd43b', visor: '#ffffff', tunic: '#f59f00', cape: '#ffffff', skin: '#ffe3cc' },
   },
   {
@@ -2186,6 +2873,10 @@ export const HEROES: HeroConfig[] = [
       badgeColor: '#cc5de8',
       summary: 'Vụ nổ GẤP 2 LẦN Bom Nguyên Tử xóa sạch màn hình, dựng 6 Tường Gai Bóng Tối, 4 Hố Đen & bất tử 5.0s!',
     },
+    specialtyBiomeId: 'abyss_sanctum',
+    specialtyBuffDesc: 'Vùng Sở Trường ĐẶC BIỆT (THÁNH ĐỊA HUYẾT NGỤC): +60% Máu Tối Đa, Hồi HP siêu VIP, +75% Sát Thương, -30% Hồi Chiêu!',
+    specialtySkillName: 'Tường Đất Đá & Xúc Tu Cơ Thể',
+    specialtySkillDesc: 'Triệu hồi Bức Tường Đất Đá Bất Hoại trồi lên từ lòng đất (không tự vỡ trừ khi địch bắn phá) & bung 6 Xúc Tu từ cơ thể chọc nát đối thủ!',
     palette: { helmet: '#0c0b10', visor: '#ff1e3c', tunic: '#14121a', cape: '#3a0611', skin: '#17151c' },
   } as HeroConfig & { upgradeBaseCost?: number },
 ];
@@ -4315,6 +5006,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     ice: 0,
     ocean: 0,
     desert: 0,
+    abyss_sanctum: 0,
   },
   lastGiftClaimAt: 0,
   darkCosmetics: {
@@ -4372,6 +5064,42 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     date: '',
     progress: {},
     claimed: {},
+  },
+  difficulty: 'normal',
+  unlockedVehicleArmorPlates: {
+    front: false,
+    rear: false,
+    wheels: false,
+    undercarriage: false,
+    hull: false,
+  },
+  equippedVehicleArmorPlates: {
+    front: false,
+    rear: false,
+    wheels: false,
+    undercarriage: false,
+    hull: false,
+  },
+  vehicleArmorPlateLevels: {
+    front: 1,
+    rear: 1,
+    wheels: 1,
+    undercarriage: 1,
+    hull: 1,
+  },
+  unlockedHeroArmorPieces: {
+    helm: false,
+    chest: false,
+    pauldrons: false,
+    gauntlets: false,
+    greaves: false,
+  },
+  equippedHeroArmorPieces: {
+    helm: false,
+    chest: false,
+    pauldrons: false,
+    gauntlets: false,
+    greaves: false,
   },
 };
 
@@ -4646,6 +5374,42 @@ export function loadPersistentState(): PersistentState {
         );
         return { date, progress, claimed };
       })(),
+      difficulty: getDifficultyById(parsed.difficulty as DifficultyId).id,
+      unlockedVehicleArmorPlates: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedVehicleArmorPlates)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        { ...DEFAULT_PERSISTENT_STATE.unlockedVehicleArmorPlates }
+      ),
+      equippedVehicleArmorPlates: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.equippedVehicleArmorPlates)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        { ...DEFAULT_PERSISTENT_STATE.equippedVehicleArmorPlates }
+      ),
+      vehicleArmorPlateLevels: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.vehicleArmorPlateLevels)).reduce<Record<string, number>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'number' && Number.isFinite(v)) acc[k] = Math.max(1, Math.floor(v));
+          return acc;
+        },
+        { ...DEFAULT_PERSISTENT_STATE.vehicleArmorPlateLevels }
+      ),
+      unlockedHeroArmorPieces: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedHeroArmorPieces)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        { ...DEFAULT_PERSISTENT_STATE.unlockedHeroArmorPieces }
+      ),
+      equippedHeroArmorPieces: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.equippedHeroArmorPieces)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        { ...DEFAULT_PERSISTENT_STATE.equippedHeroArmorPieces }
+      ),
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {
@@ -4970,6 +5734,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   const heroForgeLv = st.forgedHeroes?.[heroId] || 0;
   const heroForge = getForgeBonusStats(heroForgeLv);
   const skinCfg = getHeroSkinById(st.equippedSkins?.[heroId]);
+  const heroArmorBonus = getHeroArmorPiecesBonus(st);
 
   const maxHp = Math.round(
     base.maxHp +
@@ -4978,7 +5743,8 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       (shieldStats?.hpBonus || 0) +
       (armorCfg?.hpBonus || 0) +
       heroForge.hpAdd +
-      (skinCfg?.hpBonus || 0)
+      (skinCfg?.hpBonus || 0) +
+      heroArmorBonus.hpBonus
   );
   const speed = Math.round(
     base.speed +
@@ -4986,11 +5752,12 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       vehStats.speedBonus +
       (armorCfg?.speedBonus || 0) +
       heroForge.speedAdd +
-      (skinCfg?.speedBonus || 0)
+      (skinCfg?.speedBonus || 0) +
+      heroArmorBonus.speedBonus
   );
   const baseDmg = Math.round(
     (base.baseDmg + stars * (heroId === 'abyss_sovereign' ? 28 : heroId === 'celestial_god' ? 14 : heroId === 'warrior' ? 8 : 6)) *
-      (1 + (armorCfg?.dmgMultBonus || 0) + heroForge.dmgMultAdd + (skinCfg?.dmgPctBonus || 0))
+      (1 + (armorCfg?.dmgMultBonus || 0) + heroForge.dmgMultAdd + (skinCfg?.dmgPctBonus || 0) + heroArmorBonus.dmgPctBonus)
   );
   const critChance = Math.min(
     0.94,
@@ -5002,7 +5769,12 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   );
   const armorPct = Math.min(
     0.85,
-    vehStats.armorPct + (shieldStats?.armorBonus || 0) + (armorCfg?.armorBonus || 0) + heroForge.armorAdd + (skinCfg?.armorBonus || 0)
+    vehStats.armorPct +
+      (shieldStats?.armorBonus || 0) +
+      (armorCfg?.armorBonus || 0) +
+      heroForge.armorAdd +
+      (skinCfg?.armorBonus || 0) +
+      heroArmorBonus.armorBonus
   );
   const perLevelDmgBonus = heroId === 'abyss_sovereign' ? 0.72 : heroId === 'wizard' ? 0.55 : 0.28;
   const expMult =

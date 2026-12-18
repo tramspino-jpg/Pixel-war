@@ -20,8 +20,8 @@ interface ComicPanelCanvasProps {
 
 export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
   scene,
-  width = 540,
-  height = 270,
+  width = 640,
+  height = 384,
   zoomBoosting = false,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -483,13 +483,14 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
 
       // Spotlight halos behind sprites for graphic-novel contrast
       const drawHalo = (x: number, y: number, col: string) => {
-        const g = ctx.createRadialGradient(x, y, 4, x, y, 52);
+        const rad = 66;
+        const g = ctx.createRadialGradient(x, y, 4, x, y, rad);
         g.addColorStop(0, col);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.save();
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.28;
         ctx.fillStyle = g;
-        ctx.fillRect(x - 52, y - 52, 104, 104);
+        ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
         ctx.restore();
       };
 
@@ -654,7 +655,7 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
       ref={ref}
       width={width}
       height={height}
-      className="pixel-canvas w-full h-full object-cover block"
+      className="pixel-canvas w-full h-full object-contain sm:object-cover block"
     />
   );
 };

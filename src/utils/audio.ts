@@ -1,12 +1,13 @@
 import { GunId } from '../types/game';
 
-type BusKind = 'fx' | 'clean' | 'bgm';
+type BusKind = 'fx' | 'clean' | 'bgm' | 'gunshots' | 'ui';
 export type BgmMode = 'normal' | 'boss' | 'phase2';
 
 const AUDIO_PREFS_KEY = 'lob_audio_prefs_v1';
 
 interface AudioPrefs {
   enabled: boolean;
+  masterVolume: number;
   sfxVolume: number;
   bgmVolume: number;
   gunshotsVolume: number;
@@ -21,6 +22,10 @@ function loadAudioPrefs(): AudioPrefs {
         const parsed = JSON.parse(raw) as Partial<AudioPrefs>;
         return {
           enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+          masterVolume:
+            typeof parsed.masterVolume === 'number' && Number.isFinite(parsed.masterVolume)
+              ? Math.min(1, Math.max(0, parsed.masterVolume))
+              : 0.95,
           sfxVolume:
             typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
               ? Math.min(1, Math.max(0, parsed.sfxVolume))
@@ -43,7 +48,7 @@ function loadAudioPrefs(): AudioPrefs {
   } catch {
     // ignore storage errors
   }
-  return { enabled: true, sfxVolume: 0.9, bgmVolume: 0.6, gunshotsVolume: 0.9, uiVolume: 0.9 };
+  return { enabled: true, masterVolume: 0.95, sfxVolume: 0.9, bgmVolume: 0.6, gunshotsVolume: 0.9, uiVolume: 0.9 };
 }
 
 class SoundEngine {
@@ -56,6 +61,8 @@ class SoundEngine {
   private sfxMasterGain: GainNode | null = null;
   private fxBus: GainNode | null = null;
   private cleanBus: GainNode | null = null;
+  private gunshotsGain: GainNode | null = null;
+  private uiGain: GainNode | null = null;
   private bgmBus: GainNode | null = null;
   private bgmDuckGain: GainNode | null = null;
 
@@ -94,6 +101,7 @@ class SoundEngine {
   private lastLaserFxAt = 0;
 
   public enabled = true;
+  private masterVolume = 0.95;
   private sfxVolume = 0.9;
   private bgmVolume = 0.6;
   private gunshotsVolume = 0.9;
@@ -102,6 +110,7 @@ class SoundEngine {
   constructor() {
     const prefs = loadAudioPrefs();
     this.enabled = prefs.enabled;
+    this.masterVolume = prefs.masterVolume;
     this.sfxVolume = prefs.sfxVolume;
     this.bgmVolume = prefs.bgmVolume;
     this.gunshotsVolume = prefs.gunshotsVolume;
@@ -116,6 +125,7 @@ class SoundEngine {
           AUDIO_PREFS_KEY,
           JSON.stringify({
             enabled: this.enabled,
+            masterVolume: this.masterVolume,
             sfxVolume: this.sfxVolume,
             bgmVolume: this.bgmVolume,
             gunshotsVolume: this.gunshotsVolume,
@@ -159,8 +169,20 @@ class SoundEngine {
     } else {
       const ac = this.ensureCtx();
       if (ac && this.masterGain) {
-        this.masterGain.gain.setTargetAtTime(0.95, ac.currentTime, 0.03);
+        this.masterGain.gain.setTargetAtTime(this.masterVolume, ac.currentTime, 0.03);
       }
+    }
+  }
+
+  public getMasterVolume(): number {
+    return this.masterVolume;
+  }
+
+  public setMasterVolume(val: number) {
+    this.masterVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.95));
+    this.savePrefs();
+    if (this.ctx && this.masterGain && this.enabled) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.025);
     }
   }
 
@@ -195,6 +217,9 @@ class SoundEngine {
   public setGunshotsVolume(val: number) {
     this.gunshotsVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.9));
     this.savePrefs();
+    if (this.ctx && this.gunshotsGain) {
+      this.gunshotsGain.gain.setTargetAtTime(this.gunshotsVolume, this.ctx.currentTime, 0.025);
+    }
   }
 
   public getUiVolume(): number {
@@ -204,6 +229,9 @@ class SoundEngine {
   public setUiVolume(val: number) {
     this.uiVolume = Math.min(1, Math.max(0, Number.isFinite(val) ? val : 0.9));
     this.savePrefs();
+    if (this.ctx && this.uiGain) {
+      this.uiGain.gain.setTargetAtTime(this.uiVolume, this.ctx.currentTime, 0.025);
+    }
   }
 
   public setBgmMode(mode: BgmMode) {
@@ -252,6 +280,12 @@ class SoundEngine {
       this.cleanBus = this.ctx.createGain();
       this.cleanBus.gain.setValueAtTime(0.94, now);
 
+      this.gunshotsGain = this.ctx.createGain();
+      this.gunshotsGain.gain.setValueAtTime(this.gunshotsVolume, now);
+
+      this.uiGain = this.ctx.createGain();
+      this.uiGain.gain.setValueAtTime(this.uiVolume, now);
+
       this.bgmBus = this.ctx.createGain();
       this.bgmBus.gain.setValueAtTime(this.bgmVolume, now);
 
@@ -277,7 +311,7 @@ class SoundEngine {
       this.limiter.release.setValueAtTime(0.06, now);
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.95, now);
+      this.masterGain.gain.setValueAtTime(this.masterVolume, now);
 
       // True Stereo Ping-Pong Spatial Delay (220Hz HPF + 2600Hz LPF keeps low-end punch centered)
       this.reverbSendGain = this.ctx.createGain();
@@ -321,6 +355,8 @@ class SoundEngine {
         this.delayNodeR.connect(this.compressor);
       }
 
+      this.gunshotsGain.connect(this.fxBus);
+      this.uiGain.connect(this.cleanBus);
       this.fxBus.connect(this.saturation);
       this.saturation.connect(this.sfxMasterGain);
       this.cleanBus.connect(this.sfxMasterGain);
@@ -379,6 +415,8 @@ class SoundEngine {
     const ac = this.ensureCtx();
     if (!ac) return null;
     if (bus === 'bgm') return this.bgmBus;
+    if (bus === 'gunshots') return this.gunshotsGain;
+    if (bus === 'ui') return this.uiGain;
     return bus === 'clean' ? this.cleanBus : this.fxBus;
   }
 
@@ -575,19 +613,19 @@ class SoundEngine {
   // ==================== UI & MENU FEEDBACK ====================
 
   uiClick() {
-    this.tone(760, 'sine', 0.036, 0.068, 1140, 0, false, 'clean', true, -0.1);
-    this.tone(1520, 'triangle', 0.025, 0.024, 1880, 0.005, false, 'clean', true, 0.14);
+    this.tone(760, 'sine', 0.036, 0.068, 1140, 0, false, 'ui', true, -0.1);
+    this.tone(1520, 'triangle', 0.025, 0.024, 1880, 0.005, false, 'ui', true, 0.14);
   }
 
   equip() {
-    this.subBassPunch(95, 38, 0.09, 0.15, 0, true);
-    this.tone(523.25, 'triangle', 0.085, 0.095, 659.25, 0, true, 'clean', true, -0.25);
-    this.tone(1046.5, 'sine', 0.17, 0.1, 1318.5, 0.045, true, 'clean', true, 0.28);
+    this.subBassPunch(95, 38, 0.09, 0.15, 0, true, 'ui');
+    this.tone(523.25, 'triangle', 0.085, 0.095, 659.25, 0, true, 'ui', true, -0.25);
+    this.tone(1046.5, 'sine', 0.17, 0.1, 1318.5, 0.045, true, 'ui', true, 0.28);
   }
 
   uiError() {
-    this.tone(210, 'triangle', 0.08, 0.11, 165, 0, false, 'clean', true, -0.18);
-    this.tone(160, 'triangle', 0.12, 0.11, 118, 0.075, false, 'clean', true, 0.18);
+    this.tone(210, 'triangle', 0.08, 0.11, 165, 0, false, 'ui', true, -0.18);
+    this.tone(160, 'triangle', 0.12, 0.11, 118, 0.075, false, 'ui', true, 0.18);
   }
 
   forgeCrash() {
@@ -597,19 +635,19 @@ class SoundEngine {
   }
 
   gachaTick() {
-    this.tone(this.jitter(980, 0.02), 'triangle', 0.026, 0.06, 1340, 0, false, 'clean', true, this.stereoSpread(0.24));
+    this.tone(this.jitter(980, 0.02), 'triangle', 0.026, 0.06, 1340, 0, false, 'ui', true, this.stereoSpread(0.24));
   }
 
   gachaWin(rare = false) {
     this.sidechainDuck(0.32, 0.75);
-    this.subBassPunch(88, 28, 0.3, rare ? 0.36 : 0.24, 0, true);
+    this.subBassPunch(88, 28, 0.3, rare ? 0.36 : 0.24, 0, true, 'ui');
     const notes = rare ? [523.25, 659.25, 783.99, 1046.5, 1318.5] : [440, 554.37, 659.25, 880];
     notes.forEach((n, idx) => {
       const pan = -0.45 + (idx / Math.max(1, notes.length - 1)) * 0.9;
-      this.tone(n, 'triangle', 0.24, 0.115, n * 1.01, idx * 0.062, true, 'clean', true, pan);
+      this.tone(n, 'triangle', 0.24, 0.115, n * 1.01, idx * 0.062, true, 'ui', true, pan);
     });
     if (rare) {
-      this.noise(0.3, 0.13, 4200, 'highpass', 1800, 0.05, true, 'clean', true, 0.15);
+      this.noise(0.3, 0.13, 4200, 'highpass', 1800, 0.05, true, 'ui', true, 0.15);
     }
   }
 
@@ -624,102 +662,102 @@ class SoundEngine {
 
     switch (gunId) {
       case 'pistol_silver':
-        this.subBassPunch(76, 28, 0.16, 0.24);
-        this.tone(this.jitter(390), 'sawtooth', 0.09, 0.14, 88, 0, true, 'fx', false, p);
-        this.noise(0.08, 0.18, 2900, 'bandpass', 520, 0, true, 'fx', false, -p);
+        this.subBassPunch(76, 28, 0.16, 0.24, 0, false, 'gunshots');
+        this.tone(this.jitter(390), 'sawtooth', 0.09, 0.14, 88, 0, true, 'gunshots', false, p);
+        this.noise(0.08, 0.18, 2900, 'bandpass', 520, 0, true, 'gunshots', false, -p);
         break;
 
       case 'shotgun_storm':
-        this.subBassPunch(90, 20, 0.28, 0.4);
-        this.tone(this.jitter(142), 'sawtooth', 0.2, 0.22, 24, 0, true, 'fx', false, p);
-        this.noise(0.24, 0.28, 1050, 'lowpass', 95, 0, true, 'fx', false, -0.2);
-        this.noise(0.09, 0.18, 4000, 'highpass', 1100, 0, false, 'fx', false, 0.25);
+        this.subBassPunch(90, 20, 0.28, 0.4, 0, false, 'gunshots');
+        this.tone(this.jitter(142), 'sawtooth', 0.2, 0.22, 24, 0, true, 'gunshots', false, p);
+        this.noise(0.24, 0.28, 1050, 'lowpass', 95, 0, true, 'gunshots', false, -0.2);
+        this.noise(0.09, 0.18, 4000, 'highpass', 1100, 0, false, 'gunshots', false, 0.25);
         break;
 
       case 'smg_viper':
-        this.subBassPunch(64, 30, 0.09, 0.16);
-        this.tone(this.jitter(325), 'square', 0.06, 0.095, 115, 0, false, 'fx', false, p);
-        this.noise(0.05, 0.13, 3400, 'bandpass', 700, 0, true, 'fx', false, -p);
+        this.subBassPunch(64, 30, 0.09, 0.16, 0, false, 'gunshots');
+        this.tone(this.jitter(325), 'square', 0.06, 0.095, 115, 0, false, 'gunshots', false, p);
+        this.noise(0.05, 0.13, 3400, 'bandpass', 700, 0, true, 'gunshots', false, -p);
         break;
 
       case 'gatling_vulcan':
-        this.subBassPunch(78, 28, 0.11, 0.24);
-        this.tone(this.jitter(228), 'sawtooth', 0.08, 0.15, 62, 0, true, 'fx', false, p);
-        this.noise(0.065, 0.15, 2100, 'lowpass', 300, 0, true, 'fx', false, -p);
+        this.subBassPunch(78, 28, 0.11, 0.24, 0, false, 'gunshots');
+        this.tone(this.jitter(228), 'sawtooth', 0.08, 0.15, 62, 0, true, 'gunshots', false, p);
+        this.noise(0.065, 0.15, 2100, 'lowpass', 300, 0, true, 'gunshots', false, -p);
         break;
 
       case 'flame_blaster':
       case 'flamethrower_continuous':
-        this.subBassPunch(58, 24, 0.2, 0.2);
-        this.noise(0.22, 0.2, 920, 'lowpass', 210, 0, true, 'fx', false, p);
-        this.tone(this.jitter(130), 'sawtooth', 0.15, 0.11, 48, 0, true, 'fx', false, -p);
+        this.subBassPunch(58, 24, 0.2, 0.2, 0, false, 'gunshots');
+        this.noise(0.22, 0.2, 920, 'lowpass', 210, 0, true, 'gunshots', false, p);
+        this.tone(this.jitter(130), 'sawtooth', 0.15, 0.11, 48, 0, true, 'gunshots', false, -p);
         break;
 
       case 'plasma_cannon':
-        this.subBassPunch(94, 24, 0.25, 0.34);
-        this.tone(this.jitter(920), 'sawtooth', 0.18, 0.16, 170, 0, true, 'clean', false, -0.22);
-        this.tone(this.jitter(1440), 'sine', 0.14, 0.13, 320, 0.004, true, 'clean', false, 0.24);
-        this.noise(0.16, 0.18, 3600, 'bandpass', 780, 0, true, 'fx', false, p);
+        this.subBassPunch(94, 24, 0.25, 0.34, 0, false, 'gunshots');
+        this.tone(this.jitter(920), 'sawtooth', 0.18, 0.16, 170, 0, true, 'gunshots', false, -0.22);
+        this.tone(this.jitter(1440), 'sine', 0.14, 0.13, 320, 0.004, true, 'gunshots', false, 0.24);
+        this.noise(0.16, 0.18, 3600, 'bandpass', 780, 0, true, 'gunshots', false, p);
         break;
 
       case 'laser_cannon_super':
-        this.subBassPunch(108, 22, 0.3, 0.38);
-        this.tone(this.jitter(1720), 'sawtooth', 0.2, 0.18, 210, 0, true, 'clean', false, -0.25);
-        this.tone(this.jitter(2480), 'sine', 0.15, 0.15, 420, 0.004, true, 'clean', false, 0.25);
-        this.noise(0.19, 0.2, 4800, 'bandpass', 1200, 0, true, 'fx', false, p);
+        this.subBassPunch(108, 22, 0.3, 0.38, 0, false, 'gunshots');
+        this.tone(this.jitter(1720), 'sawtooth', 0.2, 0.18, 210, 0, true, 'gunshots', false, -0.25);
+        this.tone(this.jitter(2480), 'sine', 0.15, 0.15, 420, 0.004, true, 'gunshots', false, 0.25);
+        this.noise(0.19, 0.2, 4800, 'bandpass', 1200, 0, true, 'gunshots', false, p);
         break;
 
       case 'railgun_hyper':
-        this.subBassPunch(122, 22, 0.28, 0.38);
-        this.tone(this.jitter(2020), 'sawtooth', 0.18, 0.2, 150, 0, true, 'clean', false, 0.2);
-        this.noise(0.14, 0.22, 5400, 'highpass', 1100, 0, true, 'fx', false, -0.28);
-        this.noise(0.22, 0.18, 1300, 'lowpass', 130, 0.015, true, 'fx', false, 0.28);
+        this.subBassPunch(122, 22, 0.28, 0.38, 0, false, 'gunshots');
+        this.tone(this.jitter(2020), 'sawtooth', 0.18, 0.2, 150, 0, true, 'gunshots', false, 0.2);
+        this.noise(0.14, 0.22, 5400, 'highpass', 1100, 0, true, 'gunshots', false, -0.28);
+        this.noise(0.22, 0.18, 1300, 'lowpass', 130, 0.015, true, 'gunshots', false, 0.28);
         break;
 
       case 'cryo_launcher':
-        this.subBassPunch(72, 25, 0.2, 0.26);
-        this.tone(this.jitter(1240), 'sine', 0.16, 0.13, 1880, 0, true, 'clean', false, p);
-        this.noise(0.14, 0.15, 4000, 'bandpass', 1500, 0, true, 'fx', false, -p);
+        this.subBassPunch(72, 25, 0.2, 0.26, 0, false, 'gunshots');
+        this.tone(this.jitter(1240), 'sine', 0.16, 0.13, 1880, 0, true, 'gunshots', false, p);
+        this.noise(0.14, 0.15, 4000, 'bandpass', 1500, 0, true, 'gunshots', false, -p);
         break;
 
       case 'cryo_laser_beam':
-        this.subBassPunch(78, 24, 0.22, 0.26);
-        this.tone(this.jitter(1460), 'triangle', 0.18, 0.14, 2180, 0, true, 'clean', false, -0.26);
-        this.tone(this.jitter(720), 'sine', 0.16, 0.11, 480, 0.01, true, 'clean', false, 0.26);
-        this.noise(0.15, 0.14, 4600, 'bandpass', 1900, 0, true, 'fx', false, p);
+        this.subBassPunch(78, 24, 0.22, 0.26, 0, false, 'gunshots');
+        this.tone(this.jitter(1460), 'triangle', 0.18, 0.14, 2180, 0, true, 'gunshots', false, -0.26);
+        this.tone(this.jitter(720), 'sine', 0.16, 0.11, 480, 0.01, true, 'gunshots', false, 0.26);
+        this.noise(0.15, 0.14, 4600, 'bandpass', 1900, 0, true, 'gunshots', false, p);
         break;
 
       case 'homing_missile':
-        this.subBassPunch(98, 20, 0.3, 0.36);
-        this.noise(0.26, 0.22, 680, 'lowpass', 2400, 0, true, 'fx', false, p);
-        this.tone(this.jitter(175), 'triangle', 0.18, 0.16, 480, 0.01, true, 'fx', false, -p);
+        this.subBassPunch(98, 20, 0.3, 0.36, 0, false, 'gunshots');
+        this.noise(0.26, 0.22, 680, 'lowpass', 2400, 0, true, 'gunshots', false, p);
+        this.tone(this.jitter(175), 'triangle', 0.18, 0.16, 480, 0.01, true, 'gunshots', false, -p);
         break;
 
       case 'tesla_coil':
-        this.subBassPunch(80, 24, 0.2, 0.28);
-        this.tone(this.jitter(1280), 'square', 0.14, 0.12, 2240, 0, true, 'clean', false, -0.35);
-        this.tone(this.jitter(640), 'sawtooth', 0.15, 0.12, 190, 0.006, true, 'fx', false, 0.35);
-        this.noise(0.1, 0.16, 5600, 'highpass', 2200, 0, true, 'fx', false, p);
+        this.subBassPunch(80, 24, 0.2, 0.28, 0, false, 'gunshots');
+        this.tone(this.jitter(1280), 'square', 0.14, 0.12, 2240, 0, true, 'gunshots', false, -0.35);
+        this.tone(this.jitter(640), 'sawtooth', 0.15, 0.12, 190, 0.006, true, 'gunshots', false, 0.35);
+        this.noise(0.1, 0.16, 5600, 'highpass', 2200, 0, true, 'gunshots', false, p);
         break;
 
       case 'shock_baton':
-        this.subBassPunch(84, 28, 0.14, 0.22);
-        this.tone(this.jitter(820), 'square', 0.09, 0.11, 1520, 0, true, 'clean', false, -0.24);
-        this.noise(0.08, 0.14, 4200, 'highpass', 1800, 0, true, 'fx', false, 0.24);
+        this.subBassPunch(84, 28, 0.14, 0.22, 0, false, 'gunshots');
+        this.tone(this.jitter(820), 'square', 0.09, 0.11, 1520, 0, true, 'gunshots', false, -0.24);
+        this.noise(0.08, 0.14, 4200, 'highpass', 1800, 0, true, 'gunshots', false, 0.24);
         break;
 
       case 'void_katana':
-        this.subBassPunch(74, 22, 0.18, 0.26);
-        this.noise(0.14, 0.2, 4600, 'bandpass', 950, 0, true, 'fx', false, -0.35);
-        this.tone(this.jitter(620), 'sawtooth', 0.12, 0.14, 180, 0, true, 'fx', false, 0.3);
-        this.tone(this.jitter(1180), 'sine', 0.12, 0.1, 780, 0.01, true, 'clean', false, -0.15);
+        this.subBassPunch(74, 22, 0.18, 0.26, 0, false, 'gunshots');
+        this.noise(0.14, 0.2, 4600, 'bandpass', 950, 0, true, 'gunshots', false, -0.35);
+        this.tone(this.jitter(620), 'sawtooth', 0.12, 0.14, 180, 0, true, 'gunshots', false, 0.3);
+        this.tone(this.jitter(1180), 'sine', 0.12, 0.1, 780, 0.01, true, 'gunshots', false, -0.15);
         break;
 
       case 'abyss_reaper_cannon':
-        this.subBassPunch(78, 18, 0.38, 0.46);
-        this.tone(this.jitter(66), 'sawtooth', 0.3, 0.26, 19, 0, true, 'fx', false, -0.25);
-        this.tone(this.jitter(275), 'square', 0.18, 0.16, 45, 0.005, true, 'fx', false, 0.25);
-        this.noise(0.28, 0.24, 1150, 'bandpass', 175, 0, true, 'fx', false, p);
+        this.subBassPunch(78, 18, 0.38, 0.46, 0, false, 'gunshots');
+        this.tone(this.jitter(66), 'sawtooth', 0.3, 0.26, 19, 0, true, 'gunshots', false, -0.25);
+        this.tone(this.jitter(275), 'square', 0.18, 0.16, 45, 0.005, true, 'gunshots', false, 0.25);
+        this.noise(0.28, 0.24, 1150, 'bandpass', 175, 0, true, 'gunshots', false, p);
         break;
     }
   }

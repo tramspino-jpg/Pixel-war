@@ -28,6 +28,7 @@ import {
   DEFAULT_PERSISTENT_STATE,
   getBiomeById,
   getBossArmorById,
+  getDifficultyById,
   getGunById,
   getHeroById,
   getShieldById,
@@ -36,7 +37,17 @@ import {
   loadPersistentState,
   savePersistentState,
 } from './data/gameData';
-import { BiomeId, BossArmorId, GunId, HeroId, PersistentState, ShieldId, VehicleAuxGunId, VehicleId } from './types/game';
+import {
+  BiomeId,
+  BossArmorId,
+  DifficultyId,
+  GunId,
+  HeroId,
+  PersistentState,
+  ShieldId,
+  VehicleAuxGunId,
+  VehicleId,
+} from './types/game';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -473,7 +484,7 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
     equippedAttachments: clampMergedBoolMap(base.equippedAttachments, parsed.equippedAttachments, 20),
     attachmentLevels: clampForgeMap(parsed.attachmentLevels, 20),
     mossyChestsOpened: clampNum(parsed.mossyChestsOpened, 1_000_000_000, 0),
-    defeatedBosses: clampIntMap({}, parsed.defeatedBosses, 20, 99999),
+    defeatedBosses: clampIntMap({}, parsed.defeatedBosses, 30, 99999),
     unlockedSkins: clampBoolMap(parsed.unlockedSkins, 60),
     equippedSkins: { ...base.equippedSkins, ...clampStrMap(parsed.equippedSkins, 20) },
     unlockedGearSkins: clampBoolMap(parsed.unlockedGearSkins, 200),
@@ -491,6 +502,36 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
         claimed: clampBoolMap(dqRaw.claimed, 30),
       };
     })(),
+    totalKills: clampNum(parsed.totalKills, 1_000_000_000, 0),
+    totalGachaPulls: clampNum(parsed.totalGachaPulls, 1_000_000_000, 0),
+    claimedAchievements: clampBoolMap(parsed.claimedAchievements, 60),
+    difficulty: getDifficultyById(parsed.difficulty as DifficultyId).id,
+    unlockedVehicleArmorPlates: clampMergedBoolMap(
+      base.unlockedVehicleArmorPlates || {},
+      parsed.unlockedVehicleArmorPlates,
+      15
+    ),
+    equippedVehicleArmorPlates: clampMergedBoolMap(
+      base.equippedVehicleArmorPlates || {},
+      parsed.equippedVehicleArmorPlates,
+      15
+    ),
+    vehicleArmorPlateLevels: clampIntMap(
+      base.vehicleArmorPlateLevels || {},
+      parsed.vehicleArmorPlateLevels,
+      15,
+      999
+    ),
+    unlockedHeroArmorPieces: clampMergedBoolMap(
+      base.unlockedHeroArmorPieces || {},
+      parsed.unlockedHeroArmorPieces,
+      15
+    ),
+    equippedHeroArmorPieces: clampMergedBoolMap(
+      base.equippedHeroArmorPieces || {},
+      parsed.equippedHeroArmorPieces,
+      15
+    ),
   };
 }
 
@@ -660,6 +701,15 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     riskBonusSkills: clean.riskBonusSkills,
     halfPowerItems: clean.halfPowerItems,
     dailyQuests: clean.dailyQuests || { date: '', progress: {}, claimed: {} },
+    totalKills: clean.totalKills ?? 0,
+    totalGachaPulls: clean.totalGachaPulls ?? 0,
+    claimedAchievements: clean.claimedAchievements || {},
+    difficulty: clean.difficulty || 'normal',
+    unlockedVehicleArmorPlates: clean.unlockedVehicleArmorPlates || {},
+    equippedVehicleArmorPlates: clean.equippedVehicleArmorPlates || {},
+    vehicleArmorPlateLevels: clean.vehicleArmorPlateLevels || {},
+    unlockedHeroArmorPieces: clean.unlockedHeroArmorPieces || {},
+    equippedHeroArmorPieces: clean.equippedHeroArmorPieces || {},
     updatedAt: serverTimestamp(),
   };
 
@@ -964,6 +1014,15 @@ export async function adminUpdateCloudUserSave(targetUid: string, nextState: Per
       riskBonusSkills: clean.riskBonusSkills,
       halfPowerItems: clean.halfPowerItems,
       dailyQuests: clean.dailyQuests || { date: '', progress: {}, claimed: {} },
+      totalKills: clean.totalKills ?? 0,
+      totalGachaPulls: clean.totalGachaPulls ?? 0,
+      claimedAchievements: clean.claimedAchievements || {},
+      difficulty: clean.difficulty || 'normal',
+      unlockedVehicleArmorPlates: clean.unlockedVehicleArmorPlates || {},
+      equippedVehicleArmorPlates: clean.equippedVehicleArmorPlates || {},
+      vehicleArmorPlateLevels: clean.vehicleArmorPlateLevels || {},
+      unlockedHeroArmorPieces: clean.unlockedHeroArmorPieces || {},
+      equippedHeroArmorPieces: clean.equippedHeroArmorPieces || {},
       updatedAt: serverTimestamp(),
     });
     return true;

@@ -4,7 +4,11 @@ import {
   BIOMES,
   DARK_COSMETIC_COSTS,
   DARK_SMOKE_COLORS,
+  DEFAULT_PERSISTENT_STATE,
+  DIFFICULTIES,
+  getBiomeById,
   getBossArmorById,
+  getDifficultyById,
   getEquippedGunStats,
   getEquippedMeleeId,
   getEquippedShieldStats,
@@ -15,7 +19,6 @@ import {
   getHeroSkinById,
   getVehicleAuxGunById,
   getVehicleById,
-  DEFAULT_PERSISTENT_STATE,
   GUNS,
   HERO_STAR_EVOLUTIONS,
   HEROES,
@@ -30,6 +33,7 @@ import { countClaimableDailyQuests } from '../data/dailyQuestsData';
 import {
   BiomeId,
   BossVariant,
+  DifficultyId,
   EnemyArchetype,
   ExhaustSmokeColorId,
   FacingDir,
@@ -140,6 +144,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [comboDir, setComboDir] = useState<FacingDir>('right');
   const [audioMixerOpen, setAudioMixerOpen] = useState(false);
   const [achievementModalOpen, setAchievementModalOpen] = useState(false);
+  const [masterVol, setMasterVol] = useState(() => Math.round(audioEngine.getMasterVolume() * 100));
   const [sfxVol, setSfxVol] = useState(() => Math.round(audioEngine.getSfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(audioEngine.getBgmVolume() * 100));
   const [gunshotsVol, setGunshotsVol] = useState(() => Math.round(audioEngine.getGunshotsVolume() * 100));
@@ -458,6 +463,28 @@ export const Lobby: React.FC<LobbyProps> = ({
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <div className="space-y-1 pb-2 border-b border-white/10">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-white flex items-center gap-1">
+                        <Volume2 className="w-3.5 h-3.5 text-[#ffd43b]" />
+                        <span>Âm lượng tổng (Master)</span>
+                      </span>
+                      <span className="font-mono-num text-[#ffd43b]">{masterVol}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={masterVol}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setMasterVol(v);
+                        audioEngine.setMasterVolume(v / 100);
+                      }}
+                      className="w-full accent-[#fff3bf] cursor-pointer"
+                      aria-label="Âm lượng tổng (Master Volume)"
+                    />
+                  </div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] font-bold">
                       <span className="text-[#ffe066] flex items-center gap-1">
@@ -477,6 +504,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                         audioEngine.setSfxVolume(v / 100);
                       }}
                       className="w-full accent-[#ffd43b] cursor-pointer"
+                      aria-label="Âm lượng hiệu ứng (SFX)"
                     />
                   </div>
                   <div className="space-y-1">
@@ -961,6 +989,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       heroId={hero.id}
                       stars={hStars}
                       skinId={state.equippedSkins?.[hero.id] || 'default'}
+                      equippedHeroArmorPieces={state.equippedHeroArmorPieces}
                       darkWings={isHeroAbyss && !!state.darkCosmetics?.shadowWingsEnabled}
                       darkAura={isHeroAbyss && !!state.darkCosmetics?.darkAuraEnabled}
                       armorId={state.equippedArmorId}
@@ -998,7 +1027,7 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </section>
 
-        {/* 02. Selectable 4 Biomes & Terrain Mastery Stats */}
+        {/* 02. Selectable 5 Biomes & Terrain Mastery Stats */}
         <section aria-label="Chọn Nền Bản Đồ" className="space-y-3">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -1006,18 +1035,19 @@ export const Lobby: React.FC<LobbyProps> = ({
                 <span className="combat-chamfer-sm bg-[#22b8cf] text-[#091216] px-2 py-0.5 text-xs font-mono-num font-bold">
                   02
                 </span>
-                <span>CHỌN VÙNG ĐẤT &amp; CHỈ SỐ THÍCH NGHI (4 BẢN ĐỒ)</span>
+                <span>CHỌN VÙNG ĐẤT &amp; SỞ TRƯỜNG NHÂN VẬT (5 BẢN ĐỒ)</span>
               </h2>
               <span className="text-xs text-[#b5c7bc]">
-                Mỗi nền có cảnh quan, giáp quái &amp; chỉ số thích nghi riêng (có thể học thêm khi lên cấp trong trận)
+                Vào đúng vùng đất sở trường của tướng sẽ tự động được buff cực mạnh &amp; mở chiêu đặc biệt [H]!
               </span>
             </div>
             <div className="combat-spike-divider" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             {BIOMES.map((biome) => {
               const selected = (state.selectedBiomeId || 'inferno') === biome.id;
+              const isHeroSpecialty = curHero.specialtyBiomeId === biome.id;
               const masteryLv = state.biomeMasteryLevels?.[biome.id] || 0;
               const statCost = Math.round(biome.upgradeBaseCost * Math.pow(1.65, masteryLv));
               const canUpgrade = masteryLv < 5 && state.coins >= statCost;
@@ -1041,24 +1071,33 @@ export const Lobby: React.FC<LobbyProps> = ({
                   className={`pixel-panel p-3 flex flex-col justify-between gap-2.5 cursor-pointer transition-all duration-150 ${
                     selected
                       ? 'border-[#ffd43b] ring-2 ring-[#ffd43b]/65 bg-[#182422] -translate-y-0.5 shadow-[0_12px_28px_rgba(255,212,59,0.16)]'
+                      : isHeroSpecialty
+                      ? 'border-[#51cf66]/60 bg-[#121f1a]/95 hover:bg-[#162821] hover:-translate-y-0.5'
                       : 'bg-[#12191b]/90 hover:bg-[#172124] hover:-translate-y-0.5'
                   }`}
                 >
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
                       <span
-                        className="px-2.5 py-0.5 rounded-md text-xs font-arcade font-bold text-[#111412]"
+                        className="px-2 py-0.5 rounded-md text-[11px] font-arcade font-bold text-[#111412]"
                         style={{ backgroundColor: biome.badgeColor }}
                       >
                         {biome.name}
                       </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                          selected ? 'bg-[#ffd43b] text-[#111412]' : 'bg-white/[0.06] text-[#9cb09e]'
-                        }`}
-                      >
-                        {selected ? 'ĐANG CHỌN' : 'CHỌN NỀN'}
-                      </span>
+                      <div className="flex items-center gap-1">
+                        {isHeroSpecialty && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#2b8a3e] text-[#d3f9d8] border border-[#69db7c]/50">
+                            ★ SỞ TRƯỜNG
+                          </span>
+                        )}
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                            selected ? 'bg-[#ffd43b] text-[#111412]' : 'bg-white/[0.06] text-[#9cb09e]'
+                          }`}
+                        >
+                          {selected ? 'ĐANG CHỌN' : 'CHỌN'}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="w-full h-24 rounded-lg overflow-hidden relative border border-white/10">
@@ -1252,6 +1291,38 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <p className="text-xs text-[#f3d9e2] leading-snug">{curHero.secondSpecialSkill.summary}</p>
                   </div>
                 )}
+
+                {(() => {
+                  const specBiome = getBiomeById(curHero.specialtyBiomeId);
+                  const isActiveSpec = (state.selectedBiomeId || 'inferno') === curHero.specialtyBiomeId;
+                  return (
+                    <div
+                      className={`rounded-xl p-3 space-y-1 border ${
+                        isActiveSpec
+                          ? 'bg-[#112c20]/90 border-[#51cf66]/70 shadow-[0_0_16px_rgba(81,207,102,0.18)]'
+                          : 'bg-[#131d1b]/85 border-[#20c997]/35'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold gap-2 flex-wrap">
+                        <span className="text-[#69db7c] flex items-center gap-1.5">
+                          <span className="tactical-kbd text-[#69db7c]">H</span>
+                          <span>SỞ TRƯỜNG ({specBiome.name}): {curHero.specialtySkillName}</span>
+                        </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                            isActiveSpec
+                              ? 'bg-[#51cf66] text-[#111412]'
+                              : 'bg-white/10 text-[#9cb09e]'
+                          }`}
+                        >
+                          {isActiveSpec ? '★ ĐANG KÍCH HOẠT' : `CHỌN ${specBiome.name}`}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#d3f9d8] leading-snug">{curHero.specialtyBuffDesc}</p>
+                      <p className="text-[11px] text-[#a5d8ff] leading-snug">{curHero.specialtySkillDesc}</p>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Exclusive Level-Up Skills + Live Skill Simulator */}
@@ -1388,6 +1459,8 @@ export const Lobby: React.FC<LobbyProps> = ({
                       : 'default'
                   }
                   armorId={state.equippedArmorId}
+                  equippedHeroArmorPieces={state.equippedHeroArmorPieces}
+                  equippedVehicleArmorPlates={state.equippedVehicleArmorPlates}
                   heroForgeLv={heroForgeLv}
                   gunForgeLv={gunForgeLv}
                   vehForgeLv={vehForgeLv}
@@ -1548,6 +1621,45 @@ export const Lobby: React.FC<LobbyProps> = ({
               </div>
             </div>
 
+            {/* 4-Tier Difficulty Selector */}
+            {(() => {
+              const curDiff = getDifficultyById(state.difficulty || 'normal');
+              return (
+                <div className="pixel-panel-soft p-3 space-y-2 border border-white/15 bg-[#0c1317]/90">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="text-[#ffd43b]">ĐỘ KHÓ CHIẾN TRƯỜNG</span>
+                    <span className="font-mono-num text-[11px]" style={{ color: curDiff.color }}>
+                      {curDiff.name} · {curDiff.tag}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {DIFFICULTIES.map((df) => {
+                      const active = (state.difficulty || 'normal') === df.id;
+                      return (
+                        <button
+                          key={df.id}
+                          type="button"
+                          onClick={() => {
+                            audioEngine.uiClick();
+                            onUpdateState((prev) => ({ ...prev, difficulty: df.id as DifficultyId }));
+                          }}
+                          className={`py-1.5 px-1 rounded-lg border text-[11px] font-arcade font-bold transition-all cursor-pointer ${
+                            active
+                              ? 'text-[#111412] border-white shadow-md scale-[1.02]'
+                              : 'bg-white/[0.04] text-[#b8c9bf] border-white/10 hover:border-white/30'
+                          }`}
+                          style={active ? { backgroundColor: df.color } : undefined}
+                        >
+                          {df.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="text-[11px] text-[#bfd0c6] leading-snug">{curDiff.desc}</div>
+                </div>
+              );
+            })()}
+
             <button
               onClick={() => {
                 audioEngine.uiClick();
@@ -1587,6 +1699,10 @@ export const Lobby: React.FC<LobbyProps> = ({
           <span className="flex items-center gap-1.5">
             <span className="tactical-kbd text-[#da77f2]">Q</span>
             <span>Chiêu Tướng</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="tactical-kbd text-[#51cf66]">H</span>
+            <span>Chiêu Sở Trường</span>
           </span>
           <span className="flex items-center gap-1.5">
             <span className="tactical-kbd text-[#ff6b8b]">F / O</span>

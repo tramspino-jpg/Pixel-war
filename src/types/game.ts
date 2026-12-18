@@ -7,7 +7,28 @@ export type HeroId =
   | 'celestial_god'
   | 'abyss_sovereign';
 
-export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert';
+export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert' | 'abyss_sanctum';
+
+export type DifficultyId = 'easy' | 'normal' | 'hard' | 'super_hard';
+
+export interface DifficultyConfig {
+  id: DifficultyId;
+  name: string;
+  tag: string;
+  color: string;
+  enemyHpMult: number;
+  enemyDmgMult: number;
+  bossHpMult: number;
+  bossDmgMult: number;
+  spawnIntervalMult: number;
+  bossTimerMult: number;
+  specialMobWeight: number;
+  dropLuckMult: number;
+  buffRarityMult: number;
+  healDropMult: number;
+  bossShrineMult: number;
+  desc: string;
+}
 
 export interface BiomeConfig {
   id: BiomeId;
@@ -44,7 +65,13 @@ export interface BiomeTerrainFeature {
     | 'speed_pad'
     | 'rage_altar'
     | 'gift_box'
-    | 'mossy_chest';
+    | 'mossy_chest'
+    | 'ice_water_pit'
+    | 'deep_snow'
+    | 'flame_zone'
+    | 'boss_buff_heal'
+    | 'boss_buff_speed'
+    | 'boss_buff_dmg';
   life: number;
   maxLife: number;
   tickTimer: number;
@@ -163,6 +190,12 @@ export type EnemyArchetype =
   | 'necromancer_mob'
   | 'golem_stone'
   | 'frost_wraith'
+  | 'witch_poison'
+  | 'gunner_raider'
+  | 'heavy_gunner'
+  | 'sniper_phantom'
+  | 'pyro_cultist'
+  | 'frost_stalker'
   | 'boss';
 
 export type BossVariant =
@@ -175,7 +208,61 @@ export type BossVariant =
   | 'boss_fire_dragon'
   | 'sky_fire_dragon'
   | 'boss_grand_knight'
-  | 'demon_king';
+  | 'demon_king'
+  | 'frost_emperor'
+  | 'flame_lord'
+  | 'storm_dragon'
+  | 'thunder_colossus'
+  | 'abyss_kraken'
+  | 'sand_pharaoh'
+  | 'blood_valkyrie'
+  | 'mech_annihilator'
+  | 'fallen_celestial'
+  | 'chronos_reaper';
+
+export type VehicleArmorPlateSlot = 'front' | 'rear' | 'wheels' | 'undercarriage' | 'hull';
+
+export interface VehicleArmorPlateConfig {
+  slot: VehicleArmorPlateSlot;
+  name: string;
+  shortLabel: string;
+  baseHp: number;
+  deflectChance: number;
+  absorbPct: number;
+  unlockCost: number;
+  upgradeBaseCost: number;
+  desc: string;
+}
+
+export interface VehicleArmorPlateRuntime {
+  slot: VehicleArmorPlateSlot;
+  hp: number;
+  maxHp: number;
+  broken: boolean;
+  hitFlash: number;
+  equipped?: boolean;
+}
+
+export type HeroArmorPieceSlot = 'helm' | 'chest' | 'pauldrons' | 'gauntlets' | 'greaves';
+
+export interface HeroArmorPieceConfig {
+  slot: HeroArmorPieceSlot;
+  name: string;
+  hpBonus: number;
+  armorBonus: number;
+  dmgPctBonus: number;
+  speedBonus: number;
+  unlockCost: number;
+  desc: string;
+}
+
+export interface BossSkillDef {
+  id: string;
+  name: string;
+  pattern: BossPatternType;
+  dmgMult: number;
+  desc: string;
+}
 
 export interface SpecialSkillInfo {
   name: string;
@@ -315,6 +402,10 @@ export interface HeroConfig {
   desc: string;
   specialSkill: SpecialSkillInfo;
   secondSpecialSkill?: SpecialSkillInfo;
+  specialtyBiomeId: BiomeId;
+  specialtyBuffDesc: string;
+  specialtySkillName: string;
+  specialtySkillDesc: string;
   exclusiveVehicleId?: VehicleId;
   exclusiveGunId?: GunId;
   palette: {
@@ -567,6 +658,12 @@ export interface PersistentState {
   totalKills?: number;
   totalGachaPulls?: number;
   claimedAchievements?: Record<string, boolean>;
+  difficulty?: DifficultyId;
+  unlockedVehicleArmorPlates?: Record<string, boolean>;
+  equippedVehicleArmorPlates?: Record<string, boolean>;
+  vehicleArmorPlateLevels?: Record<string, number>;
+  unlockedHeroArmorPieces?: Record<string, boolean>;
+  equippedHeroArmorPieces?: Record<string, boolean>;
 }
 
 export interface DailyQuestProgressState {
@@ -682,6 +779,11 @@ export interface EnemyEntity {
   bossBreathTimer?: number;
   bossBreathAngle?: number;
   bossBreathDir?: number;
+  bossPortalTimer?: number;
+  bossLevel2Armor?: boolean;
+  bossSpeedBuffTimer?: number;
+  bossDmgBuffTimer?: number;
+  bossCurrentSkillName?: string;
   mobShieldTimer?: number;
   mobDashTimer?: number;
   mobDashVx?: number;
@@ -783,7 +885,12 @@ export interface EnemyProjectileEntity {
     | 'shuriken'
     | 'laser_10'
     | 'cluster_bomb'
-    | 'chain_spark';
+    | 'chain_spark'
+    | 'mob_bullet'
+    | 'poison_potion'
+    | 'sniper_beam'
+    | 'frost_bolt'
+    | 'thunder_orb';
   angle?: number;
   spin?: number;
   homing?: number;
@@ -838,6 +945,34 @@ export interface SpikeWallEntity {
   starTier: SkillStarTier;
   isEnemySpike?: boolean;
   hitSet: Set<EnemyEntity>;
+}
+
+export interface EarthWallEntity {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  angle: number;
+  hp: number;
+  maxHp: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  hitFlash: number;
+}
+
+export interface TentacleStrikeEntity {
+  id: number;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  coreColor: string;
+  width: number;
 }
 
 export interface LaserBeamVfx {
@@ -1096,11 +1231,20 @@ export interface PlayerRuntime {
   tankCannonTimer?: number;
   tankCannonStep?: number;
   tankFortressTimer?: number;
+  freezeGauge?: number;
+  frozenTimer?: number;
+  burnTimer?: number;
+  poisonTimer?: number;
+  poisonDps?: number;
+  inSpecialtyBiome?: boolean;
+  specialtySkillCd?: number;
+  specialtySkillMaxCd?: number;
 }
 
 export interface GameSession {
   heroId: HeroId;
   biomeId: BiomeId;
+  difficulty: DifficultyId;
   elapsed: number;
   wave: number;
   kills: number;
@@ -1116,6 +1260,7 @@ export interface GameSession {
   runSkulls: number;
   runArmorFragments: number;
   lootedArmors: BossArmorId[];
+  lootedVehiclePlates?: VehicleArmorPlateSlot[];
   paused: boolean;
   autoFirePaused: boolean;
   viewMode: 'topdown' | 'character_pov';
@@ -1161,6 +1306,9 @@ export interface GameSession {
   dashAfterimages: DashAfterimage[];
   shockwaves: ShockwaveRing[];
   spikeWalls: SpikeWallEntity[];
+  earthWalls: EarthWallEntity[];
+  tentacleStrikes: TentacleStrikeEntity[];
+  vehiclePlatesHp: Record<VehicleArmorPlateSlot, VehicleArmorPlateRuntime>;
   cuteChicks: CuteChickEntity[];
   hawks: HawkCompanion[];
   shadowClones: ShadowCloneEntity[];
@@ -1344,6 +1492,22 @@ export interface HudSnapshot {
     cd: number;
     maxCd: number;
     summary: string;
+  }>;
+  difficulty: DifficultyId;
+  freezeGauge: number;
+  frozenTimer: number;
+  burnTimer: number;
+  inSpecialtyBiome: boolean;
+  specialtySkillCd: number;
+  specialtySkillMaxCd: number;
+  specialtySkillName: string;
+  vehiclePlates: Array<{
+    slot: VehicleArmorPlateSlot;
+    name: string;
+    hp: number;
+    maxHp: number;
+    broken: boolean;
+    equipped: boolean;
   }>;
 }
 

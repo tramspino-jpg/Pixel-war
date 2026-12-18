@@ -7,9 +7,11 @@ import {
   EnemyEntity,
   FacingDir,
   GunId,
+  HeroArmorPieceSlot,
   HeroId,
   LevelSkillConfig,
   ShieldId,
+  VehicleArmorPlateSlot,
   VehicleAuxGunId,
   VehicleId,
   WeaponStance,
@@ -20,6 +22,7 @@ import {
   drawHeldSwordSprite,
   drawHeroSprite,
   drawShieldSprite,
+  drawVehicleArmorPlatesOverlay,
   drawVehicleAttachmentsOverlay,
   drawVehicleAuxTurret,
   drawVehicleSprite,
@@ -39,6 +42,7 @@ interface HeroPreviewProps {
   armorId?: BossArmorId;
   forgeLv?: number;
   skinId?: string;
+  equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>;
 }
 
 export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
@@ -54,8 +58,12 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
   armorId = 'none',
   forgeLv = 0,
   skinId = 'default',
+  equippedHeroArmorPieces,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const armorPiecesKey = equippedHeroArmorPieces
+    ? Object.keys(equippedHeroArmorPieces).filter((k) => equippedHeroArmorPieces[k as HeroArmorPieceSlot]).sort().join(',')
+    : '';
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -105,14 +113,15 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
         darkAura,
         armorId,
         forgeLv,
-        skinId
+        skinId,
+        equippedHeroArmorPieces
       );
       raf = requestAnimationFrame(render);
     };
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [heroId, stars, dir, scale, darkWings, darkAura, armorId, forgeLv, skinId, width, height]);
+  }, [heroId, stars, dir, scale, darkWings, darkAura, armorId, forgeLv, skinId, armorPiecesKey, width, height]);
 
   return (
     <canvas
@@ -279,6 +288,7 @@ interface VehiclePreviewProps {
   slotGunStars?: Record<string, number>;
   slotGunSkins?: Record<string, string>;
   equippedAttachments?: Record<string, boolean>;
+  equippedArmorPlates?: Partial<Record<VehicleArmorPlateSlot, boolean>>;
   auxGunId?: VehicleAuxGunId;
   scale?: number;
   width?: number;
@@ -298,6 +308,7 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
   slotGunStars,
   slotGunSkins,
   equippedAttachments,
+  equippedArmorPlates,
   auxGunId = 'none',
   scale = 3.2,
   width = 164,
@@ -309,6 +320,12 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
   const attKey = equippedAttachments
     ? Object.keys(equippedAttachments)
         .filter((k) => equippedAttachments[k])
+        .sort()
+        .join(',')
+    : '';
+  const plateKey = equippedArmorPlates
+    ? Object.keys(equippedArmorPlates)
+        .filter((k) => equippedArmorPlates[k as VehicleArmorPlateSlot])
         .sort()
         .join(',')
     : '';
@@ -343,6 +360,9 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
       }
 
       drawVehicleSprite(ctx, vehicleId, cx, cy, scale, facingX, t * 2, dir, stars, false, forgeLv, skinId);
+      if (plateKey && equippedArmorPlates) {
+        drawVehicleArmorPlatesOverlay(ctx, vehicleId, cx, cy, scale, facingX, dir, equippedArmorPlates, t, skinId);
+      }
 
       if (auxGunId && auxGunId !== 'none') {
         const ax = dir === 'down' || dir === 'up' ? cx : cx - facingX * (scale * 3.1);
@@ -387,7 +407,7 @@ export const VehiclePreviewCanvas: React.FC<VehiclePreviewProps> = ({
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [vehicleId, skinId, stars, forgeLv, dir, mountedGunId, mountedGunSkinId, mountedGunStars, slotKey, slotSkinKey, attKey, auxGunId, scale, width, height]);
+  }, [vehicleId, skinId, stars, forgeLv, dir, mountedGunId, mountedGunSkinId, mountedGunStars, slotKey, slotSkinKey, attKey, plateKey, auxGunId, scale, width, height]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas" style={{ width, height }} />;
 };
@@ -477,6 +497,8 @@ interface LoadoutComboPreviewProps {
   dir?: FacingDir;
   darkWings?: boolean;
   darkAura?: boolean;
+  equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>;
+  equippedVehicleArmorPlates?: Partial<Record<VehicleArmorPlateSlot, boolean>>;
 }
 
 export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
@@ -503,8 +525,16 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
   dir = 'right',
   darkWings = false,
   darkAura = false,
+  equippedHeroArmorPieces,
+  equippedVehicleArmorPlates,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const heroArmKey = equippedHeroArmorPieces
+    ? Object.keys(equippedHeroArmorPieces).filter((k) => equippedHeroArmorPieces[k as HeroArmorPieceSlot]).sort().join(',')
+    : '';
+  const vehArmKey = equippedVehicleArmorPlates
+    ? Object.keys(equippedVehicleArmorPlates).filter((k) => equippedVehicleArmorPlates[k as VehicleArmorPlateSlot]).sort().join(',')
+    : '';
 
   useEffect(() => {
     const c = ref.current;
@@ -544,9 +574,13 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           darkAura,
           armorId,
           heroForgeLv,
-          skinId
+          skinId,
+          equippedHeroArmorPieces
         );
         drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, frame, 'down', vehicleStars, false, vehForgeLv, vehicleSkinId);
+        if (vehArmKey && equippedVehicleArmorPlates) {
+          drawVehicleArmorPlatesOverlay(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, 'down', equippedVehicleArmorPlates, frame, vehicleSkinId);
+        }
         if (gunId && gunId !== 'none') {
           ctx.save();
           ctx.translate(lw / 2 + 10, lh / 2 + 12 + bob * 0.4);
@@ -597,9 +631,13 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           darkAura,
           armorId,
           heroForgeLv,
-          skinId
+          skinId,
+          equippedHeroArmorPieces
         );
         drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, frame, 'up', vehicleStars, false, vehForgeLv, vehicleSkinId);
+        if (vehArmKey && equippedVehicleArmorPlates) {
+          drawVehicleArmorPlatesOverlay(ctx, vehicleId, lw / 2, lh / 2 + 18, 2.85, 1, 'up', equippedVehicleArmorPlates, frame, vehicleSkinId);
+        }
       } else {
         drawHeroSprite(
           ctx,
@@ -617,9 +655,13 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
           darkAura,
           armorId,
           heroForgeLv,
-          skinId
+          skinId,
+          equippedHeroArmorPieces
         );
         drawVehicleSprite(ctx, vehicleId, lw / 2, lh / 2 + 20, 2.85, facingX, frame, dir, vehicleStars, false, vehForgeLv, vehicleSkinId);
+        if (vehArmKey && equippedVehicleArmorPlates) {
+          drawVehicleArmorPlatesOverlay(ctx, vehicleId, lw / 2, lh / 2 + 20, 2.85, facingX, dir, equippedVehicleArmorPlates, frame, vehicleSkinId);
+        }
         if (auxGunId && auxGunId !== 'none') {
           drawVehicleAuxTurret(
             ctx,
@@ -687,6 +729,8 @@ export const LoadoutComboPreview: React.FC<LoadoutComboPreviewProps> = ({
     dir,
     darkWings,
     darkAura,
+    heroArmKey,
+    vehArmKey,
   ]);
 
   return <canvas ref={ref} width={220} height={124} className="pixel-canvas mx-auto" style={{ width: 220, height: 124 }} />;
@@ -1178,6 +1222,7 @@ interface HeroCloseUpProps {
   shieldForgeLv?: number;
   darkWings?: boolean;
   darkAura?: boolean;
+  equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>;
   width?: number;
   height?: number;
 }
@@ -1205,10 +1250,14 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
   shieldForgeLv = 0,
   darkWings = false,
   darkAura = false,
+  equippedHeroArmorPieces,
   width = 250,
   height = 225,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const armorKey = equippedHeroArmorPieces
+    ? Object.keys(equippedHeroArmorPieces).filter((k) => equippedHeroArmorPieces[k as HeroArmorPieceSlot]).sort().join(',')
+    : '';
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -1298,7 +1347,7 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
 
       if (dir === 'up') {
         drawGearForeground();
-        drawHeroSprite(ctx, heroId, cx, cy, 4.7, bob, 1, true, t, stars, 'up', darkWings, darkAura, armorId, forgeLv, skinId);
+        drawHeroSprite(ctx, heroId, cx, cy, 4.7, bob, 1, true, t, stars, 'up', darkWings, darkAura, armorId, forgeLv, skinId, equippedHeroArmorPieces);
       } else {
         drawHeroSprite(
           ctx,
@@ -1316,7 +1365,8 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
           darkAura,
           armorId,
           forgeLv,
-          skinId
+          skinId,
+          equippedHeroArmorPieces
         );
         drawGearForeground();
       }
@@ -1349,6 +1399,7 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
     shieldForgeLv,
     darkWings,
     darkAura,
+    armorKey,
   ]);
 
   return <canvas ref={ref} width={width} height={height} className="pixel-canvas mx-auto" style={{ width, height }} />;

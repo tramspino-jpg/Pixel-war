@@ -14,20 +14,38 @@ import {
   Swords,
   CheckCircle2,
   TrendingUp,
+  Globe,
+  Sparkles,
+  Ghost,
 } from 'lucide-react';
-import { BossVariant, GunId, HeroId, PersistentState, VehicleId } from '../types/game';
-import { HEROES, GUNS, VEHICLES, getBossArmorForBossVariant } from '../data/gameData';
+import { BossVariant, EnemyArchetype, GunId, HeroId, PersistentState, VehicleId } from '../types/game';
+import {
+  BIOMES,
+  BOSS_SKILL_POOLS,
+  DIFFICULTIES,
+  getBiomeById,
+  getBossArmorForBossVariant,
+  getHeroSkins,
+  GUNS,
+  HERO_DEFAULT_WEAPONS,
+  HEROES,
+  SKILL_POOL,
+  VEHICLES,
+} from '../data/gameData';
 import {
   HERO_CODEX_ENTRIES,
   GUN_CODEX_ENTRIES,
   VEHICLE_CODEX_ENTRIES,
   BOSS_CODEX_ENTRIES,
+  MONSTER_CODEX_ENTRIES,
+  HAZARD_CODEX_ENTRIES,
   HeroCodexEntry,
   GunCodexEntry,
   VehicleCodexEntry,
   BossCodexEntry,
 } from '../data/codexData';
 import {
+  BiomePreviewCanvas,
   HeroPreviewCanvas,
   GunPreviewCanvas,
   VehiclePreviewCanvas,
@@ -35,7 +53,7 @@ import {
 } from './SpritePreview';
 import { audioEngine } from '../utils/audio';
 
-type CodexTab = 'heroes' | 'guns' | 'vehicles' | 'bosses';
+type CodexTab = 'bosses' | 'monsters' | 'heroes' | 'skills' | 'guns' | 'vehicles';
 type UnlockFilter = 'all' | 'unlocked' | 'locked';
 
 interface CodexModalProps {
@@ -62,6 +80,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     state.equippedVehicleId || 'buggy_scout'
   );
   const [selectedBossVariant, setSelectedBossVariant] = useState<BossVariant>('demon_king');
+  const [selectedMonsterArchetype, setSelectedMonsterArchetype] = useState<EnemyArchetype>('witch_poison');
 
   // Unlock determination helpers
   const isHeroUnlocked = (id: HeroId) => !!state.unlockedHeroes?.[id];
@@ -71,8 +90,8 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     const kills = state.defeatedBosses?.[variant] || 0;
     if (kills > 0) return true;
     const armorId = getBossArmorForBossVariant(variant);
-    if (state.unlockedArmors?.[armorId]) return true;
-    if (state.equippedArmorId === armorId) return true;
+    if (armorId && state.unlockedArmors?.[armorId]) return true;
+    if (armorId && state.equippedArmorId === armorId) return true;
     return false;
   };
 
@@ -80,7 +99,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     const recorded = state.defeatedBosses?.[variant] || 0;
     if (recorded > 0) return recorded;
     const armorId = getBossArmorForBossVariant(variant);
-    if (state.unlockedArmors?.[armorId]) return 1;
+    if (armorId && state.unlockedArmors?.[armorId]) return 1;
     return 0;
   };
 
@@ -105,6 +124,16 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     'lich_king',
     'venom_hydra',
     'overlord',
+    'frost_emperor',
+    'flame_lord',
+    'storm_dragon',
+    'thunder_colossus',
+    'abyss_kraken',
+    'sand_pharaoh',
+    'blood_valkyrie',
+    'mech_annihilator',
+    'fallen_celestial',
+    'chronos_reaper',
   ];
   const totalBosses = bossList.length;
   const defeatedBossesCount = bossList.filter((b) => isBossDefeated(b)).length;
@@ -187,6 +216,22 @@ export const CodexModal: React.FC<CodexModalProps> = ({
     });
   }, [filterMode, searchQuery, state.defeatedBosses, state.unlockedArmors]);
 
+  const filteredMonsters = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return MONSTER_CODEX_ENTRIES.filter((m) => {
+      if (!q) return true;
+      return `${m.name} ${m.role} ${m.weaponInfo} ${m.desc}`.toLowerCase().includes(q);
+    });
+  }, [searchQuery]);
+
+  const filteredSkills = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return SKILL_POOL.filter((s) => {
+      if (!q) return true;
+      return `${s.name} ${s.tag} ${s.desc} ${s.heroExclusive || ''}`.toLowerCase().includes(q);
+    });
+  }, [searchQuery]);
+
   // Current active entity data
   const currentHero = HEROES.find((h) => h.id === selectedHeroId) || HEROES[0];
   const currentHeroCodex: HeroCodexEntry = HERO_CODEX_ENTRIES[currentHero.id] || HERO_CODEX_ENTRIES.warrior;
@@ -200,6 +245,9 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
   const currentBossCodex: BossCodexEntry =
     BOSS_CODEX_ENTRIES[selectedBossVariant] || BOSS_CODEX_ENTRIES.demon_king;
+  const currentBossPool = BOSS_SKILL_POOLS[selectedBossVariant] || BOSS_SKILL_POOLS.overlord;
+  const currentMonsterCodex =
+    MONSTER_CODEX_ENTRIES.find((m) => m.archetype === selectedMonsterArchetype) || MONSTER_CODEX_ENTRIES[0];
 
   return (
     <div className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4 select-none">
@@ -258,7 +306,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
 
         {/* Navigation Tabs + Search Bar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
-          {/* Main 4 Tabs */}
+          {/* Main Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             <button
               onClick={() => {
@@ -272,7 +320,22 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               }`}
             >
               <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
-              <span>Bách Khoa Trùm ({defeatedBossesCount}/{totalBosses})</span>
+              <span>Boss ({defeatedBossesCount}/{totalBosses})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
+                setActiveTab('monsters');
+              }}
+              className={`pixel-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                activeTab === 'monsters'
+                  ? 'bg-gradient-to-r from-[#82c91e] to-[#2b8a3e] text-[#111412] shadow-[0_0_16px_rgba(130,201,30,0.35)] border-[#a9e34b]'
+                  : 'bg-[#1b1e24] text-[#d0d7de] hover:bg-[#252a32] border-white/10'
+              }`}
+            >
+              <Ghost className="w-3.5 h-3.5 text-[#a9e34b]" />
+              <span>Quái Vật ({MONSTER_CODEX_ENTRIES.length})</span>
             </button>
 
             <button
@@ -293,6 +356,21 @@ export const CodexModal: React.FC<CodexModalProps> = ({
             <button
               onClick={() => {
                 audioEngine.uiClick();
+                setActiveTab('skills');
+              }}
+              className={`pixel-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                activeTab === 'skills'
+                  ? 'bg-gradient-to-r from-[#ae3ec9] to-[#7048e8] text-white shadow-[0_0_16px_rgba(174,62,201,0.35)] border-[#e599f7]'
+                  : 'bg-[#1b1e24] text-[#d0d7de] hover:bg-[#252a32] border-white/10'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#e599f7]" />
+              <span>Chiêu &amp; Vùng Đất</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioEngine.uiClick();
                 setActiveTab('guns');
               }}
               className={`pixel-btn px-3 py-2 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
@@ -302,7 +380,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               }`}
             >
               <Crosshair className="w-3.5 h-3.5 text-[#22d3ee]" />
-              <span>Kho Vũ Khí ({unlockedGunsCount}/{totalGuns})</span>
+              <span>Súng ({unlockedGunsCount}/{totalGuns})</span>
             </button>
 
             <button
@@ -371,6 +449,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
               <div className="space-y-2">
                 {filteredBosses.map((variant) => {
                   const meta = BOSS_CODEX_ENTRIES[variant];
+                  const pool = BOSS_SKILL_POOLS[variant];
                   const defeated = isBossDefeated(variant);
                   const kills = getBossKillCount(variant);
                   const isSelected = selectedBossVariant === variant;
@@ -399,22 +478,27 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-arcade text-xs font-bold text-white truncate">
-                              {meta?.name.split(' (')[0] || variant}
+                              {pool?.name || meta?.name.split(' (')[0] || variant}
                             </span>
-                            {variant === 'demon_king' && (
-                              <span className="text-[10px] font-mono-num font-bold text-[#ff6b6b]">
-                                · TRÙM CUỐI
+                            {pool?.isFlying && (
+                              <span className="text-[9px] font-bold px-1 rounded bg-[#183044] text-[#74c0fc] border border-[#339af0]/50">
+                                BAY
+                              </span>
+                            )}
+                            {pool?.canPortal && (
+                              <span className="text-[9px] font-bold px-1 rounded bg-[#2a153a] text-[#e599f7] border border-[#cc5de8]/50">
+                                CỔNG LV.2
                               </span>
                             )}
                           </div>
                           <div className="text-[11px] text-[#ff8787] font-medium truncate mt-0.5">
-                            {meta?.title}
+                            {meta?.title || pool?.title}
                           </div>
                           <div className="flex items-center gap-2 mt-1 text-[10px] text-white/60">
-                            <span>{meta?.domain.split(' · ')[0]}</span>
+                            <span>{pool?.skills?.length || 10} Chiêu Riêng</span>
                             <span>·</span>
                             <span className="text-[#ffd43b] font-mono-num">
-                              {'★'.repeat(meta?.dangerRating || 3)}
+                              {'★'.repeat(meta?.dangerRating || 5)}
                             </span>
                           </div>
                         </div>
@@ -439,6 +523,80 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {activeTab === 'monsters' && (
+              <div className="space-y-2">
+                {filteredMonsters.map((m) => {
+                  const isSelected = selectedMonsterArchetype === m.archetype;
+                  return (
+                    <div
+                      key={m.archetype}
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setSelectedMonsterArchetype(m.archetype);
+                      }}
+                      className={`p-2.5 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                        isSelected
+                          ? 'bg-gradient-to-r from-[#1f2e18] to-[#121a10] border-[#82c91e] shadow-[0_0_20px_rgba(130,201,30,0.2)]'
+                          : 'bg-[#15191c]/80 hover:bg-[#1f2429] border-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-14 h-14 rounded-lg bg-black/60 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                          <EnemyPreviewCanvas archetype={m.archetype} width={56} height={56} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-arcade text-xs font-bold text-white truncate">{m.name}</span>
+                            {m.isNew && (
+                              <span className="text-[9px] font-bold px-1 rounded bg-[#2b3b14] text-[#a9e34b] border border-[#82c91e]/60">
+                                MỚI
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-medium truncate mt-0.5" style={{ color: m.color }}>
+                            {m.role}
+                          </div>
+                          <div className="text-[10px] text-white/60 truncate mt-0.5">
+                            {m.weaponInfo}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono-num text-[#ffd43b] shrink-0">
+                        {m.waveFrom.split(' ')[0]} {m.waveFrom.split(' ')[1]}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {activeTab === 'skills' && (
+              <div className="space-y-2">
+                <div className="p-2.5 rounded-lg bg-[#1d1429] border border-[#cc5de8]/40 text-xs">
+                  <div className="font-bold text-[#e599f7]">TỔNG HỢP KỸ NĂNG CHIẾN ĐẤU ({filteredSkills.length})</div>
+                  <div className="text-[11px] text-[#cbb6e2] mt-0.5">
+                    Bao gồm kỹ năng mặc định của từng Tướng, Chiêu Độc Quyền và Kỹ Năng Chung nâng cấp trong trận.
+                  </div>
+                </div>
+                {filteredSkills.map((sk) => (
+                  <div
+                    key={sk.id}
+                    className="p-2.5 rounded-lg bg-[#15191c]/90 border border-white/10 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold" style={{ color: sk.color }}>
+                        {sk.name}
+                      </span>
+                      <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-black/50 text-[#ffd43b]">
+                        {sk.heroExclusive ? `RIÊNG: ${sk.heroExclusive.toUpperCase()}` : sk.tag}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#dce8dc] leading-snug">{sk.desc}</div>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -740,7 +898,7 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#ff8787]">
                     <Flame className="w-4 h-4 text-[#ff8787]" />
-                    <span>TUYỆT CHIÊU BULLET-HELL &amp; CƠ CHẾ GIAI ĐOẠN</span>
+                    <span>CƠ CHẾ GIAI ĐOẠN &amp; CỔNG KHÔNG GIAN</span>
                   </div>
                   <div className="space-y-2">
                     {currentBossCodex.combatMechanics.map((mech, idx) => (
@@ -759,6 +917,38 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                         <span className="self-start sm:self-auto text-[10px] font-mono-num font-bold text-[#ff8787] whitespace-nowrap">
                           {mech.phase}
                         </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 10 Randomized Boss Skills */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#ffd43b]">
+                      <Zap className="w-4 h-4 text-[#ffd43b]" />
+                      <span>BỘ {currentBossPool.skills.length} CHIÊU NGẪU NHIÊN CỦA {currentBossPool.name}</span>
+                    </div>
+                    <span className="text-[10px] font-mono-num text-[#74c0fc]">
+                      {currentBossPool.isFlying ? '✦ Boss Bay' : '✦ Mặt Đất'} ·{' '}
+                      {currentBossPool.canPortal ? '✦ Có Cổng Lv.2' : '✦ Cuồng Nộ Phase 2'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {currentBossPool.skills.map((sk, idx) => (
+                      <div
+                        key={sk.id}
+                        className="p-2.5 rounded-lg bg-[#161920] border border-white/10 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+                          <span style={{ color: currentBossPool.accentColor }}>
+                            #{idx + 1} · {sk.name}
+                          </span>
+                          <span className="font-mono-num text-[#ffd43b] shrink-0">
+                            x{sk.dmgMult.toFixed(2)} ST
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#c8d8ca] leading-snug">{sk.desc}</div>
                       </div>
                     ))}
                   </div>
@@ -875,14 +1065,100 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   </div>
                 </div>
 
-                {/* Signature Skill */}
-                <div className="p-3 rounded-lg bg-[#1b2520] border border-[#51cf66]/30 space-y-1">
-                  <div className="text-xs font-bold text-[#8ce99a] flex items-center justify-between">
-                    <span>Tuyệt Chiêu Kích Hoạt: {currentHeroCodex.signatureSkillName}</span>
-                    <span className="text-[10px] text-white/60">Hồi chiêu: {currentHero.specialSkill.cooldownSec}s</span>
+                {/* Signature Skill + Second Skill + Specialty Biome & Skill */}
+                <div className="space-y-2">
+                  <div className="p-3 rounded-lg bg-[#1b2520] border border-[#51cf66]/30 space-y-1">
+                    <div className="text-xs font-bold text-[#8ce99a] flex items-center justify-between">
+                      <span>Vũ Khí Mặc Định: {HERO_DEFAULT_WEAPONS[currentHero.id].name}</span>
+                      <span className="text-[10px] text-[#ffd43b]">Tự động tấn công</span>
+                    </div>
+                    <div className="text-xs text-[#dce8dc] leading-relaxed">
+                      {HERO_DEFAULT_WEAPONS[currentHero.id].desc}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#dce8dc] leading-relaxed">
-                    {currentHeroCodex.signatureSkillDesc}
+
+                  <div className="p-3 rounded-lg bg-[#1b2520] border border-[#51cf66]/30 space-y-1">
+                    <div className="text-xs font-bold text-[#8ce99a] flex items-center justify-between">
+                      <span>Tuyệt Chiêu [Q]: {currentHeroCodex.signatureSkillName}</span>
+                      <span className="text-[10px] text-white/60">Hồi chiêu: {currentHero.specialSkill.cooldownSec}s</span>
+                    </div>
+                    <div className="text-xs text-[#dce8dc] leading-relaxed">
+                      {currentHeroCodex.signatureSkillDesc}
+                    </div>
+                  </div>
+
+                  {currentHero.secondSpecialSkill && (
+                    <div className="p-3 rounded-lg bg-[#26162c] border border-[#cc5de8]/40 space-y-1">
+                      <div className="text-xs font-bold text-[#e599f7] flex items-center justify-between">
+                        <span>Đại Chiêu Tối Thượng [F]: {currentHero.secondSpecialSkill.name}</span>
+                        <span className="text-[10px] text-white/60">Hồi chiêu: {currentHero.secondSpecialSkill.cooldownSec}s</span>
+                      </div>
+                      <div className="text-xs text-[#dce8dc] leading-relaxed">
+                        {currentHero.secondSpecialSkill.summary}
+                      </div>
+                    </div>
+                  )}
+
+                  {currentHero.specialtyBiomeId && (
+                    <div className="p-3 rounded-lg bg-[#231914] border border-[#ff922b]/45 space-y-1.5">
+                      <div className="text-xs font-bold text-[#ffa94d] flex items-center justify-between flex-wrap gap-1">
+                        <span>
+                          Vùng Sở Trường: {getBiomeById(currentHero.specialtyBiomeId).name} · Chiêu [H]: {currentHero.specialtySkillName}
+                        </span>
+                        <span className="text-[10px] text-[#ffd43b]">Buff + Tường Đá / Xúc Tu</span>
+                      </div>
+                      <div className="text-[11px] text-[#8ce99a] font-semibold">
+                        ✦ {currentHero.specialtyBuffDesc}
+                      </div>
+                      <div className="text-xs text-[#dce8dc] leading-relaxed">
+                        {currentHero.specialtySkillDesc}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* All Hero Exclusive Level-up Skills */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#e599f7]">
+                    <Sparkles className="w-4 h-4 text-[#e599f7]" />
+                    <span>
+                      TẤT CẢ KỸ NĂNG ĐỘC QUYỀN TRONG TRẬN ({SKILL_POOL.filter((s) => s.heroExclusive === currentHero.id).length})
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {SKILL_POOL.filter((s) => s.heroExclusive === currentHero.id).map((sk) => (
+                      <div key={sk.id} className="p-2.5 rounded-lg bg-[#161a1f] border border-white/10 space-y-0.5">
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+                          <span style={{ color: sk.color }}>{sk.name}</span>
+                          <span className="text-[10px] font-mono-num text-[#ffd43b]">{sk.tag}</span>
+                        </div>
+                        <div className="text-[11px] text-[#c8d8ca] leading-snug">{sk.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* All Skin Skills [G] for this Hero */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#74c0fc]">
+                    <Zap className="w-4 h-4 text-[#74c0fc]" />
+                    <span>KỸ NĂNG SKIN VIP [G] ({getHeroSkins(currentHero.id).length} MẪU)</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {getHeroSkins(currentHero.id).map((sk) => (
+                      <div key={sk.id} className="p-2.5 rounded-lg bg-[#141920] border border-white/10 space-y-0.5">
+                        <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
+                          <span style={{ color: sk.badgeColor }}>
+                            {sk.name} · [{sk.skinSkill.name}]
+                          </span>
+                          <span className="text-[10px] font-mono-num text-[#ffd43b]">
+                            Hồi {sk.skinSkill.cooldownSec}s · x{sk.skinSkill.dmgMult} ST
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#dce8dc]">{sk.skinSkill.activeSummary}</div>
+                        <div className="text-[10px] text-[#8ce99a]">✦ Nội tại: {sk.skinSkill.passiveSummary}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -892,6 +1168,111 @@ export const CodexModal: React.FC<CodexModalProps> = ({
                   <div className="text-white/80">{currentHeroCodex.unlockRequirement}</div>
                   <div className="text-[#a6b8a8] mt-1 pt-1 border-t border-white/5">
                     <strong>Chiến thuật:</strong> {currentHeroCodex.tactics}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MONSTER DETAIL VIEW */}
+            {activeTab === 'monsters' && (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row items-center gap-4 bg-gradient-to-r from-[#172414] to-[#0e150c] p-3.5 rounded-xl border border-[#82c91e]/35">
+                  <div className="w-28 h-28 rounded-xl bg-black/70 border border-[#82c91e]/40 flex items-center justify-center shrink-0">
+                    <EnemyPreviewCanvas archetype={currentMonsterCodex.archetype} width={112} height={112} />
+                  </div>
+                  <div className="flex-1 text-center sm:text-left">
+                    <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                      <h3 className="font-arcade text-base sm:text-lg font-bold text-white">
+                        {currentMonsterCodex.name}
+                      </h3>
+                      {currentMonsterCodex.isNew && (
+                        <span className="px-2 py-0.5 rounded bg-[#2b3b14] text-[#a9e34b] text-[10px] font-bold border border-[#82c91e]/60">
+                          QUÁI MỚI
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-semibold mt-0.5" style={{ color: currentMonsterCodex.color }}>
+                      {currentMonsterCodex.role}
+                    </div>
+                    <div className="text-[11px] text-[#b7c7b9] mt-1">
+                      Xuất hiện: <strong className="text-[#ffd43b]">{currentMonsterCodex.waveFrom}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#151a1d] border border-white/10 space-y-1 text-xs">
+                  <div className="font-bold text-[#ffd43b]">Vũ Khí &amp; Chiêu Thức:</div>
+                  <div className="text-[#8ce99a] font-semibold">{currentMonsterCodex.weaponInfo}</div>
+                  <div className="text-[#dce8dc] mt-1 leading-relaxed">{currentMonsterCodex.desc}</div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#142319] border border-[#51cf66]/30 text-xs text-[#dce8dc] leading-relaxed">
+                  💡 <strong>Cách khắc chế:</strong> {currentMonsterCodex.tactics}
+                </div>
+              </div>
+            )}
+
+            {/* BIOMES, HAZARDS & DIFFICULTIES VIEW */}
+            {activeTab === 'skills' && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#ffd43b]">
+                    <Globe className="w-4 h-4 text-[#ffd43b]" />
+                    <span>5 VÙNG ĐẤT &amp; VÙNG SỞ TRƯỜNG NHÂN VẬT</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {BIOMES.map((b) => (
+                      <div key={b.id} className="p-2.5 rounded-lg bg-[#151a1d] border border-white/15 space-y-1.5">
+                        <div className="h-16 rounded overflow-hidden border border-black/50">
+                          <BiomePreviewCanvas biomeId={b.id} width={260} height={64} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-arcade text-xs font-bold" style={{ color: b.accentColor }}>
+                            {b.name}
+                          </span>
+                          <span className="text-[10px] text-[#8ce99a] font-bold">
+                            Sở trường: {HEROES.filter((h) => h.specialtyBiomeId === b.id).map((h) => h.name).join(', ')}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#dce8dc] leading-snug">{b.specialFeatureDesc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#74c0fc]">
+                    <Flame className="w-4 h-4 text-[#ff6b6b]" />
+                    <span>CẠM BẪY ĐỊA HÌNH &amp; TRỤ BUFF BOSS</span>
+                  </div>
+                  <div className="space-y-2">
+                    {HAZARD_CODEX_ENTRIES.map((hz) => (
+                      <div key={hz.id} className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10 space-y-1 text-xs">
+                        <div className="flex items-center justify-between gap-2 font-bold">
+                          <span style={{ color: hz.color }}>{hz.name}</span>
+                          <span className="text-[10px] text-white/60">{hz.biomeLabel}</span>
+                        </div>
+                        <div className="text-[11px] text-[#dce8dc]">{hz.effect}</div>
+                        <div className="text-[11px] text-[#8ce99a]">✦ Khắc chế: {hz.counter}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[#ff922b]">4 CHẾ ĐỘ ĐỘ KHÓ CHIẾN TRƯỜNG</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {DIFFICULTIES.map((d) => (
+                      <div key={d.id} className="p-2.5 rounded-lg bg-[#151a1d] border border-white/10 space-y-1 text-xs">
+                        <div className="flex items-center justify-between font-bold">
+                          <span style={{ color: d.color }}>{d.name} · {d.tag}</span>
+                          <span className="text-[10px] font-mono-num text-[#ffd43b]">
+                            Rơi đồ x{d.dropLuckMult.toFixed(1)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#c8d8ca]">{d.desc}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>

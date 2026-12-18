@@ -13,7 +13,7 @@ import {
   signInWithGoogle,
   signOutAccount,
 } from './firebase';
-import { BossArmorId, PersistentState } from './types/game';
+import { BossArmorId, PersistentState, VehicleArmorPlateSlot } from './types/game';
 import {
   ActiveSessionAccountRef,
   ADMIN_UNLOCKED_SESSION_KEY,
@@ -316,12 +316,25 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
       runGachaKeys = 0,
-      runDefeatedBosses?: Record<string, number>
+      runDefeatedBosses?: Record<string, number>,
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
     ) => {
       updatePersistState((prev) => {
         const nextArmors = { ...prev.unlockedArmors };
         for (const aid of lootedArmors) {
           if (aid && aid !== 'none') nextArmors[aid] = true;
+        }
+        const nextUnlockedPlates = { ...(prev.unlockedVehicleArmorPlates || {}) };
+        const nextEquippedPlates = { ...(prev.equippedVehicleArmorPlates || {}) };
+        for (const pSlot of lootedVehiclePlates) {
+          if (pSlot) {
+            if (!nextUnlockedPlates[pSlot]) {
+              nextUnlockedPlates[pSlot] = true;
+              if (nextEquippedPlates[pSlot] === undefined) {
+                nextEquippedPlates[pSlot] = true;
+              }
+            }
+          }
         }
         const nextDefeatedBosses = { ...(prev.defeatedBosses || {}) };
         if (runDefeatedBosses) {
@@ -343,7 +356,10 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           skulls: prev.skulls + runSkulls,
           armorFragments: (prev.armorFragments || 0) + runArmorFragments,
           unlockedArmors: nextArmors,
+          unlockedVehicleArmorPlates: nextUnlockedPlates,
+          equippedVehicleArmorPlates: nextEquippedPlates,
           defeatedBosses: nextDefeatedBosses,
+          totalKills: (prev.totalKills || 0) + Math.max(0, Math.floor(kills)),
           bestTimeSec: Math.max(prev.bestTimeSec, Math.floor(elapsedSec)),
           bestKills: Math.max(prev.bestKills, kills),
           dailyQuests: bumpDailyQuestMetric(prev, {
@@ -367,7 +383,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
       runGachaKeys = 0,
-      runDefeatedBosses?: Record<string, number>
+      runDefeatedBosses?: Record<string, number>,
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
     ) => {
       applyRunRewards(
         runCoins,
@@ -378,7 +395,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
         lootedArmors,
         runDiamonds,
         runGachaKeys,
-        runDefeatedBosses
+        runDefeatedBosses,
+        lootedVehiclePlates
       );
     },
     [applyRunRewards]
@@ -394,7 +412,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       lootedArmors: BossArmorId[] = [],
       runDiamonds = 0,
       runGachaKeys = 0,
-      runDefeatedBosses?: Record<string, number>
+      runDefeatedBosses?: Record<string, number>,
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
     ) => {
       if (
         runCoins > 0 ||
@@ -403,6 +422,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
         runSkulls > 0 ||
         runArmorFragments > 0 ||
         lootedArmors.length > 0 ||
+        lootedVehiclePlates.length > 0 ||
         elapsedSec > 0 ||
         kills > 0 ||
         (runDefeatedBosses && Object.keys(runDefeatedBosses).length > 0)
@@ -416,7 +436,8 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           lootedArmors,
           runDiamonds,
           runGachaKeys,
-          runDefeatedBosses
+          runDefeatedBosses,
+          lootedVehiclePlates
         );
       }
       setScreen('lobby');

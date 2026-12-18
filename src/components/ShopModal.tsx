@@ -20,6 +20,7 @@ import {
   getGunUpgradeCost,
   getHeroById,
   getHeroComputedStats,
+  getHeroArmorPiecesBonus,
   getHeroSkinById,
   getHeroSkins,
   getShieldArmorCost,
@@ -33,6 +34,7 @@ import {
   getVehicleAuxGunUpgradeCost,
   getVehicleComputedStats,
   getVehicleGunSlots,
+  getVehiclePlateStats,
   getVehicleSkillCost,
   getVehicleSpeedCost,
   getVehicleStarCost,
@@ -40,10 +42,12 @@ import {
   getVehicleUpgradeCost,
   GUN_STAR_TIERS,
   GUNS,
+  HERO_ARMOR_PIECES,
   HEROES,
   HeroMeleeSelection,
   setEquippedMeleeInVehicleSlots,
   SHIELDS,
+  VEHICLE_ARMOR_PLATES,
   VEHICLE_ATTACHMENTS,
   VEHICLE_AUX_GUNS,
   VEHICLE_STAR_TIERS,
@@ -55,10 +59,12 @@ import {
   GearSkinConfig,
   GearSkinKind,
   GunId,
+  HeroArmorPieceSlot,
   HeroId,
   HeroSkinConfig,
   PersistentState,
   ShieldId,
+  VehicleArmorPlateSlot,
   VehicleAttachmentId,
   VehicleAuxGunId,
   VehicleId,
@@ -196,6 +202,65 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       attachmentLevels: {
         ...(prev.attachmentLevels || {}),
         [attId]: (prev.attachmentLevels?.[attId] || 1) + 1,
+      },
+    }));
+  };
+
+  const buyOrToggleHeroArmorPiece = (slot: HeroArmorPieceSlot, cost: number) => {
+    const unlocked = !!state.unlockedHeroArmorPieces?.[slot];
+    if (!unlocked) {
+      if (state.coins < cost) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - cost,
+        unlockedHeroArmorPieces: { ...(prev.unlockedHeroArmorPieces || {}), [slot]: true },
+        equippedHeroArmorPieces: { ...(prev.equippedHeroArmorPieces || {}), [slot]: true },
+      }));
+      return;
+    }
+    audioEngine.equip();
+    onUpdateState((prev) => ({
+      ...prev,
+      equippedHeroArmorPieces: {
+        ...(prev.equippedHeroArmorPieces || {}),
+        [slot]: !prev.equippedHeroArmorPieces?.[slot],
+      },
+    }));
+  };
+
+  const buyOrToggleVehiclePlate = (slot: VehicleArmorPlateSlot, cost: number) => {
+    const unlocked = !!state.unlockedVehicleArmorPlates?.[slot];
+    if (!unlocked) {
+      if (state.coins < cost) return;
+      audioEngine.upgrade();
+      onUpdateState((prev) => ({
+        ...prev,
+        coins: prev.coins - cost,
+        unlockedVehicleArmorPlates: { ...(prev.unlockedVehicleArmorPlates || {}), [slot]: true },
+        equippedVehicleArmorPlates: { ...(prev.equippedVehicleArmorPlates || {}), [slot]: true },
+      }));
+      return;
+    }
+    audioEngine.equip();
+    onUpdateState((prev) => ({
+      ...prev,
+      equippedVehicleArmorPlates: {
+        ...(prev.equippedVehicleArmorPlates || {}),
+        [slot]: !prev.equippedVehicleArmorPlates?.[slot],
+      },
+    }));
+  };
+
+  const upgradeVehiclePlate = (slot: VehicleArmorPlateSlot, cost: number) => {
+    if (state.coins < cost) return;
+    audioEngine.upgrade();
+    onUpdateState((prev) => ({
+      ...prev,
+      coins: prev.coins - cost,
+      vehicleArmorPlateLevels: {
+        ...(prev.vehicleArmorPlateLevels || {}),
+        [slot]: (prev.vehicleArmorPlateLevels?.[slot] || 1) + 1,
       },
     }));
   };
@@ -1113,6 +1178,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       gunForgeLv={hasPrimaryGun && state.equippedGunId !== 'none' ? state.forgedGuns?.[state.equippedGunId] || 0 : 0}
                       shieldForgeLv={curShieldForgeLv}
                       skinId={state.equippedSkins?.[curHero.id] || 'default'}
+                      equippedHeroArmorPieces={state.equippedHeroArmorPieces}
                       darkWings={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.shadowWingsEnabled}
                       darkAura={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.darkAuraEnabled}
                       width={260}
@@ -1575,6 +1641,95 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* 4. Hero Body Armor Pieces (5 slots, palette adapts per hero & VIP skin) */}
+                  {(() => {
+                    const heroArmorTotals = getHeroArmorPiecesBonus(state);
+                    const unlockedCount = HERO_ARMOR_PIECES.filter((p) => !!state.unlockedHeroArmorPieces?.[p.slot]).length;
+                    const equippedCount = HERO_ARMOR_PIECES.filter(
+                      (p) => !!state.unlockedHeroArmorPieces?.[p.slot] && !!state.equippedHeroArmorPieces?.[p.slot]
+                    ).length;
+                    return (
+                      <div className="pixel-panel p-3.5 bg-[#1b222a] border border-[#ffd43b]/45 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h4 className="font-arcade text-sm font-bold text-[#ffd43b]">
+                              4. GIÁP NHÂN VẬT LẮP TRỰC TIẾP (5 BỘ PHẬN · TỰ ĐỔI MÀU THEO TƯỚNG)
+                            </h4>
+                            <p className="text-[11px] text-[#bfd1e0] mt-0.5">
+                              Trang bị hiện ngay lên thân {curHero.name} trong sảnh &amp; trận chiến, tự đồng bộ màu sắc theo tướng &amp; skin!
+                            </p>
+                          </div>
+                          <div className="text-[10.5px] font-mono-num px-2.5 py-1 rounded bg-black/40 border border-[#ffd43b]/35 text-[#ffe066]">
+                            Đã mặc {equippedCount}/5 (Sở hữu {unlockedCount}/5) · +{heroArmorTotals.hpBonus} HP · +
+                            {Math.round(heroArmorTotals.armorBonus * 100)}% Giáp · +
+                            {Math.round(heroArmorTotals.dmgPctBonus * 100)}% ST · +{heroArmorTotals.speedBonus} Tốc
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {HERO_ARMOR_PIECES.map((piece) => {
+                            const unl = !!state.unlockedHeroArmorPieces?.[piece.slot];
+                            const eq = unl && !!state.equippedHeroArmorPieces?.[piece.slot];
+                            return (
+                              <div
+                                key={piece.slot}
+                                className={`rounded border p-2.5 flex flex-col justify-between gap-2 ${
+                                  eq
+                                    ? 'bg-[#2a2515] border-[#ffd43b] ring-1 ring-[#ffd43b]/60'
+                                    : unl
+                                    ? 'bg-[#161e26] border-white/20'
+                                    : 'bg-[#12161c] border-white/10'
+                                }`}
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between gap-1 text-[10px]">
+                                    <span className="font-bold uppercase tracking-wider text-[#74c0fc]">
+                                      {piece.slot === 'helm'
+                                        ? 'Mũ Giáp'
+                                        : piece.slot === 'chest'
+                                        ? 'Áo Ngực'
+                                        : piece.slot === 'pauldrons'
+                                        ? 'Cầu Vai'
+                                        : piece.slot === 'gauntlets'
+                                        ? 'Găng Tay'
+                                        : 'Giáp Chân'}
+                                    </span>
+                                    <span className={`font-mono-num font-bold ${eq ? 'text-[#51cf66]' : 'text-[#ffd43b]'}`}>
+                                      {eq ? '✓ ĐANG MẶC' : unl ? 'ĐÃ CÓ' : `${piece.unlockCost.toLocaleString()} XU`}
+                                    </span>
+                                  </div>
+                                  <div className="text-xs font-bold text-white">{piece.name}</div>
+                                  <div className="text-[10.5px] text-[#bfd1dc] leading-snug">{piece.desc}</div>
+                                  <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
+                                    +{piece.hpBonus} HP · +{Math.round(piece.armorBonus * 100)}% Giáp · +
+                                    {Math.round(piece.dmgPctBonus * 100)}% ST · +{piece.speedBonus} Tốc
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => buyOrToggleHeroArmorPiece(piece.slot, piece.unlockCost)}
+                                  disabled={!unl && state.coins < piece.unlockCost}
+                                  className={`pixel-btn w-full py-1.5 px-2 text-[11px] font-bold font-mono-num ${
+                                    !unl
+                                      ? 'bg-[#ffd43b] text-[#111412]'
+                                      : eq
+                                      ? 'bg-[#51cf66] text-[#111412]'
+                                      : 'bg-[#4dabf7] text-[#111412]'
+                                  }`}
+                                >
+                                  {!unl
+                                    ? `MUA GIÁP (${piece.unlockCost.toLocaleString()} XU)`
+                                    : eq
+                                    ? '✓ ĐANG MẶC (GỠ)'
+                                    : 'MẶC LÊN NGƯỜI'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </>
@@ -2117,6 +2272,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       slotGunStars={state.gunStars}
                       slotGunSkins={state.equippedGunSkins}
                       equippedAttachments={state.equippedAttachments}
+                      equippedArmorPlates={state.equippedVehicleArmorPlates}
                       auxGunId={state.vehicleAuxGunId}
                       scale={4.7}
                       width={310}
@@ -2711,6 +2867,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           slotGunStars={state.gunStars}
                           slotGunSkins={state.equippedGunSkins}
                           equippedAttachments={equipped ? state.equippedAttachments : undefined}
+                          equippedArmorPlates={equipped ? state.equippedVehicleArmorPlates : undefined}
                           mountedGunId={equipped && mountedGun ? mountedGun.id : undefined}
                           mountedGunSkinId={mountedGun ? state.equippedGunSkins?.[mountedGun.id] || 'default' : 'default'}
                           mountedGunStars={mountedGunStars}
@@ -2978,6 +3135,96 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               </>
           ) : mode === 'attachments' ? (
             <>
+              {/* 5 Universal Vehicle Armor Plates (Drop from Bosses or Buy/Upgrade here) */}
+              <div className="col-span-full pixel-panel p-4 bg-[#172329] border-2 border-[#ffd43b]/55 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-arcade text-sm sm:text-base font-bold text-[#ffd43b]">
+                      5 MẢNH GIÁP XE CƠ GIỚI CHỐNG ĐẠN BOSS (ĐẦU · ĐUÔI · BÁNH · GẦM · THÂN)
+                    </h3>
+                    <p className="text-xs text-[#c5d7e0] mt-0.5">
+                      Dùng chung cho mọi xe, tự động đổi tông màu &amp; chi tiết khớp theo xe đang lái! Rơi miễn phí từ Rương Boss/Thần hoặc mua trực tiếp, hấp thụ sát thương (-X) và có tỷ lệ làm chệch đạn Boss!
+                    </p>
+                  </div>
+                  <div className="text-xs font-mono-num px-2.5 py-1 rounded bg-black/45 border border-[#ffd43b]/40 text-[#8ce99a]">
+                    Đang lắp:{' '}
+                    {VEHICLE_ARMOR_PLATES.filter((p) => !!state.unlockedVehicleArmorPlates?.[p.slot] && !!state.equippedVehicleArmorPlates?.[p.slot]).length}/5 mảnh
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                  {VEHICLE_ARMOR_PLATES.map((plate) => {
+                    const unlocked = !!state.unlockedVehicleArmorPlates?.[plate.slot];
+                    const equipped = unlocked && !!state.equippedVehicleArmorPlates?.[plate.slot];
+                    const pStats = getVehiclePlateStats(state, plate.slot);
+                    const upgCost = Math.round(plate.upgradeBaseCost * Math.pow(1.45, pStats.lv - 1));
+                    return (
+                      <div
+                        key={plate.slot}
+                        className={`rounded-lg border p-3 flex flex-col justify-between gap-2.5 ${
+                          equipped
+                            ? 'bg-[#1d312a] border-[#51cf66] ring-1 ring-[#51cf66]/60'
+                            : unlocked
+                            ? 'bg-[#152026] border-white/20'
+                            : 'bg-[#11181c] border-white/10'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-1 text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-black/45 border border-[#ffd43b]/40 text-[#ffd43b] font-bold">
+                              {plate.shortLabel}
+                            </span>
+                            <span className="font-mono-num font-bold text-[#8ce99a]">
+                              {equipped ? `ĐÃ LẮP · LV.${pStats.lv}` : unlocked ? `LV.${pStats.lv}` : `${plate.unlockCost.toLocaleString()} Xu`}
+                            </span>
+                          </div>
+                          <h4 className="font-arcade text-xs sm:text-sm font-bold text-white leading-snug">{plate.name}</h4>
+                          <p className="text-[11px] text-[#bfd1da] leading-snug">{plate.desc}</p>
+                          <div className="grid grid-cols-1 gap-0.5 text-[10.5px] font-mono-num pt-1">
+                            <span className="text-[#ff8787] font-bold">Máu giáp: {pStats.maxHp} HP</span>
+                            <span className="text-[#74c0fc] font-bold">
+                              Hấp thụ {Math.round(plate.absorbPct * 100)}% ST · Chệch đạn {Math.round(pStats.deflectChance * 100)}%
+                            </span>
+                          </div>
+                        </div>
+
+                        {!unlocked ? (
+                          <button
+                            type="button"
+                            onClick={() => buyOrToggleVehiclePlate(plate.slot, plate.unlockCost)}
+                            disabled={state.coins < plate.unlockCost}
+                            className="pixel-btn w-full py-2 px-2 bg-[#ffd43b] text-[#111412] text-[11px] font-bold font-mono-num"
+                          >
+                            MUA GIÁP ({plate.unlockCost.toLocaleString()} Xu)
+                          </button>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => buyOrToggleVehiclePlate(plate.slot, 0)}
+                              className={`pixel-btn flex-1 py-1.5 px-1.5 text-[10px] font-bold whitespace-nowrap ${
+                                equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#4dabf7] text-[#111412]'
+                              }`}
+                            >
+                              {equipped ? '✓ Đang Lắp' : 'Lắp Vào Xe'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => upgradeVehiclePlate(plate.slot, upgCost)}
+                              disabled={state.coins < upgCost}
+                              className="pixel-btn py-1.5 px-2 bg-[#fab005] text-[#111412] text-[10px] font-bold font-mono-num whitespace-nowrap"
+                              title={`Nâng Lv.${pStats.lv + 1}`}
+                            >
+                              +Lv ({upgCost.toLocaleString()})
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {VEHICLE_ATTACHMENTS.map((att) => {
                 const unlocked = !!state.unlockedAttachments?.[att.id];
                 const equipped = !!state.equippedAttachments?.[att.id];
