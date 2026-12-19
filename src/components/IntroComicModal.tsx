@@ -88,14 +88,35 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
     return () => clearTimers();
   }, [clearTimers]);
 
-  // Play atmospheric cue sound slightly after page turn settles
+  // Play atmospheric cue + battle panel foley slightly after page turn settles
   useEffect(() => {
-    if (finaleStage !== 'idle' || !page.cueSound) return;
-    const t = window.setTimeout(() => {
-      if (page.cueSound) audioEngine.comicSceneCue(page.cueSound);
-    }, 155);
-    return () => window.clearTimeout(t);
-  }, [pageIdx, page.cueSound, finaleStage]);
+    if (finaleStage !== 'idle') return;
+    const ids: number[] = [];
+    if (page.cueSound) {
+      ids.push(
+        window.setTimeout(() => {
+          if (page.cueSound) audioEngine.comicSceneCue(page.cueSound);
+        }, 140)
+      );
+    }
+    const extraSounds = Array.from(
+      new Set(
+        page.panels
+          .map((p) => p.sfxSound)
+          .filter((s): s is NonNullable<ComicPanelSpec['sfxSound']> => Boolean(s && s !== page.cueSound))
+      )
+    ).slice(0, 2);
+    extraSounds.forEach((snd, idx) => {
+      ids.push(
+        window.setTimeout(() => {
+          audioEngine.comicSceneCue(snd);
+        }, 560 + idx * 460)
+      );
+    });
+    return () => {
+      for (const id of ids) window.clearTimeout(id);
+    };
+  }, [pageIdx, page.cueSound, page.panels, finaleStage]);
 
   // Optional hands-free Auto-Read timer
   useEffect(() => {
@@ -242,7 +263,12 @@ export const IntroComicModal: React.FC<IntroComicModalProps> = ({
           <span className="pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-[3px] border-r-[3px] border-[#0a0d14] z-20" />
 
           {/* Artwork Area — larger aspect ratio on small screens so heroes & bosses never feel cramped */}
-          <div className="relative w-full aspect-[5/3] min-h-[212px] sm:min-h-[238px] flex-1 overflow-hidden">
+          <div
+            onClick={panel.sfxSound ? () => handleTriggerPanelSfx(panel) : undefined}
+            className={`relative w-full aspect-[5/3] min-h-[212px] sm:min-h-[238px] flex-1 overflow-hidden ${
+              panel.sfxSound ? 'cursor-pointer' : ''
+            }`}
+          >
             <ComicPanelCanvas
               scene={panel.scene}
               zoomBoosting={finaleStage !== 'idle' && isPortal}

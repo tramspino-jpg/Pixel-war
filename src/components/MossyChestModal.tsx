@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Coins, Sparkles, X } from 'lucide-react';
-import { VEHICLE_ATTACHMENTS } from '../data/gameData';
+import { HEROES, VEHICLE_ATTACHMENTS, getHeroLuckBonus } from '../data/gameData';
 import { PersistentState, VehicleAttachmentId } from '../types/game';
 import { audioEngine } from '../utils/audio';
 
@@ -59,22 +59,25 @@ interface ClickFloat {
 
 function rollWeightedReward(persist: PersistentState): GachaDrop {
   const heroStars = persist.heroStars?.[persist.selectedHeroId] || 0;
+  const heroCfg = HEROES.find((h) => h.id === persist.selectedHeroId);
+  const heroLuck = getHeroLuckBonus(persist.selectedHeroId, heroStars, heroCfg?.unlockCost);
   const luxScore = heroStars + (persist.equippedVehicleId !== 'buggy_scout' ? 2 : 0) + (persist.equippedGunId !== 'pistol_silver' ? 2 : 0);
-  const vipBoost = Math.min(8, luxScore * 0.8);
+  const vipBoost = Math.min(14, luxScore * 0.8 + (heroLuck.dropLuckMult - 1) * 4.5);
+  const rewardMult = Math.min(2.4, 0.85 + heroLuck.dropLuckMult * 0.2);
 
   const lockedAtts = VEHICLE_ATTACHMENTS.filter((a) => !persist.unlockedAttachments?.[a.id]);
 
-  // Weighted pool: common drops high weight, rare VIP drops lower weight
+  // Weighted pool: common drops lower when using high-tier heroes, rare VIP drops boosted!
   const entries: Array<{ weight: number; make: () => GachaDrop }> = [
     {
-      weight: 34,
+      weight: Math.max(12, 34 - (heroLuck.dropLuckMult - 1) * 8),
       make: () => ({
         id: 'coins_common',
         rarity: 'Cơ Bản',
         rarityColor: '#ffd43b',
         title: 'Túi Xu Cổ Phủ Rêu',
-        summary: 'Nhận ngay 650 Xu vàng ròng để nâng cấp vũ khí và xe chiến đấu.',
-        coins: 650,
+        summary: `Nhận ngay ${Math.round(650 * rewardMult)} Xu vàng ròng để nâng cấp vũ khí và xe chiến đấu.`,
+        coins: Math.round(650 * rewardMult),
         skulls: 0,
         fragments: 0,
         darkSteel: 0,
@@ -84,14 +87,14 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
       }),
     },
     {
-      weight: 26,
+      weight: Math.max(10, 26 - (heroLuck.dropLuckMult - 1) * 6),
       make: () => ({
         id: 'heal_shield',
         rarity: 'Cơ Bản',
         rarityColor: '#69db7c',
         title: 'Bình Sinh Lực & Khiên Ngọc',
-        summary: 'Hồi 50% Máu, bật Khiên hộ thể 6 giây và nhận thêm 350 Xu.',
-        coins: 350,
+        summary: `Hồi 50% Máu, bật Khiên hộ thể 6 giây và nhận thêm ${Math.round(350 * rewardMult)} Xu.`,
+        coins: Math.round(350 * rewardMult),
         skulls: 0,
         fragments: 0,
         darkSteel: 0,
@@ -101,16 +104,16 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
       }),
     },
     {
-      weight: 18,
+      weight: 18 + heroLuck.dropLuckMult * 2.5,
       make: () => ({
         id: 'armor_frags',
         rarity: 'Cơ Bản',
         rarityColor: '#74c0fc',
         title: 'Hộp Mảnh Rèn Giáp Cổ',
-        summary: 'Nhận 4 Mảnh Rèn Giáp cùng 300 Xu cho Lò Rèn.',
-        coins: 300,
+        summary: `Nhận ${Math.round(4 * rewardMult)} Mảnh Rèn Giáp cùng ${Math.round(300 * rewardMult)} Xu cho Lò Rèn.`,
+        coins: Math.round(300 * rewardMult),
         skulls: 0,
-        fragments: 4,
+        fragments: Math.round(4 * rewardMult),
         darkSteel: 0,
         healPct: 0.2,
         shieldSec: 4,
@@ -118,16 +121,16 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
       }),
     },
     {
-      weight: 12 + vipBoost * 0.4,
+      weight: 12 + vipBoost * 0.9,
       make: () => ({
         id: 'rage_skulls',
         rarity: 'Hiếm',
         rarityColor: '#ff8787',
         title: 'Ấn Ký Cuồng Nộ & Đầu Lâu',
-        summary: 'Tăng +50% Sát thương trong 15s, tặng 15 Đầu Lâu và 1,200 Xu.',
-        coins: 1200,
-        skulls: 15,
-        fragments: 2,
+        summary: `Tăng +50% Sát thương trong 15s, tặng ${Math.round(15 * rewardMult)} Đầu Lâu và ${Math.round(1200 * rewardMult)} Xu.`,
+        coins: Math.round(1200 * rewardMult),
+        skulls: Math.round(15 * rewardMult),
+        fragments: Math.round(2 * rewardMult),
         darkSteel: 0,
         healPct: 0.4,
         shieldSec: 5,
@@ -135,24 +138,24 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
       }),
     },
     {
-      weight: 7 + vipBoost * 0.7,
+      weight: 7 + vipBoost * 1.5,
       make: () => ({
         id: 'dark_steel_vip',
         rarity: 'Cực Hiếm VIP',
         rarityColor: '#cc5de8',
         title: 'Kho Báu Thép Bóng Tối VIP',
-        summary: 'Trúng độc đắc: +3 Thép Bóng Tối, +6 Mảnh Rèn Giáp, 2,500 Xu và Khiên 10s!',
-        coins: 2500,
-        skulls: 20,
-        fragments: 6,
-        darkSteel: 3,
+        summary: `Trúng độc đắc: +${Math.max(3, Math.round(3 * rewardMult))} Thép Bóng Tối, +${Math.round(6 * rewardMult)} Mảnh Rèn Giáp, ${Math.round(2500 * rewardMult)} Xu và Khiên 10s!`,
+        coins: Math.round(2500 * rewardMult),
+        skulls: Math.round(20 * rewardMult),
+        fragments: Math.round(6 * rewardMult),
+        darkSteel: Math.max(3, Math.round(3 * rewardMult)),
         healPct: 1,
         shieldSec: 10,
         dmgBoostSec: 18,
       }),
     },
     {
-      weight: 3 + vipBoost * 0.5,
+      weight: 3 + vipBoost * 1.2,
       make: () => {
         if (lockedAtts.length > 0) {
           const picked = lockedAtts[Math.floor(Math.random() * lockedAtts.length)];
@@ -161,10 +164,10 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
             rarity: 'Cực Hiếm VIP',
             rarityColor: '#00f0ff',
             title: `Cổ Vật Xe: ${picked.name}`,
-            summary: `Mở khóa & trang bị miễn phí ${picked.name} lên xe, kèm 1,800 Xu!`,
-            coins: 1800,
-            skulls: 10,
-            fragments: 4,
+            summary: `Mở khóa & trang bị miễn phí ${picked.name} lên xe, kèm ${Math.round(1800 * rewardMult)} Xu!`,
+            coins: Math.round(1800 * rewardMult),
+            skulls: Math.round(10 * rewardMult),
+            fragments: Math.round(4 * rewardMult),
             darkSteel: 1,
             healPct: 1,
             shieldSec: 10,
@@ -177,11 +180,11 @@ function rollWeightedReward(persist: PersistentState): GachaDrop {
           rarity: 'Cực Hiếm VIP',
           rarityColor: '#ffe066',
           title: 'Rương Hoàng Kim Thần Thoại',
-          summary: 'Mưa kho báu cực hiếm: +4,500 Xu, +4 Thép Bóng Tối, +8 Mảnh Giáp!',
-          coins: 4500,
-          skulls: 35,
-          fragments: 8,
-          darkSteel: 4,
+          summary: `Mưa kho báu cực hiếm: +${Math.round(4500 * rewardMult)} Xu, +${Math.max(4, Math.round(4 * rewardMult))} Thép Bóng Tối, +${Math.round(8 * rewardMult)} Mảnh Giáp!`,
+          coins: Math.round(4500 * rewardMult),
+          skulls: Math.round(35 * rewardMult),
+          fragments: Math.round(8 * rewardMult),
+          darkSteel: Math.max(4, Math.round(4 * rewardMult)),
           healPct: 1,
           shieldSec: 12,
           dmgBoostSec: 20,

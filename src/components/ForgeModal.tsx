@@ -5,7 +5,7 @@ import {
   GUNS,
   RISK_FORGE_COST,
   SHIELDS,
-  SKULLS_PER_DARK_STEEL,
+  STEEL_SHARD_COST,
   VEHICLE_ATTACHMENTS,
   VEHICLES,
   getForgeBonusStats,
@@ -123,8 +123,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
   if (!open) return null;
 
   const darkSteel = state.darkSteel || 0;
-  const armorFragments = state.armorFragments || 0;
-  const canCraftCount = Math.floor(state.skulls / SKULLS_PER_DARK_STEEL);
+  const maxBuySteel = Math.floor((state.coins || 0) / STEEL_SHARD_COST);
 
   const heroForgeLv = state.forgedHeroes?.[curHero.id] || 0;
   const vehForgeLv = state.forgedVehicles?.[curVeh.id] || 0;
@@ -362,12 +361,11 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
   ) => {
     if (currentLv >= 10) return;
     const cost = getForgeCost(currentLv);
-    if (darkSteel < cost.darkSteel || armorFragments < cost.armorFragments) return;
+    if (darkSteel < cost.darkSteel) return;
     audioEngine.upgrade();
     onUpdateState((prev) => ({
       ...prev,
       darkSteel: Math.max(0, (prev.darkSteel || 0) - cost.darkSteel),
-      armorFragments: Math.max(0, (prev.armorFragments || 0) - cost.armorFragments),
       [category]: {
         ...prev[category],
         [targetId]: currentLv + 1,
@@ -394,7 +392,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               <span>LÒ RÈN THÉP BÓNG TỐI &amp; KHO GIÁP BOSS</span>
             </h2>
             <p className="text-xs text-[#cbb8d4] mt-0.5">
-              Đổi 9 Đầu Lâu lấy Mảnh Thép Bóng Tối; kết hợp Mảnh Rèn Giáp từ Boss để ép sức mạnh &amp; hào quang lên trang bị.
+              Không cần Đầu Lâu! Mua trực tiếp Mảnh Thép giá 10,000 Xu/mảnh để rèn giáp, thêm chi tiết thép mới cực ngầu và tăng mạnh sức mạnh.
             </p>
           </div>
 
@@ -403,17 +401,9 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               <Coins className="w-3.5 h-3.5 text-[#ffd43b]" />
               <span className="text-[#ffd43b] font-bold">{state.coins.toLocaleString()} Xu</span>
             </div>
-            <div className="hud-glass border border-[#ff4d6d]/40 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
-              <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
-              <span className="text-[#ffa8a8] font-bold">{state.skulls} Đầu lâu</span>
-            </div>
-            <div className="hud-glass border border-[#b15cff]/45 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
-              <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
-              <span className="text-[#e599f7] font-bold">{darkSteel} Thép Bóng Tối</span>
-            </div>
-            <div className="hud-glass border border-[#ffa94d]/45 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
-              <Shield className="w-3.5 h-3.5 text-[#ffd43b]" />
-              <span className="text-[#ffe066] font-bold">{armorFragments} Mảnh Giáp</span>
+            <div className="hud-glass border border-[#74c0fc]/45 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs">
+              <Flame className="w-3.5 h-3.5 text-[#74c0fc]" />
+              <span className="text-[#d0ebff] font-bold">{darkSteel} Mảnh Thép</span>
             </div>
             <button
               onClick={onClose}
@@ -635,55 +625,49 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
           </div>
         ) : tab === 'forge' ? (
           <div className="overflow-y-auto custom-scroll pr-1 space-y-4">
-            {/* 9 Skulls -> 1 Dark Steel Converter */}
-            <div className="pixel-panel-soft bg-[#1d1424] border border-[#b15cff]/40 p-3.5 flex flex-wrap items-center justify-between gap-3">
+            {/* Direct Steel Shard Purchase (10,000 coins each, no skulls required!) */}
+            <div className="pixel-panel-soft bg-[#121a24] border border-[#74c0fc]/45 p-3.5 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-arcade text-sm font-bold text-[#ffd43b]">
-                  LÒ LUYỆN ĐẦU LÂU → MẢNH THÉP BÓNG TỐI
+                  MUA MẢNH THÉP RÈN GIÁP (KHÔNG CẦN ĐẦU LÂU!)
                 </div>
-                <div className="text-xs text-[#e0d0eb] mt-0.5">
-                  Tỷ lệ: <strong className="text-[#ff8787]">{SKULLS_PER_DARK_STEEL} Đầu Lâu</strong> ={' '}
-                  <strong className="text-[#e599f7]">1 Mảnh Thép Bóng Tối</strong>. Có thể rèn{' '}
-                  <strong className="text-[#ffd43b]">{canCraftCount}</strong> mảnh ngay.
+                <div className="text-xs text-[#d0ebff] mt-0.5">
+                  Giá: <strong className="text-[#ffd43b]">{STEEL_SHARD_COST.toLocaleString()} Xu</strong> ={' '}
+                  <strong className="text-[#74c0fc]">1 Mảnh Thép</strong>. Rèn càng cao giáp càng có{' '}
+                  <strong className="text-[#ff8787]">chi tiết thép mới</strong> (+1 Vai thép, +3 Gai thép &amp; Lõi, +6 Khiên bay, +9 Vương miện)!
+                </div>
+                <div className="text-[11px] text-[#8ce99a] mt-0.5">
+                  Có thể mua ngay tối đa <strong className="font-mono-num">{maxBuySteel}</strong> Mảnh Thép.
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    if (state.skulls < SKULLS_PER_DARK_STEEL) return;
-                    audioEngine.upgrade();
-                    onUpdateState((prev) => ({
-                      ...prev,
-                      skulls: prev.skulls - SKULLS_PER_DARK_STEEL,
-                      darkSteel: (prev.darkSteel || 0) + 1,
-                    }));
-                  }}
-                  disabled={state.skulls < SKULLS_PER_DARK_STEEL}
-                  className="pixel-btn px-3 py-2 bg-[#7048e8] text-white text-xs font-bold font-mono-num inline-flex items-center gap-1"
-                >
-                  <span>ĐÚC +1 ({SKULLS_PER_DARK_STEEL}</span>
-                  <Skull className="w-3.5 h-3.5 text-[#ffa8a8]" />
-                  <span>)</span>
-                </button>
-                <button
-                  onClick={() => {
-                    if (canCraftCount <= 0) return;
-                    audioEngine.upgrade();
-                    onUpdateState((prev) => {
-                      const count = Math.floor(prev.skulls / SKULLS_PER_DARK_STEEL);
-                      if (count <= 0) return prev;
-                      return {
-                        ...prev,
-                        skulls: prev.skulls - count * SKULLS_PER_DARK_STEEL,
-                        darkSteel: (prev.darkSteel || 0) + count,
-                      };
-                    });
-                  }}
-                  disabled={canCraftCount <= 0}
-                  className="pixel-btn px-3 py-2 bg-[#ff2a4b] text-white text-xs font-bold font-mono-num"
-                >
-                  ĐÚC TẤT CẢ (+{canCraftCount})
-                </button>
+              <div className="flex flex-wrap items-center gap-2 font-mono-num">
+                {[1, 5, 10].map((qty) => {
+                  const totalCost = qty * STEEL_SHARD_COST;
+                  const canBuy = (state.coins || 0) >= totalCost;
+                  return (
+                    <button
+                      key={qty}
+                      onClick={() => {
+                        if ((state.coins || 0) < totalCost) {
+                          audioEngine.uiError();
+                          return;
+                        }
+                        audioEngine.upgrade();
+                        onUpdateState((prev) => ({
+                          ...prev,
+                          coins: Math.max(0, prev.coins - totalCost),
+                          darkSteel: (prev.darkSteel || 0) + qty,
+                        }));
+                      }}
+                      disabled={!canBuy}
+                      className={`pixel-btn px-3 py-2 text-xs font-bold ${
+                        canBuy ? 'bg-[#1971c2] text-white hover:brightness-110' : 'bg-[#2a312c] text-[#869689]'
+                      }`}
+                    >
+                      MUA +{qty} ({totalCost.toLocaleString()} XU)
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -693,10 +677,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               {(() => {
                 const cost = getForgeCost(heroForgeLv);
                 const curBonus = getForgeBonusStats(heroForgeLv);
-                const canForge =
-                  heroForgeLv < 10 &&
-                  darkSteel >= cost.darkSteel &&
-                  armorFragments >= cost.armorFragments;
+                const canForge = heroForgeLv < 10 && darkSteel >= cost.darkSteel;
                 return (
                   <div className="pixel-panel-soft p-3.5 border border-[#ff4d6d]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
@@ -725,11 +706,11 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     <button
                       onClick={() => handleForgeTarget('forgedHeroes', curHero.id, heroForgeLv)}
                       disabled={!canForge}
-                      className="pixel-btn w-full py-2 px-3 bg-gradient-to-r from-[#ae3ec9] to-[#ff2a4b] text-white text-xs font-bold font-mono-num"
+                      className="pixel-btn w-full py-2 px-3 bg-gradient-to-r from-[#1971c2] to-[#ff2a4b] text-white text-xs font-bold font-mono-num"
                     >
                       {heroForgeLv >= 10
                         ? 'ĐÃ ĐẠT RÈN +10 TỐI ĐA'
-                        : `ÉP +1 (${cost.darkSteel} Thép · ${cost.armorFragments} Mảnh)`}
+                        : `RÈN GIÁP +1 (${cost.darkSteel} Mảnh Thép)`}
                     </button>
                   </div>
                 );
@@ -739,10 +720,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               {(() => {
                 const cost = getForgeCost(vehForgeLv);
                 const curBonus = getForgeBonusStats(vehForgeLv);
-                const canForge =
-                  vehForgeLv < 10 &&
-                  darkSteel >= cost.darkSteel &&
-                  armorFragments >= cost.armorFragments;
+                const canForge = vehForgeLv < 10 && darkSteel >= cost.darkSteel;
                 return (
                   <div className="pixel-panel-soft p-3.5 border border-[#74c0fc]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
@@ -770,7 +748,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     >
                       {vehForgeLv >= 10
                         ? 'ĐÃ ĐẠT RÈN +10 TỐI ĐA'
-                        : `ÉP +1 (${cost.darkSteel} Thép · ${cost.armorFragments} Mảnh)`}
+                        : `RÈN +1 (${cost.darkSteel} Mảnh Thép)`}
                     </button>
                   </div>
                 );
@@ -780,10 +758,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               {curGun1 && (() => {
                 const cost = getForgeCost(gun1ForgeLv);
                 const curBonus = getForgeBonusStats(gun1ForgeLv);
-                const canForge =
-                  gun1ForgeLv < 10 &&
-                  darkSteel >= cost.darkSteel &&
-                  armorFragments >= cost.armorFragments;
+                const canForge = gun1ForgeLv < 10 && darkSteel >= cost.darkSteel;
                 return (
                   <div className="pixel-panel-soft p-3.5 border border-[#ffa94d]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
@@ -811,7 +786,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     >
                       {gun1ForgeLv >= 10
                         ? 'ĐÃ ĐẠT RÈN +10 TỐI ĐA'
-                        : `ÉP +1 (${cost.darkSteel} Thép · ${cost.armorFragments} Mảnh)`}
+                        : `RÈN +1 (${cost.darkSteel} Mảnh Thép)`}
                     </button>
                   </div>
                 );
@@ -821,10 +796,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               {curGun2 && (() => {
                 const cost = getForgeCost(gun2ForgeLv);
                 const curBonus = getForgeBonusStats(gun2ForgeLv);
-                const canForge =
-                  gun2ForgeLv < 10 &&
-                  darkSteel >= cost.darkSteel &&
-                  armorFragments >= cost.armorFragments;
+                const canForge = gun2ForgeLv < 10 && darkSteel >= cost.darkSteel;
                 return (
                   <div className="pixel-panel-soft p-3.5 border border-[#74c0fc]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
@@ -852,7 +824,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     >
                       {gun2ForgeLv >= 10
                         ? 'ĐÃ ĐẠT RÈN +10 TỐI ĐA'
-                        : `ÉP +1 (${cost.darkSteel} Thép · ${cost.armorFragments} Mảnh)`}
+                        : `RÈN +1 (${cost.darkSteel} Mảnh Thép)`}
                     </button>
                   </div>
                 );
@@ -862,10 +834,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
               {curShield && (() => {
                 const cost = getForgeCost(shieldForgeLv);
                 const curBonus = getForgeBonusStats(shieldForgeLv);
-                const canForge =
-                  shieldForgeLv < 10 &&
-                  darkSteel >= cost.darkSteel &&
-                  armorFragments >= cost.armorFragments;
+                const canForge = shieldForgeLv < 10 && darkSteel >= cost.darkSteel;
                 return (
                   <div className="pixel-panel-soft p-3.5 border border-[#38d9a9]/35 flex flex-col justify-between gap-3">
                     <div className="space-y-2">
@@ -893,7 +862,7 @@ export const ForgeModal: React.FC<ForgeModalProps> = ({ open, state, onUpdateSta
                     >
                       {shieldForgeLv >= 10
                         ? 'ĐÃ ĐẠT RÈN +10 TỐI ĐA'
-                        : `ÉP +1 (${cost.darkSteel} Thép · ${cost.armorFragments} Mảnh)`}
+                        : `RÈN +1 (${cost.darkSteel} Mảnh Thép)`}
                     </button>
                   </div>
                 );

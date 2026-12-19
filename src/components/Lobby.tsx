@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, Car, ChevronLeft, ChevronRight, Cloud, Crosshair, Crown, Diamond, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, ScrollText, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, Swords, Trophy, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, Car, ChevronLeft, ChevronRight, Cloud, Crosshair, Crown, Diamond, Feather, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, ScrollText, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, Swords, Trophy, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import {
   BIOMES,
   DARK_COSMETIC_COSTS,
@@ -709,6 +709,17 @@ export const Lobby: React.FC<LobbyProps> = ({
               <button
                 onClick={() => {
                   audioEngine.uiClick();
+                  setShopMode('wings');
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#193047] hover:bg-[#21405e] border-[#74c0fc]/60 text-[#d0ebff] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Feather className="w-3.5 h-3.5 text-[#74c0fc]" />
+                <span>Cánh (20)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
                   setShopMode('gun');
                 }}
                 className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#1b232a] hover:bg-[#232e36] border-[#ff922b]/50 text-[#ffe8cc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -989,6 +1000,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                       heroId={hero.id}
                       stars={hStars}
                       skinId={state.equippedSkins?.[hero.id] || 'default'}
+                      wingId={selected ? state.equippedWingId : undefined}
                       equippedHeroArmorPieces={state.equippedHeroArmorPieces}
                       darkWings={isHeroAbyss && !!state.darkCosmetics?.shadowWingsEnabled}
                       darkAura={isHeroAbyss && !!state.darkCosmetics?.darkAuraEnabled}
@@ -1230,6 +1242,29 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <div className="font-mono-num text-lg font-bold text-[#69db7c] mt-0.5">
                     {Math.round(computed.armorPct * 100)}%
                   </div>
+                </div>
+              </div>
+
+              {/* Hero Luck & VIP Drop Multiplier Banner */}
+              <div className="rounded-xl p-2.5 bg-gradient-to-r from-[#14231b] via-[#10242a] to-[#1c1224] border border-[#51cf66]/40 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-base">🍀</span>
+                  <div>
+                    <div className="text-[11px] font-bold text-[#8ce99a] flex items-center gap-1.5">
+                      <span>VẬN MAY &amp; RƠI ĐỒ XỊN:</span>
+                      <span className="font-mono-num px-1.5 py-0.5 rounded bg-black/40 border border-white/10" style={{ color: computed.luck.color }}>
+                        {computed.luck.tierName}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-[#bfd0c6]">
+                      Tướng cấp cao tăng mạnh tỷ lệ rớt Giáp Xe, Kim Cương, Chìa Gacha &amp; Buff 5★–12★
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 font-mono-num text-xs font-bold shrink-0">
+                  <span className="text-[#ffd43b]">Rơi Đồ x{computed.luck.dropLuckMult.toFixed(2)}</span>
+                  <span className="text-[#a5d8ff]">Buff Xịn x{computed.luck.buffRarityMult.toFixed(2)}</span>
+                  <span className="text-[#69db7c]">+{computed.luck.luckPercent}% May Mắn</span>
                 </div>
               </div>
 

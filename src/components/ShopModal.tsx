@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Car, Crosshair, Crown, Diamond, KeyRound, Lightbulb, Lock, Package, RotateCw, Search, Shield, User, Wrench, Zap } from 'lucide-react';
+import { AlertTriangle, Car, Crosshair, Crown, Diamond, Feather, KeyRound, Lightbulb, Lock, Package, RotateCw, Search, Shield, User, Wrench, Zap } from 'lucide-react';
 import {
   BOSS_ARMORS,
   getAttachmentComputedStats,
@@ -40,9 +40,11 @@ import {
   getVehicleStarCost,
   getVehicleThreeSkills,
   getVehicleUpgradeCost,
+  getWingById,
   GUN_STAR_TIERS,
   GUNS,
   HERO_ARMOR_PIECES,
+  HERO_PHASE2_COSTS,
   HEROES,
   HeroMeleeSelection,
   setEquippedMeleeInVehicleSlots,
@@ -52,6 +54,7 @@ import {
   VEHICLE_AUX_GUNS,
   VEHICLE_STAR_TIERS,
   VEHICLES,
+  WINGS,
 } from '../data/gameData';
 import {
   BossArmorId,
@@ -73,6 +76,7 @@ import {
 import { ActiveSessionAccountRef, verifyAdminPasscode } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
 import { AdminPanel } from './AdminPanel';
+import { drawEquippedWingSprite } from '../utils/sprites';
 import {
   GunPreviewCanvas,
   HeroCloseUpPreviewCanvas,
@@ -80,7 +84,33 @@ import {
   VehiclePreviewCanvas,
 } from './SpritePreview';
 
-export type ShopMode = 'hero' | 'gun' | 'car' | 'shield' | 'attachments' | 'admin' | null;
+export type ShopMode = 'hero' | 'gun' | 'car' | 'shield' | 'attachments' | 'wings' | 'admin' | null;
+
+const WingPreviewCanvas: React.FC<{ wingId: string; width?: number; height?: number }> = ({
+  wingId,
+  width = 160,
+  height = 84,
+}) => {
+  const ref = React.useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let raf = 0;
+    const start = performance.now();
+    const render = (now: number) => {
+      const t = (now - start) / 1000;
+      ctx.clearRect(0, 0, width, height);
+      ctx.imageSmoothingEnabled = false;
+      drawEquippedWingSprite(ctx, wingId, width / 2, height / 2 + 8, 1.35, t, 1);
+      raf = requestAnimationFrame(render);
+    };
+    raf = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(raf);
+  }, [wingId, width, height]);
+  return <canvas ref={ref} width={width} height={height} className="w-full h-20 object-contain" />;
+};
 
 interface ShopModalProps {
   mode: ShopMode;
@@ -965,6 +995,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   ? `Garage Xe Chiến Đấu (${VEHICLES.length} Xe)`
                   : mode === 'attachments'
                   ? `Trang Bị Cận Chiến & Phòng Thủ Xe (${VEHICLE_ATTACHMENTS.length} Món)`
+                  : mode === 'wings'
+                  ? `Cửa Hàng Cánh Nhân Vật (${WINGS.length} Đôi Cánh)`
                   : `Kho Khiên Phòng Thủ (${SHIELDS.length} Loại)`}
               </span>
             </h2>
@@ -972,13 +1004,15 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               {mode === 'admin'
                 ? 'Xem toàn bộ tài khoản đã đăng nhập, tặng tiền, tặng nhân vật/súng/xe tăng và bán/bàn giao tài khoản cho người mua.'
                 : mode === 'hero'
-                ? 'Xem nhân vật phóng đại cận cảnh trước mắt để gắn trực tiếp súng lên hai tay, chọn vũ khí cận chiến, khiên và giáp.'
+                ? 'Xem nhân vật phóng đại cận cảnh trước mắt để gắn súng, vũ khí cận chiến, khiên, giáp và mở khóa Phase 2.'
                 : mode === 'gun'
                 ? 'Trang bị 2 súng cầm tay, mở khóa 3 chiêu riêng cho từng súng và lắp trực tiếp vào các ô súng trên xe (tự bắn 100% uy lực).'
                 : mode === 'car'
                 ? 'Xe đang chọn nằm ngay trên đầu Garage với các ô trống thật để gắn súng từ kho, tháp pháo và cưa phòng thủ.'
                 : mode === 'attachments'
                 ? 'Gắn máy cưa, dây thép gai, mũi gai đâm, lưới điện Tesla và lưỡi liềm xoay quanh xe để chặn quái áp sát.'
+                : mode === 'wings'
+                ? 'Mua và đeo 20 đôi cánh từ Thường đến Chí Tôn — tăng HP, Sát Thương, Tốc Độ và Giáp trực tiếp cho nhân vật!'
                 : 'Mua và nâng cấp 4 chỉ số (Cấp, Giáp %, Máu, Phản Đòn) cho 10 loại khiên đến Khiên Ass Dark.'}
             </p>
             {onChangeMode && (
@@ -986,6 +1020,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 {(
                   [
                     { id: 'hero', label: 'Nhân Vật', Icon: User },
+                    { id: 'wings', label: 'Cánh (20)', Icon: Feather },
                     { id: 'gun', label: 'Kho Súng', Icon: Crosshair },
                     { id: 'car', label: 'Garage Xe', Icon: Car },
                     { id: 'attachments', label: 'Trang Bị Xe', Icon: Wrench },
@@ -1178,6 +1213,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       gunForgeLv={hasPrimaryGun && state.equippedGunId !== 'none' ? state.forgedGuns?.[state.equippedGunId] || 0 : 0}
                       shieldForgeLv={curShieldForgeLv}
                       skinId={state.equippedSkins?.[curHero.id] || 'default'}
+                      wingId={state.equippedWingId}
                       equippedHeroArmorPieces={state.equippedHeroArmorPieces}
                       darkWings={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.shadowWingsEnabled}
                       darkAura={curHero.id === 'abyss_sovereign' && !!state.darkCosmetics?.darkAuraEnabled}
@@ -1239,114 +1275,75 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Hero Skin VIP Upgrade Switcher (Male Base -> VIP Female + Stat Buffs) */}
-                  <div className="bg-[#141c17] border border-[#e599f7]/45 rounded p-2.5 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold text-[#e599f7]">
-                      <span>SKIN CHIẾN THẦN NAM VIP ({getHeroSkins(curHero.id).filter((s) => !!state.unlockedSkins?.[s.id]).length}/{getHeroSkins(curHero.id).length})</span>
-                      <span className="text-[10px] text-[#ffd43b]">
-                        {curHeroSkin ? curHeroSkin.name : 'Chiến Thần Nam (Mặc Định)'}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-[#c8d8ca]">
-                      Mọi skin mới đều mở khóa <strong className="text-[#ffd43b]">Chiêu Chủ Động [G] + Nội Tại Riêng</strong> cực bá đạo cùng giáp trụ VIP tăng chỉ số toàn diện!
-                    </div>
-                    {curHeroSkin && (
-                      <div className="rounded border border-[#ffd43b]/40 bg-[#1e1529] px-2 py-1.5 text-[10px] space-y-0.5">
-                        <div className="font-bold text-[#ffd43b]">
-                          ⚡ Chiêu Skin [G]: {curHeroSkin.skinSkill.name} (Hồi {curHeroSkin.skinSkill.cooldownSec}s · x{curHeroSkin.skinSkill.dmgMult} ST)
+                  {/* Phase 2 (Thức Tỉnh II) Unlock per Hero — Skin purchasing removed per user request */}
+                  {(() => {
+                    const p2Meta = HERO_PHASE2_COSTS[curHero.id];
+                    const p2Unlocked = !!state.unlockedHeroPhase2?.[curHero.id];
+                    const activeWing = getWingById(state.equippedWingId);
+                    return (
+                      <div className="bg-[#161a24] border-2 border-[#ffd43b]/55 rounded p-2.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-bold">
+                          <span style={{ color: p2Meta.color }}>⚡ PHASE 2: {p2Meta.title}</span>
+                          <span className={`px-1.5 py-0.5 rounded text-[9px] ${p2Unlocked ? 'bg-[#51cf66] text-[#111412]' : 'bg-black/50 text-[#ffd43b]'}`}>
+                            {p2Unlocked ? 'ĐÃ MỞ KHÓA' : 'CHƯA MUA'}
+                          </span>
                         </div>
-                        <div className="text-[#e9ecef]">{curHeroSkin.skinSkill.activeSummary}</div>
-                        <div className="text-[#69db7c]">✦ Nội tại ({curHeroSkin.skinSkill.passiveName}): {curHeroSkin.skinSkill.passiveSummary}</div>
-                      </div>
-                    )}
-
-                    <button
-                      onClick={() => {
-                        audioEngine.uiClick();
-                        onUpdateState((prev) => ({
-                          ...prev,
-                          equippedSkins: { ...(prev.equippedSkins || {}), [curHero.id]: 'default' },
-                        }));
-                      }}
-                      className={`w-full px-2.5 py-1.5 rounded border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
-                        !state.equippedSkins?.[curHero.id] || state.equippedSkins?.[curHero.id] === 'default'
-                          ? 'bg-[#ffd43b] text-[#111412] border-white'
-                          : 'bg-[#1c241e] text-[#c7d6c8] border-white/15 hover:border-white/35'
-                      }`}
-                    >
-                      <span>Mặc Định (Chiến Binh Nam Gốc)</span>
-                      <span className="text-[10px] opacity-80">Nguyên bản</span>
-                    </button>
-
-                    <div className="space-y-1.5 max-h-56 overflow-y-auto custom-scroll pr-1">
-                      {getHeroSkins(curHero.id).map((sk) => {
-                        const skUnl = !!state.unlockedSkins?.[sk.id];
-                        const skEq = state.equippedSkins?.[curHero.id] === sk.id;
-                        return (
-                          <div
-                            key={sk.id}
-                            className={`rounded border p-2 space-y-1 ${
-                              skEq
-                                ? 'bg-[#2a1f36] border-white ring-1 ring-[#ffd43b]'
-                                : skUnl
-                                ? 'bg-[#1e1928] border-white/25'
-                                : 'bg-[#12141a] border-white/10'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] font-bold truncate" style={{ color: sk.badgeColor }}>
-                                {sk.name}
-                              </span>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/50 text-[#ffe066] shrink-0">
-                                {sk.rarityLabel}
-                              </span>
-                            </div>
-                            <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
-                              +{sk.hpBonus} HP · +{Math.round(sk.dmgPctBonus * 100)}% ST · +{sk.speedBonus} Tốc · +
-                              {Math.round(sk.critBonus * 100)}% CM · +{Math.round(sk.armorBonus * 100)}% Giáp
-                            </div>
-                            <div className="rounded bg-black/35 border border-white/10 px-1.5 py-1 text-[9.5px] space-y-0.5">
-                              <div className="font-bold text-[#ffd43b] truncate">
-                                ⚡ Chiêu Mới [G]: {sk.skinSkill.name}
-                              </div>
-                              <div className="text-[#d8e6da] leading-snug">{sk.skinSkill.activeSummary}</div>
-                              <div className="text-[#74c0fc] leading-snug">✦ {sk.skinSkill.passiveName}: {sk.skinSkill.passiveSummary}</div>
-                            </div>
-                            {skUnl ? (
-                              <button
-                                onClick={() => equipOrUnlockHeroSkin(sk)}
-                                className={`w-full py-1 rounded text-[10px] font-bold cursor-pointer ${
-                                  skEq
-                                    ? 'bg-[#51cf66] text-[#111412]'
-                                    : 'bg-[#7048e8] hover:bg-[#7950f2] text-white'
-                                }`}
-                              >
-                                {skEq ? '✓ ĐANG MẶC SKIN NAM VIP' : 'TRANG BỊ SKIN NAM VIP'}
-                              </button>
-                            ) : (
-                              <div className="grid grid-cols-2 gap-1.5">
-                                <button
-                                  disabled={state.coins < sk.unlockCostCoins}
-                                  onClick={() => equipOrUnlockHeroSkin(sk, 'coins')}
-                                  className="py-1 px-1.5 rounded bg-[#fab005] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate"
-                                >
-                                  Nâng {sk.unlockCostCoins.toLocaleString()} Xu
-                                </button>
-                                <button
-                                  disabled={(state.diamonds || 0) < sk.unlockCostDiamonds}
-                                  onClick={() => equipOrUnlockHeroSkin(sk, 'diamonds')}
-                                  className="py-1 px-1.5 rounded bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed truncate inline-flex items-center justify-center gap-1"
-                                >
-                                  <span>Nâng {sk.unlockCostDiamonds}</span>
-                                  <Diamond className="w-3 h-3" />
-                                </button>
-                              </div>
-                            )}
+                        <div className="text-[10.5px] text-[#dce8de] leading-snug">
+                          {p2Meta.desc}
+                        </div>
+                        {p2Unlocked ? (
+                          <div className="w-full py-1.5 px-2 rounded bg-[#1b3a24] border border-[#51cf66]/60 text-[#8ce99a] text-[10.5px] font-bold text-center">
+                            ✓ Sẵn sàng: Khi chết trong trận sẽ bay lên lóe sáng nổ tung → hóa {p2Meta.title}!
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              disabled={state.coins < p2Meta.coins}
+                              onClick={() => {
+                                audioEngine.gachaWin(true);
+                                onUpdateState((prev) => ({
+                                  ...prev,
+                                  coins: prev.coins - p2Meta.coins,
+                                  unlockedHeroPhase2: { ...(prev.unlockedHeroPhase2 || {}), [curHero.id]: true },
+                                }));
+                              }}
+                              className="py-1.5 px-2 rounded bg-[#fab005] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10.5px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              Mua {p2Meta.coins.toLocaleString()} Xu
+                            </button>
+                            <button
+                              disabled={(state.diamonds || 0) < p2Meta.diamonds}
+                              onClick={() => {
+                                audioEngine.gachaWin(true);
+                                onUpdateState((prev) => ({
+                                  ...prev,
+                                  diamonds: (prev.diamonds || 0) - p2Meta.diamonds,
+                                  unlockedHeroPhase2: { ...(prev.unlockedHeroPhase2 || {}), [curHero.id]: true },
+                                }));
+                              }}
+                              className="py-1.5 px-2 rounded bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10.5px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center gap-1"
+                            >
+                              <span>Mua {p2Meta.diamonds}</span>
+                              <Diamond className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+                        <div className="pt-1 border-t border-white/10 flex items-center justify-between text-[10px]">
+                          <span className="text-[#c8d8ca]">
+                            Cánh đang đeo: <strong className="text-[#74c0fc]">{activeWing ? activeWing.name : 'Chưa đeo cánh'}</strong>
+                          </span>
+                          {onChangeMode && (
+                            <button
+                              onClick={() => { audioEngine.uiClick(); onChangeMode('wings'); }}
+                              className="px-2 py-0.5 rounded bg-[#364fc7] hover:bg-[#4263eb] text-white font-bold cursor-pointer"
+                            >
+                              Chọn Cánh →
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Stats & Star Upgrade CTA */}
                   <div className="space-y-2">
@@ -1653,9 +1650,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       <div className="pixel-panel p-3.5 bg-[#1b222a] border border-[#ffd43b]/45 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <h4 className="font-arcade text-sm font-bold text-[#ffd43b]">
-                              4. GIÁP NHÂN VẬT LẮP TRỰC TIẾP (5 BỘ PHẬN · TỰ ĐỔI MÀU THEO TƯỚNG)
-                            </h4>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="font-arcade text-sm font-bold text-[#ffd43b]">
+                                4. BỘ THẦN GIÁP CHIẾN THẦN (5 BỘ PHẬN · TỰ ĐỔI MÀU)
+                              </h4>
+                              <span className="armor-prestige-badge">
+                                {equippedCount >= 5 ? 'HOÀNG KIM ĐỈNH PHONG' : equippedCount >= 3 ? 'THÁNH ẤN KÍCH HOẠT' : 'CHẾ TÁC PIXEL CAO CẤP'}
+                              </span>
+                            </div>
                             <p className="text-[11px] text-[#bfd1e0] mt-0.5">
                               Trang bị hiện ngay lên thân {curHero.name} trong sảnh &amp; trận chiến, tự đồng bộ màu sắc theo tướng &amp; skin!
                             </p>
@@ -1683,22 +1685,22 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                               >
                                 <div className="space-y-1">
                                   <div className="flex items-center justify-between gap-1 text-[10px]">
-                                    <span className="font-bold uppercase tracking-wider text-[#74c0fc]">
+                                    <span className="armor-prestige-badge">
                                       {piece.slot === 'helm'
-                                        ? 'Mũ Giáp'
+                                        ? 'Mũ Vương Giả'
                                         : piece.slot === 'chest'
-                                        ? 'Áo Ngực'
+                                        ? 'Chiến Giáp Ngực'
                                         : piece.slot === 'pauldrons'
-                                        ? 'Cầu Vai'
+                                        ? 'Cầu Vai Long Lân'
                                         : piece.slot === 'gauntlets'
-                                        ? 'Găng Tay'
-                                        : 'Giáp Chân'}
+                                        ? 'Thiết Găng'
+                                        : 'Chiến Hài'}
                                     </span>
                                     <span className={`font-mono-num font-bold ${eq ? 'text-[#51cf66]' : 'text-[#ffd43b]'}`}>
                                       {eq ? '✓ ĐANG MẶC' : unl ? 'ĐÃ CÓ' : `${piece.unlockCost.toLocaleString()} XU`}
                                     </span>
                                   </div>
-                                  <div className="text-xs font-bold text-white">{piece.name}</div>
+                                  <div className="text-xs font-bold text-[#fff3bf] tracking-wide">{piece.name}</div>
                                   <div className="text-[10.5px] text-[#bfd1dc] leading-snug">{piece.desc}</div>
                                   <div className="text-[10px] font-mono-num text-[#8ce99a] font-semibold">
                                     +{piece.hpBonus} HP · +{Math.round(piece.armorBonus * 100)}% Giáp · +
@@ -3133,6 +3135,108 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               });
               })()}
               </>
+          ) : mode === 'wings' ? (
+            <>
+              <div className="col-span-full pixel-panel p-3 bg-[#151c28] border-2 border-[#74c0fc]/55 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-arcade text-sm font-bold text-[#74c0fc]">
+                    KHO 20 ĐÔI CÁNH CHIẾN THẦN ({WINGS.filter((w) => !!state.unlockedWings?.[w.id]).length}/20 ĐÃ SỞ HỮU)
+                  </h3>
+                  <p className="text-xs text-[#c8d8e6]">
+                    Mua và đeo cánh để hiện trực tiếp trên lưng nhân vật, tăng mạnh HP, Sát Thương, Tốc Độ và Giáp Thép!
+                  </p>
+                </div>
+                {state.equippedWingId && state.equippedWingId !== 'none' && (
+                  <button
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      onUpdateState((prev) => ({ ...prev, equippedWingId: 'none' }));
+                    }}
+                    className="pixel-btn px-3 py-1.5 bg-[#343a40] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Tháo Cánh Đang Đeo
+                  </button>
+                )}
+              </div>
+              {WINGS.map((w) => {
+                const owned = !!state.unlockedWings?.[w.id];
+                const equipped = state.equippedWingId === w.id;
+                const rarityBorder =
+                  w.rarity === 'MYTHIC' ? 'border-[#ffd43b]'
+                  : w.rarity === 'LEGENDARY' ? 'border-[#ff922b]'
+                  : w.rarity === 'EPIC' ? 'border-[#cc5de8]'
+                  : w.rarity === 'RARE' ? 'border-[#38bdf8]'
+                  : 'border-white/20';
+                return (
+                  <div
+                    key={w.id}
+                    className={`pixel-panel p-3 bg-[#121820] border-2 ${equipped ? 'border-[#51cf66] ring-2 ring-[#51cf66]/40' : rarityBorder} flex flex-col gap-2`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-xs truncate" style={{ color: w.glowColor }}>{w.name}</span>
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-black/55 text-[#ffe066] shrink-0">{w.tag}</span>
+                    </div>
+                    <div className="bg-[#0b1016] border border-white/10 rounded p-1 flex items-center justify-center">
+                      <WingPreviewCanvas wingId={w.id} />
+                    </div>
+                    <div className="text-[10.5px] font-mono-num text-[#8ce99a] font-bold">
+                      +{w.hpBonus} HP · +{Math.round(w.dmgPctBonus * 100)}% ST · +{w.speedBonus} Tốc · +{Math.round(w.armorBonus * 100)}% Giáp
+                    </div>
+                    <p className="text-[10px] text-[#c5d3de] leading-snug">{w.desc}</p>
+                    {owned ? (
+                      <button
+                        onClick={() => {
+                          audioEngine.uiClick();
+                          onUpdateState((prev) => ({
+                            ...prev,
+                            equippedWingId: equipped ? 'none' : w.id,
+                          }));
+                        }}
+                        className={`pixel-btn w-full py-2 text-xs font-bold cursor-pointer ${
+                          equipped ? 'bg-[#51cf66] text-[#111412]' : 'bg-[#364fc7] text-white'
+                        }`}
+                      >
+                        {equipped ? '✓ ĐANG ĐEO CÁNH NÀY' : 'ĐEO CÁNH LÊN LƯNG'}
+                      </button>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1.5 mt-auto">
+                        <button
+                          disabled={state.coins < w.unlockCostCoins}
+                          onClick={() => {
+                            audioEngine.gachaWin(true);
+                            onUpdateState((prev) => ({
+                              ...prev,
+                              coins: prev.coins - w.unlockCostCoins,
+                              unlockedWings: { ...(prev.unlockedWings || {}), [w.id]: true },
+                              equippedWingId: w.id,
+                            }));
+                          }}
+                          className="pixel-btn py-1.5 px-1 bg-[#fab005] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          {w.unlockCostCoins.toLocaleString()} Xu
+                        </button>
+                        <button
+                          disabled={(state.diamonds || 0) < w.unlockCostDiamonds}
+                          onClick={() => {
+                            audioEngine.gachaWin(true);
+                            onUpdateState((prev) => ({
+                              ...prev,
+                              diamonds: (prev.diamonds || 0) - w.unlockCostDiamonds,
+                              unlockedWings: { ...(prev.unlockedWings || {}), [w.id]: true },
+                              equippedWingId: w.id,
+                            }));
+                          }}
+                          className="pixel-btn py-1.5 px-1 bg-[#22b8cf] disabled:bg-[#2a2e35] disabled:text-[#6c757d] text-[#111412] text-[10px] font-bold font-mono-num cursor-pointer disabled:cursor-not-allowed inline-flex items-center justify-center gap-0.5"
+                        >
+                          <span>{w.unlockCostDiamonds}</span>
+                          <Diamond className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
           ) : mode === 'attachments' ? (
             <>
               {/* 5 Universal Vehicle Armor Plates (Drop from Bosses or Buy/Upgrade here) */}

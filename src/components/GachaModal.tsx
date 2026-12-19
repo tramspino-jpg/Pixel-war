@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Coins, Diamond, KeyRound, Sparkles, X, Info, Check } from 'lucide-react';
+import { Coins, Diamond, FlaskConical, KeyRound, Sparkles, X, Info, Check } from 'lucide-react';
 import {
+  ATTACK_POTION_COST,
   GACHA_DAILY_LIMIT,
   GACHA_DIAMOND_COST,
   GUNS,
@@ -11,6 +12,7 @@ import {
   VEHICLES,
   getGachaGoldCostInfo,
   getHeroById,
+  getHeroLuckBonus,
   getRiskItemKey,
   getTodayDateKey,
 } from '../data/gameData';
@@ -303,6 +305,10 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
     });
   }, []);
 
+  const heroStars = state.heroStars?.[state.selectedHeroId] || 0;
+  const heroCfg = HEROES.find((h) => h.id === state.selectedHeroId);
+  const heroLuck = getHeroLuckBonus(state.selectedHeroId, heroStars, heroCfg?.unlockCost);
+
   const goldCostInfo = getGachaGoldCostInfo(state.coins || 0);
   const canPayKey = (state.gachaKeys || 0) >= 1;
   const canPayDiamond = (state.diamonds || 0) >= GACHA_DIAMOND_COST;
@@ -325,35 +331,37 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
     setSpinning(true);
     setReelSpinning([true, true, true]);
 
-    // Roll match count & outcome
+    // Roll match count & outcome (significantly boosted for high-tier heroes!)
     const roll = Math.random();
-    const matchCount: 0 | 2 | 3 = roll < 0.32 ? 3 : roll < 0.75 ? 2 : 0;
+    const match3Threshold = Math.min(0.52, 0.32 + heroLuck.gachaLuckBonus);
+    const match2Threshold = Math.min(0.88, 0.75 + heroLuck.gachaLuckBonus * 0.65);
+    const matchCount: 0 | 2 | 3 = roll < match3Threshold ? 3 : roll < match2Threshold ? 2 : 0;
 
     let winner: SlotSymbol | null = null;
     let finalReels: [SlotSymbol, SlotSymbol, SlotSymbol];
 
     if (matchCount === 3) {
-      // Very low skin rate (5.5% of 3-matches => ~1.76% overall spin rate), higher-VIP heroes even rarer via dropWeight
+      // Very low skin rate base, but high-tier heroes get generous rare item & skin rate scaling!
       const cat = pickWeighted<GachaRewardKind>([
-        { item: 'coins', weight: 28 },
-        { item: 'diamonds', weight: 18 },
-        { item: 'gun', weight: 18 },
-        { item: 'shield', weight: 13 },
-        { item: 'vehicle', weight: 9.5 },
-        { item: 'attachment', weight: 8 },
-        { item: 'skin', weight: 5.5 },
+        { item: 'coins', weight: Math.max(16, 28 - (heroLuck.dropLuckMult - 1) * 6) },
+        { item: 'diamonds', weight: 18 * Math.min(1.8, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'gun', weight: 18 * Math.min(1.8, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'shield', weight: 13 * Math.min(1.7, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'vehicle', weight: 9.5 * Math.min(2.0, 0.8 + heroLuck.dropLuckMult * 0.2) },
+        { item: 'attachment', weight: 8 * Math.min(2.0, 0.8 + heroLuck.dropLuckMult * 0.2) },
+        { item: 'skin', weight: 5.5 * Math.min(2.5, 0.7 + heroLuck.buffRarityMult * 0.35) },
       ]);
       winner = createRandomSymbolForCategory(cat);
       finalReels = [winner, winner, winner];
     } else if (matchCount === 2) {
       // 2 matching slots => grants item at -50% power (no skin half-unlock, skins require full 3/3 match!)
       const cat = pickWeighted<GachaRewardKind>([
-        { item: 'coins', weight: 30 },
-        { item: 'diamonds', weight: 18 },
-        { item: 'gun', weight: 20 },
-        { item: 'shield', weight: 13 },
-        { item: 'vehicle', weight: 10 },
-        { item: 'attachment', weight: 9 },
+        { item: 'coins', weight: Math.max(18, 30 - (heroLuck.dropLuckMult - 1) * 5) },
+        { item: 'diamonds', weight: 18 * Math.min(1.7, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'gun', weight: 20 * Math.min(1.6, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'shield', weight: 13 * Math.min(1.6, 0.85 + heroLuck.dropLuckMult * 0.15) },
+        { item: 'vehicle', weight: 10 * Math.min(1.8, 0.8 + heroLuck.dropLuckMult * 0.2) },
+        { item: 'attachment', weight: 9 * Math.min(1.8, 0.8 + heroLuck.dropLuckMult * 0.2) },
       ]);
       winner = createRandomSymbolForCategory(cat);
       const decoy = getDistinctSymbol([winner.id]);
@@ -430,13 +438,14 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
           return next;
         }
 
+        const luckMult = Math.min(2.2, 0.85 + heroLuck.dropLuckMult * 0.2);
         if (winner.kind === 'coins') {
-          const amt = Math.round((winner.coinAmount || 20000) * (isHalf ? 0.5 : 1));
+          const amt = Math.round((winner.coinAmount || 20000) * (isHalf ? 0.5 : 1) * luckMult);
           next.coins = (next.coins || 0) + amt;
           summaryText = isHalf ? `2 Ô TRÙNG · NHẬN 50% (${amt.toLocaleString()} XU)` : `TRÚNG LỚN 3 Ô · +${amt.toLocaleString()} XU!`;
           detailText = isHalf ? '2 ô giống nhau nên chỉ nhận 50% số vàng.' : '3 ô trùng khớp hoàn toàn — nhận trọn vẹn kho báu!';
         } else if (winner.kind === 'diamonds') {
-          const amt = Math.round((winner.diamondAmount || 50) * (isHalf ? 0.5 : 1));
+          const amt = Math.round((winner.diamondAmount || 50) * (isHalf ? 0.5 : 1) * luckMult);
           next.diamonds = (next.diamonds || 0) + amt;
           summaryText = isHalf ? `2 Ô TRÙNG · NHẬN 50% (${amt} KIM CƯƠNG)` : `TRÚNG LỚN 3 Ô · +${amt} KIM CƯƠNG!`;
           detailText = isHalf ? '2 ô giống nhau nên chỉ nhận 50% lượng kim cương.' : '3 ô trùng khớp — nhận toàn bộ kim cương lấp lánh!';
@@ -631,6 +640,19 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto custom-scroll p-4 sm:p-5 space-y-4">
+          {/* Hero Luck Status Strip */}
+          {heroLuck.luckPercent > 0 && (
+            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#14231b] border border-[#51cf66]/40 text-xs">
+              <span className="font-bold flex items-center gap-1.5" style={{ color: heroLuck.color }}>
+                <span>✨</span>
+                <span>VẬN MAY TƯỚNG ({heroLuck.tierName.toUpperCase()}): +{heroLuck.luckPercent}% Rơi Đồ &amp; Tỷ Lệ Trúng VIP</span>
+              </span>
+              <span className="font-mono-num text-[11px] text-[#8ce99a] font-bold">
+                +{Math.round(heroLuck.gachaLuckBonus * 100)}% Tỷ lệ 3 ô
+              </span>
+            </div>
+          )}
+
           {/* 3-Reel Slot Machine Frame */}
           <div className="pixel-panel-soft border border-amber-400/35 p-4 bg-gradient-to-b from-[#17202b] to-[#0e1319]">
             <div className="grid grid-cols-3 gap-3">
@@ -765,6 +787,59 @@ export const GachaModal: React.FC<GachaModalProps> = ({ state, onUpdateState, on
               )}
             </div>
           )}
+
+          {/* Exclusive Gacha Attack Wave Potion Shop */}
+          <div className="pixel-panel-soft border border-emerald-400/45 bg-gradient-to-r from-[#0e2218] via-[#12261e] to-[#261116] p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="w-12 h-12 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(81,207,102,0.35)]">
+                <FlaskConical className="w-6 h-6 text-emerald-300" />
+              </div>
+              <div>
+                <div className="font-arcade text-xs sm:text-sm font-bold text-emerald-300 flex flex-wrap items-center gap-2">
+                  <span>THUỐC ĐỢT TẤN CÔNG · CHỈ BÁN TẠI GACHA</span>
+                  <span className="px-2 py-0.5 rounded bg-black/50 border border-emerald-400/40 text-amber-300 font-mono-num text-[11px]">
+                    Đang có: {state.attackPotions || 0} lọ
+                  </span>
+                </div>
+                <p className="text-[11px] text-emerald-100/85 mt-0.5">
+                  Trong trận nhấn <b className="text-amber-300">[J]</b> để uống: phóng sóng xung kích tấn công mạnh &amp; triệu hồi{' '}
+                  <b className="text-rose-300">20 quái hỗ trợ</b> bâu kín quanh quái thường và Boss suốt 38 giây!
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0 font-mono-num">
+              {[1, 5, 10].map((qty) => {
+                const cost = qty * ATTACK_POTION_COST;
+                const canBuy = (state.coins || 0) >= cost;
+                return (
+                  <button
+                    key={qty}
+                    onClick={() => {
+                      if ((state.coins || 0) < cost) {
+                        audioEngine.uiError();
+                        return;
+                      }
+                      audioEngine.gachaWin(true);
+                      onUpdateState((prev) => ({
+                        ...prev,
+                        coins: Math.max(0, prev.coins - cost),
+                        attackPotions: (prev.attackPotions || 0) + qty,
+                      }));
+                    }}
+                    disabled={!canBuy}
+                    className={`combat-btn min-h-[40px] px-3 py-1.5 text-xs font-bold whitespace-nowrap ${
+                      canBuy
+                        ? 'bg-gradient-to-r from-[#2b8a3e] to-[#51cf66] text-[#07190e] hover:brightness-110'
+                        : 'bg-[#2a312c] text-[#869689]'
+                    }`}
+                  >
+                    +{qty} Lọ ({cost.toLocaleString()} Xu)
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Toggle Drop Rates & 35 Ornate Hero Skins Gallery */}
           <div className="pixel-panel-soft p-3.5 space-y-3">

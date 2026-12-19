@@ -18,6 +18,7 @@ import {
 } from '../types/game';
 import {
   drawEnemySprite,
+  drawEquippedWingSprite,
   drawGunSprite,
   drawHeldSwordSprite,
   drawHeroSprite,
@@ -42,6 +43,7 @@ interface HeroPreviewProps {
   armorId?: BossArmorId;
   forgeLv?: number;
   skinId?: string;
+  wingId?: string;
   equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>;
 }
 
@@ -58,6 +60,7 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
   armorId = 'none',
   forgeLv = 0,
   skinId = 'default',
+  wingId,
   equippedHeroArmorPieces,
 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -97,6 +100,9 @@ export const HeroPreviewCanvas: React.FC<HeroPreviewProps> = ({
       ctx.fillRect(0, 0, width, height);
 
       const bob = Math.sin(t * 2.2) * 1.1;
+      if (wingId && wingId !== 'none') {
+        drawEquippedWingSprite(ctx, wingId, width / 2 + 2, height / 2 - 4 + bob, scale * 0.36, t, facingX < 0 ? -1 : 1);
+      }
       drawHeroSprite(
         ctx,
         heroId,
@@ -1222,6 +1228,7 @@ interface HeroCloseUpProps {
   shieldForgeLv?: number;
   darkWings?: boolean;
   darkAura?: boolean;
+  wingId?: string;
   equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>;
   width?: number;
   height?: number;
@@ -1250,6 +1257,7 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
   shieldForgeLv = 0,
   darkWings = false,
   darkAura = false,
+  wingId,
   equippedHeroArmorPieces,
   width = 250,
   height = 225,
@@ -1344,6 +1352,10 @@ export const HeroCloseUpPreviewCanvas: React.FC<HeroCloseUpProps> = ({
           drawShieldSprite(ctx, shieldId, cx - facingX * 42, cy + 16 + bob * 0.3, 2.2, t, shieldForgeLv, shieldSkinId);
         }
       };
+
+      if (wingId && wingId !== 'none') {
+        drawEquippedWingSprite(ctx, wingId, cx, cy - 10 + bob, 1.8, t, facingX < 0 ? -1 : 1);
+      }
 
       if (dir === 'up') {
         drawGearForeground();

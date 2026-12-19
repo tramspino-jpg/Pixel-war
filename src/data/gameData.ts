@@ -36,13 +36,16 @@ import {
   VehicleId,
   VehicleAttachmentConfig,
   VehicleAttachmentId,
+  WingConfig,
 } from '../types/game';
 
-export const GACHA_DAILY_LIMIT = 20;
+export const GACHA_DAILY_LIMIT = 100;
 export const GACHA_DIAMOND_COST = 100;
 export const GACHA_GOLD_COST = 1000;
 export const GACHA_GOLD_MIN_COST = 50;
 export const RISK_FORGE_COST = 100;
+export const STEEL_SHARD_COST = 10000;
+export const ATTACK_POTION_COST = 8000;
 
 export function getGachaGoldCostInfo(coins: number): { percent: number; cost: number } {
   const safeCoins = Math.max(0, Math.floor(Number.isFinite(coins) ? coins : 0));
@@ -147,6 +150,22 @@ export const BIOMES: BiomeConfig[] = [
     statWithBonus: 'Có chỉ số: +15%→+45% Dame Vực Thẳm, +12% Máu Tối Đa & Hồi HP liên tục!',
     upgradeBaseCost: 500,
   },
+  {
+    id: 'forest',
+    name: 'RỪNG CÂY CỔ THỤ',
+    subtitle: 'Đại Ngàn Thần Mộc & 5 Quái Rừng Độc Quyền',
+    badgeColor: '#40c057',
+    accentColor: '#8ce99a',
+    bgGradient: 'linear-gradient(135deg, #0d2818 0%, #1b4332 55%, #40916c 100%)',
+    monsterArmorName: 'Giáp Vỏ Cây & Rêu Cổ Thụ',
+    monsterArmorColor: '#69db7c',
+    specialFeatureName: 'Cây Cổ Thụ, Nấm Bào Tử & Đầm Rêu Hồi Phục',
+    specialFeatureDesc: 'Bản đồ rừng rậm với 5 quái riêng biệt (Mộc Tinh, Yêu Tinh Rêu, Nhện Gai, Cung Thủ Vỏ Cây, Nấm Bào Tử) & Cổ Thụ Vương canh giữ!',
+    statName: 'Giày Rừng Cổ Thụ',
+    statWithoutPenalty: 'Chưa có: Rễ cây quấn chân giảm -15% Tốc chạy & bào tử độc làm hao HP!',
+    statWithBonus: 'Có chỉ số: Miễn nhiễm rễ cây · +12%→+36% Sát Thương & Hồi HP khi gần bụi rêu!',
+    upgradeBaseCost: 380,
+  },
 ];
 
 export function getBiomeById(id?: BiomeId): BiomeConfig {
@@ -156,26 +175,26 @@ export function getBiomeById(id?: BiomeId): BiomeConfig {
 export const DIFFICULTIES: DifficultyConfig[] = [
   {
     id: 'easy',
-    name: 'DỄ',
-    tag: 'Luyện Tập & Săn Đồ',
+    name: 'CỰC DỄ',
+    tag: 'Cực Dễ & Thần Tài Rơi Đồ',
     color: '#51cf66',
-    enemyHpMult: 0.58,
-    enemyDmgMult: 0.52,
-    bossHpMult: 0.55,
-    bossDmgMult: 0.55,
-    spawnIntervalMult: 1.32,
-    bossTimerMult: 1.25,
-    specialMobWeight: 0.55,
-    dropLuckMult: 2.25,
-    buffRarityMult: 2.15,
-    healDropMult: 1.85,
-    bossShrineMult: 0.5,
-    desc: 'Quái & Boss yếu hơn rõ rệt, tỷ lệ rớt Giáp Xe & Kim Cương cực cao, roll Buff Sao Cao cực dễ!',
+    enemyHpMult: 0.32,
+    enemyDmgMult: 0.3,
+    bossHpMult: 0.35,
+    bossDmgMult: 0.32,
+    spawnIntervalMult: 1.55,
+    bossTimerMult: 1.45,
+    specialMobWeight: 0.2,
+    dropLuckMult: 3.6,
+    buffRarityMult: 3.5,
+    healDropMult: 2.8,
+    bossShrineMult: 0.15,
+    desc: 'Chế độ CỰC DỄ: Quái & Boss siêu yếu, đánh nhàn nhã, tỷ lệ rớt Giáp Xe, Rương Thần & Buff Thần Thoại (5★–12★) cực kỳ cao!',
   },
   {
     id: 'normal',
     name: 'VỪA',
-    tag: 'Cân Bằng Tiêu Chuẩn',
+    tag: 'Vừa Phải & Cân Bằng',
     color: '#339af0',
     enemyHpMult: 1.0,
     enemyDmgMult: 1.0,
@@ -188,48 +207,127 @@ export const DIFFICULTIES: DifficultyConfig[] = [
     buffRarityMult: 1.0,
     healDropMult: 1.0,
     bossShrineMult: 1.0,
-    desc: 'Trải nghiệm chuẩn mực: Quái, Boss, tỷ lệ rơi đồ và xác suất Buff Sao cân bằng.',
+    desc: 'Chế độ VỪA PHẢI: Chuẩn mực cân bằng giữa độ trâu của quái, tần suất Boss và tỷ lệ rớt đồ, trải nghiệm mượt mà.',
   },
   {
     id: 'hard',
     name: 'KHÓ',
-    tag: 'Chiến Trường Khốc Liệt',
+    tag: 'Khó Hơn Một Chút',
     color: '#ff922b',
-    enemyHpMult: 1.58,
-    enemyDmgMult: 1.38,
-    bossHpMult: 1.68,
-    bossDmgMult: 1.42,
-    spawnIntervalMult: 0.78,
-    bossTimerMult: 0.85,
-    specialMobWeight: 1.5,
-    dropLuckMult: 0.82,
-    buffRarityMult: 0.7,
-    healDropMult: 0.72,
-    bossShrineMult: 1.45,
-    desc: 'Quái cầm súng & Phù Thủy Độc xuất hiện nhiều hơn, Boss trâu và Trụ Buff Boss mọc thường xuyên.',
+    enemyHpMult: 1.38,
+    enemyDmgMult: 1.24,
+    bossHpMult: 1.45,
+    bossDmgMult: 1.26,
+    spawnIntervalMult: 0.86,
+    bossTimerMult: 0.88,
+    specialMobWeight: 1.35,
+    dropLuckMult: 0.88,
+    buffRarityMult: 0.82,
+    healDropMult: 0.82,
+    bossShrineMult: 1.35,
+    desc: 'Khó hơn một chút: Quái súng & quái đặc biệt xuất hiện nhiều hơn một nhịp, Boss dai sức hơn, yêu cầu phản xạ khéo léo!',
   },
   {
     id: 'super_hard',
     name: 'SIÊU KHÓ',
-    tag: 'Ác Mộng Sinh Tồn',
+    tag: 'Khó Hơn Vượt Bậc',
     color: '#ff2a4b',
-    enemyHpMult: 2.65,
-    enemyDmgMult: 1.82,
-    bossHpMult: 3.05,
-    bossDmgMult: 1.78,
-    spawnIntervalMult: 0.54,
-    bossTimerMult: 0.72,
-    specialMobWeight: 2.45,
-    dropLuckMult: 0.52,
-    buffRarityMult: 0.34,
-    healDropMult: 0.42,
-    bossShrineMult: 2.15,
-    desc: 'Quái súng & Phù Thủy Độc tràn ngập, Boss siêu trâu & dame lớn (không sốc chết 1 hit), Buff xịn rất hiếm!',
+    enemyHpMult: 3.35,
+    enemyDmgMult: 2.15,
+    bossHpMult: 3.85,
+    bossDmgMult: 2.05,
+    spawnIntervalMult: 0.46,
+    bossTimerMult: 0.65,
+    specialMobWeight: 2.85,
+    dropLuckMult: 0.45,
+    buffRarityMult: 0.25,
+    healDropMult: 0.32,
+    bossShrineMult: 2.75,
+    desc: 'Khó hơn vượt bậc: Quái súng & Phù Thủy Độc vây kín màn hình, Boss trâu như núi & chiêu thức cuồng nộ, buff xịn cực hiếm!',
   },
 ];
 
 export function getDifficultyById(id?: DifficultyId): DifficultyConfig {
   return DIFFICULTIES.find((d) => d.id === id) || DIFFICULTIES[1];
+}
+
+export interface HeroLuckBonus {
+  dropLuckMult: number;
+  buffRarityMult: number;
+  gachaLuckBonus: number;
+  luckPercent: number;
+  tierName: string;
+  color: string;
+}
+
+export function getHeroLuckBonus(heroId: HeroId, stars = 0, unlockCost?: number): HeroLuckBonus {
+  const safeStars = Math.max(0, Math.min(5, Math.floor(stars)));
+
+  let baseDrop = 1.0;
+  let baseBuff = 1.0;
+  let gachaBonus = 0;
+  let tierName = 'Chiến Binh Cơ Bản';
+  let color = '#adb5bd';
+
+  if (heroId === 'abyss_sovereign') {
+    baseDrop = 2.85;
+    baseBuff = 2.75;
+    gachaBonus = 0.16;
+    tierName = 'Chúa Tể Tối Thượng';
+    color = '#ff2a4b';
+  } else if (heroId === 'celestial_god') {
+    baseDrop = 2.15;
+    baseBuff = 2.1;
+    gachaBonus = 0.12;
+    tierName = 'Thần Vương Thánh Quang';
+    color = '#ffd43b';
+  } else if (heroId === 'paladin') {
+    baseDrop = 1.65;
+    baseBuff = 1.6;
+    gachaBonus = 0.08;
+    tierName = 'Hoàng Kim Thánh Tướng';
+    color = '#fab005';
+  } else if (heroId === 'thief') {
+    baseDrop = 1.4;
+    baseBuff = 1.35;
+    gachaBonus = 0.05;
+    tierName = 'Bậc Thầy Săn Báu';
+    color = '#da77f2';
+  } else if (heroId === 'ranger') {
+    baseDrop = 1.25;
+    baseBuff = 1.2;
+    gachaBonus = 0.03;
+    tierName = 'Thống Soái Tinh Anh';
+    color = '#69db7c';
+  } else if (heroId === 'wizard') {
+    baseDrop = 1.15;
+    baseBuff = 1.15;
+    gachaBonus = 0.02;
+    tierName = 'Đại Pháp Sư';
+    color = '#9775fa';
+  }
+
+  const perStarMult =
+    heroId === 'abyss_sovereign'
+      ? 0.22
+      : heroId === 'celestial_god'
+      ? 0.15
+      : heroId === 'paladin'
+      ? 0.1
+      : 0.06;
+  const dropLuckMult = Math.round((baseDrop + safeStars * perStarMult) * 100) / 100;
+  const buffRarityMult = Math.round((baseBuff + safeStars * perStarMult) * 100) / 100;
+  const totalGachaLuck = Math.min(0.24, gachaBonus + safeStars * 0.015);
+  const luckPercent = Math.round((dropLuckMult - 1.0) * 100);
+
+  return {
+    dropLuckMult,
+    buffRarityMult,
+    gachaLuckBonus: totalGachaLuck,
+    luckPercent,
+    tierName,
+    color,
+  };
 }
 
 export const HERO_STAR_EVOLUTIONS: Array<{ star: number; title: string; detail: string }> = [
@@ -834,7 +932,14 @@ export function getBossArmorForBossVariant(variant?: BossVariant): Exclude<BossA
     case 'demon_king':
     case 'thunder_colossus':
     case 'mech_annihilator':
+    case 'iron_juggernaut':
+    case 'void_leviathan':
       return 'void_overlord';
+    case 'forest_ancient_king':
+    case 'plague_monarch':
+      return 'frost_aegis';
+    case 'solar_seraph':
+      return 'dragon_mail';
     case 'overlord':
     default:
       return 'demon_plate';
@@ -910,53 +1015,53 @@ export function getVehiclePlateStats(st: PersistentState, slot: VehicleArmorPlat
 export const HERO_ARMOR_PIECES: HeroArmorPieceConfig[] = [
   {
     slot: 'helm',
-    name: 'Mũ Chiến Giáp Hợp Kim',
+    name: 'Mũ Vương Giả Chiến Thần',
     hpBonus: 85,
     armorBonus: 0.04,
     dmgPctBonus: 0.06,
     speedBonus: 2,
     unlockCost: 9000,
-    desc: 'Lắp trực tiếp lên đầu nhân vật, tự động đổi tông màu hợp với chiến binh đang chọn.',
+    desc: 'Khắc ấn hoàng gia & mào lông tối thượng lắp ngay trên đầu, tự đổi tông màu sang trọng theo chiến binh đang chọn.',
   },
   {
     slot: 'chest',
-    name: 'Giáp Ngực Lõi Năng Lượng',
+    name: 'Giáp Ngực Lõi Tinh Tú',
     hpBonus: 145,
     armorBonus: 0.07,
     dmgPctBonus: 0.08,
     speedBonus: 0,
     unlockCost: 14000,
-    desc: 'Áo giáp ngực đa lớp gắn ngay lên thân nhân vật, tăng mạnh Máu Tối Đa & Giáp.',
+    desc: 'Chiến giáp đa tầng khảm viên lõi năng lượng phát sáng ở trung tâm ngực, gia tăng vượt trội Máu Tối Đa & Giáp.',
   },
   {
     slot: 'pauldrons',
-    name: 'Cầu Vai Thép Khắc Ấn',
+    name: 'Cầu Vai Long Lân Khắc Ấn',
     hpBonus: 95,
     armorBonus: 0.05,
     dmgPctBonus: 0.1,
     speedBonus: 3,
     unlockCost: 11500,
-    desc: 'Đôi cầu vai hầm hố gắn vào hai vai nhân vật, tự đổi màu theo trang phục & nhân vật.',
+    desc: 'Đôi cầu vai viền vàng ròng với gai năng lượng uy nghi gắn hai vai, tự động đồng bộ màu theo trang phục.',
   },
   {
     slot: 'gauntlets',
-    name: 'Găng Tay Sắt Cường Hóa',
+    name: 'Thiết Găng Phá Thiên',
     hpBonus: 65,
     armorBonus: 0.03,
     dmgPctBonus: 0.14,
     speedBonus: 4,
     unlockCost: 10500,
-    desc: 'Găng chiến đấu gắn trực tiếp vào hai tay, gia tăng sát thương vũ khí.',
+    desc: 'Hộ uyển hợp kim khảm ấn chú cường hóa nắm đấm, gia tăng mạnh sát thương vũ khí & uy lực cận chiến.',
   },
   {
     slot: 'greaves',
-    name: 'Giáp Chân Lướt Chiến',
+    name: 'Chiến Hài Lướt Sấm',
     hpBonus: 90,
     armorBonus: 0.04,
     dmgPctBonus: 0.05,
     speedBonus: 16,
     unlockCost: 10000,
-    desc: 'Giáp ống chân & ủng thép bảo vệ đôi chân và tăng tốc độ di chuyển.',
+    desc: 'Giáp ống chân bọc lõi tinh thể ánh sáng bảo vệ toàn thân và bứt tốc độ di chuyển mượt mà trên mọi địa hình.',
   },
 ];
 
@@ -1390,24 +1495,105 @@ export const BOSS_SKILL_POOLS: Record<
       { id: 'cr_10', name: 'Màn Chắn Thời Không', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Đóng băng đạn trước khi chạm.' },
     ],
   },
+  // ==================== 5 BRAND NEW BOSSES WITH 20 NEW PATTERNS ====================
+  forest_ancient_king: {
+    name: 'CỔ THỤ VƯƠNG RỪNG SÂU',
+    title: 'Chúa Tể Đại Ngàn Cổ Thụ',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#40c057',
+    secondaryColor: '#a9e34b',
+    skills: [
+      { id: 'fak_1', name: 'Dây Leo Trói Buộc', pattern: 'boss_vine_snare', dmgMult: 1.15, desc: 'Phóng dây leo cổ thụ trói và bắn gai quanh xe.' },
+      { id: 'fak_2', name: 'Đám Mây Bào Tử Độc', pattern: 'boss_spore_cloud', dmgMult: 1.15, desc: 'Rải bào tử nấm độc nổ lan diện rộng.' },
+      { id: 'fak_3', name: 'Rễ Cây Xuyên Đất', pattern: 'boss_root_spikes', dmgMult: 1.25, desc: 'Gọi 8 hàng rễ nhọn đâm lên từ lòng đất.' },
+      { id: 'fak_4', name: 'Bão Lá Kiếm Xanh', pattern: 'boss_leaf_hurricane', dmgMult: 1.2, desc: 'Xoáy bão lá sắc lẹm quét 360°.' },
+      { id: 'fak_5', name: 'Khiên Vỏ Cây Nghìn Năm', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Bọc vỏ gỗ thép giảm sát thương.' },
+      { id: 'fak_6', name: 'Mưa Độc Rừng Rậm', pattern: 'boss_venom_meteors', dmgMult: 1.2, desc: 'Gọi quả cầu độc rơi từ vòm cây.' },
+    ],
+  },
+  iron_juggernaut: {
+    name: 'THIẾT GIÁP CỰ THẦN',
+    title: 'Pháo Đài Xe Tăng Khổng Lồ',
+    isFlying: false,
+    canPortal: false,
+    accentColor: '#adb5bd',
+    secondaryColor: '#ff922b',
+    skills: [
+      { id: 'ij_1', name: 'Mưa Đạn Thép Liên Hoàn', pattern: 'boss_iron_barrage', dmgMult: 1.25, desc: 'Xả hàng chục viên đạn xuyên thép hạng nặng.' },
+      { id: 'ij_2', name: 'Pháo Cối Rải Thảm', pattern: 'boss_mortar_rain', dmgMult: 1.3, desc: 'Oanh tạc mưa pháo cối nổ vang trời.' },
+      { id: 'ij_3', name: 'Vòng Tháp Pháo 360°', pattern: 'boss_turret_ring', dmgMult: 1.2, desc: 'Xoay 12 nòng súng thép bắn tỏa ra.' },
+      { id: 'ij_4', name: 'Húc Xe Thiết Giáp', pattern: 'boss_steel_charge', dmgMult: 1.35, desc: 'Tăng tốc húc thẳng xuyên đội hình.' },
+      { id: 'ij_5', name: 'Vỏ Thép Phản Đạn', pattern: 'boss_shield', dmgMult: 0.95, desc: 'Đóng kín giáp thép hạng nặng.' },
+      { id: 'ij_6', name: 'Siêu Tia Pháo Đài', pattern: 'boss_cosmic_beams', dmgMult: 1.3, desc: 'Bắn chùm tia năng lượng công thành.' },
+    ],
+  },
+  solar_seraph: {
+    name: 'THÁI DƯƠNG CHIẾN THẦN',
+    title: 'Thần Quang Minh Cánh Vàng (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#ffd43b',
+    secondaryColor: '#ff922b',
+    skills: [
+      { id: 'ss_1', name: 'Thập Tự Thái Dương', pattern: 'boss_solar_cross', dmgMult: 1.3, desc: 'Bắn tia chữ thập mặt trời thiêu đốt.' },
+      { id: 'ss_2', name: 'Thánh Quang Bùng Nổ', pattern: 'boss_holy_nova', dmgMult: 1.25, desc: 'Phát nổ sóng ánh sáng 360° cực mạnh.' },
+      { id: 'ss_3', name: 'Cột Sáng Bình Minh', pattern: 'boss_dawn_pillars', dmgMult: 1.3, desc: 'Triệu hồi 6 cột sáng từ trời bắn xuống.' },
+      { id: 'ss_4', name: 'Ngục Ánh Sáng', pattern: 'boss_light_prison', dmgMult: 1.2, desc: 'Khóa vòng tia sáng bao vây người chơi.' },
+      { id: 'ss_5', name: 'Hào Quang Hồi Sinh', pattern: 'boss_heal_ring', dmgMult: 0.9, desc: 'Tự hồi sinh lực dưới ánh mặt trời.' },
+      { id: 'ss_6', name: 'Ngôi Sao Sụp Đổ', pattern: 'boss_star_collapse', dmgMult: 1.35, desc: 'Nén tinh cầu rồi phát nổ hủy diệt.' },
+    ],
+  },
+  plague_monarch: {
+    name: 'ĐỘC VƯƠNG BÓNG TỐI',
+    title: 'Chúa Tể Dịch Bệnh & Bào Tử',
+    isFlying: false,
+    canPortal: true,
+    accentColor: '#51cf66',
+    secondaryColor: '#9c36b5',
+    skills: [
+      { id: 'pm_1', name: 'Sóng Dịch Bệnh', pattern: 'boss_plague_wave', dmgMult: 1.2, desc: 'Phóng làn sóng độc lan rộng.' },
+      { id: 'pm_2', name: 'Thiên Thạch Nọc Độc', pattern: 'boss_venom_meteors', dmgMult: 1.25, desc: 'Thả thiên thạch axit nổ tung.' },
+      { id: 'pm_3', name: 'Xoắn Ốc Độc Tố', pattern: 'boss_toxic_spiral', dmgMult: 1.2, desc: 'Bắn vòng xoắn đạn độc dày đặc.' },
+      { id: 'pm_4', name: 'Bầy Côn Trùng Nổ', pattern: 'boss_swarm_burst', dmgMult: 1.2, desc: 'Phóng bầy ký sinh độc truy đuổi.' },
+      { id: 'pm_5', name: 'Đầm Lầy Tử Thần', pattern: 'boss_spore_cloud', dmgMult: 1.15, desc: 'Tạo sương độc quanh mục tiêu.' },
+      { id: 'pm_6', name: 'Giáp Nọc Độc', pattern: 'boss_shield', dmgMult: 0.9, desc: 'Khiên dịch bệnh chống đạn.' },
+    ],
+  },
+  void_leviathan: {
+    name: 'HƯ KHÔNG CỰ THÚ',
+    title: 'Quái Vật Vũ Trụ Nuốt Sao (Bay)',
+    isFlying: true,
+    canPortal: true,
+    accentColor: '#9775fa',
+    secondaryColor: '#ff2a4b',
+    skills: [
+      { id: 'vl_1', name: 'Vết Nứt Hư Không', pattern: 'boss_void_rift', dmgMult: 1.35, desc: 'Xé không gian bắn tia tím hủy diệt.' },
+      { id: 'vl_2', name: 'Xoáy Trọng Lực Đen', pattern: 'boss_gravity_vortex', dmgMult: 1.25, desc: 'Hút chặt xe về tâm lỗ đen.' },
+      { id: 'vl_3', name: 'Tinh Tú Sụp Đổ', pattern: 'boss_star_collapse', dmgMult: 1.35, desc: 'Tạo vụ nổ siêu tân tinh rung màn hình.' },
+      { id: 'vl_4', name: 'Chùm Tia Vũ Trụ', pattern: 'boss_cosmic_beams', dmgMult: 1.35, desc: 'Quét 8 tia laser thiên hà.' },
+      { id: 'vl_5', name: 'Xoắn Ốc Vô Tận', pattern: 'boss_toxic_spiral', dmgMult: 1.25, desc: 'Mưa cầu hư không xoay tròn.' },
+      { id: 'vl_6', name: 'Pháo Đài Bóng Tối', pattern: 'boss_turret_ring', dmgMult: 1.25, desc: 'Mở 12 mắt hư không xả đạn.' },
+    ],
+  },
 };
 
 export function getForgeBonusStats(tier = 0) {
   const lv = Math.max(0, Math.min(10, Math.floor(tier)));
   return {
     lv,
-    dmgMultAdd: lv * 0.32,
-    hpAdd: lv * 120,
-    armorAdd: Math.min(0.25, lv * 0.03),
-    speedAdd: lv * 10,
-    reflectAdd: lv * 0.45,
+    dmgMultAdd: lv * 0.48,
+    hpAdd: lv * 220,
+    armorAdd: Math.min(0.42, lv * 0.045),
+    speedAdd: lv * 14,
+    reflectAdd: lv * 0.65,
   };
 }
 
 export function getForgeCost(currentTier: number): { darkSteel: number; armorFragments: number } {
   return {
     darkSteel: 1 + Math.floor(currentTier / 2),
-    armorFragments: 1 + currentTier,
+    armorFragments: 0,
   };
 }
 
@@ -2101,7 +2287,125 @@ export const VEHICLES: VehicleConfig[] = [
       },
     ],
   },
+  {
+    id: 'tank_titanium_fortress',
+    name: 'PHÁO ĐÀI TITAN BỌC THÉP',
+    tag: 'XE TĂNG MỚI #6 · SIÊU GIÁP',
+    badgeColor: '#ced4da',
+    unlockCost: 620000,
+    upgradeBaseCost: 135000,
+    speedBonus: 68,
+    hpBonus: 1450,
+    dmgMult: 3.85,
+    weaponSlotsCount: 15,
+    bodyColor: '#495057',
+    trimColor: '#e9ecef',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.54,
+    tankAmmoBonus: 5.5,
+    desc: 'Pháo đài xe tăng thép Titan bọc kín 360°! Giáp +54%, 15 ô gắn súng, chịu đạn cực trâu phát tiếng thép keng keng!',
+    specialSkill: {
+      name: 'Bức Tường Thép Titan',
+      keyLabel: 'SPACE',
+      cooldownSec: 9.0,
+      badgeColor: '#dee2e6',
+      summary: 'Khóa giáp thép phản đòn 5s, đẩy lùi mọi quái & bắn 20 đạn xuyên thép!',
+    },
+  },
+  {
+    id: 'tank_dread_behemoth',
+    name: 'QUÁI VẬT THIẾT GIÁP DREADNOUGHT',
+    tag: 'XE TĂNG MỚI #7 · HẠNG NẶNG',
+    badgeColor: '#ff4d4f',
+    unlockCost: 850000,
+    upgradeBaseCost: 175000,
+    speedBonus: 72,
+    hpBonus: 2100,
+    dmgMult: 4.35,
+    weaponSlotsCount: 16,
+    bodyColor: '#2d0a0e',
+    trimColor: '#ff6b6b',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.62,
+    tankAmmoBonus: 6.4,
+    desc: 'Cỗ máy chiến tranh hủy diệt bọc giáp phản ứng nổ. Giáp +62%, pháo đôi siêu nặng nổ rung chuyển cả chiến trường!',
+    specialSkill: {
+      name: 'Oanh Tạc Hủy Diệt',
+      keyLabel: 'SPACE',
+      cooldownSec: 8.5,
+      badgeColor: '#ff4d4f',
+      summary: 'Xả 12 quả pháo nổ + 6 tia Laser Đỏ quanh xe, tăng mạnh tốc bắn!',
+    },
+  },
+  {
+    id: 'tank_omega_citadel',
+    name: 'SIÊU THÀNH TRÌ OMEGA TỐI THƯỢNG',
+    tag: 'XE TĂNG MỚI #8 · THẦN THOẠI',
+    badgeColor: '#00f0ff',
+    unlockCost: 1200000,
+    upgradeBaseCost: 240000,
+    speedBonus: 84,
+    hpBonus: 3200,
+    dmgMult: 5.2,
+    weaponSlotsCount: 18,
+    bodyColor: '#0c1f2e',
+    trimColor: '#38bdf8',
+    isNew: true,
+    isTank: true,
+    baseArmorPct: 0.72,
+    tankAmmoBonus: 7.5,
+    desc: 'CHIẾN XA CỨNG NHẤT TOÀN GAME! Giáp năng lượng thép +72%, HP xe siêu khủng +3200, 18 ô súng hủy diệt mọi Boss!',
+    specialSkill: {
+      name: 'Phán Quyết Thành Trì Omega',
+      keyLabel: 'SPACE',
+      cooldownSec: 7.5,
+      badgeColor: '#00f0ff',
+      summary: 'Kích hoạt khiên bất tử Omega 6s, hồi 40% HP xe & giáng 8 cột sét laser!',
+    },
+  },
 ];
+
+// ==================== 20 PURCHASABLE WINGS ====================
+export const WINGS: WingConfig[] = [
+  { id: 'wing_white_feather', name: 'Cánh Lông Trắng', tag: 'THƯỜNG', rarity: 'COMMON', primaryColor: '#f8f9fa', secondaryColor: '#ced4da', glowColor: '#ffffff', span: 22, style: 'feather', unlockCostCoins: 1500, unlockCostDiamonds: 15, hpBonus: 40, dmgPctBonus: 0.05, speedBonus: 12, armorBonus: 0.02, desc: 'Đôi cánh trắng thanh thoát tăng tốc di chuyển nhẹ.' },
+  { id: 'wing_crow_shadow', name: 'Cánh Quạ Đen', tag: 'THƯỜNG', rarity: 'COMMON', primaryColor: '#212529', secondaryColor: '#495057', glowColor: '#868e96', span: 24, style: 'feather', unlockCostCoins: 2800, unlockCostDiamonds: 25, hpBonus: 55, dmgPctBonus: 0.07, speedBonus: 16, armorBonus: 0.03, desc: 'Đôi cánh bóng tối nhanh nhẹn của sát thủ.' },
+  { id: 'wing_leaf_emerald', name: 'Cánh Lá Đại Ngàn', tag: 'THƯỜNG', rarity: 'COMMON', primaryColor: '#40c057', secondaryColor: '#b2f2bb', glowColor: '#69db7c', span: 25, style: 'feather', unlockCostCoins: 4200, unlockCostDiamonds: 35, hpBonus: 80, dmgPctBonus: 0.08, speedBonus: 18, armorBonus: 0.03, desc: 'Đôi cánh thần mộc từ rừng cổ thụ.' },
+  { id: 'wing_bronze_falcon', name: 'Cánh Ưng Đồng Cổ', tag: 'THƯỜNG', rarity: 'COMMON', primaryColor: '#b08968', secondaryColor: '#e6b84c', glowColor: '#ffd43b', span: 26, style: 'feather', unlockCostCoins: 6000, unlockCostDiamonds: 45, hpBonus: 95, dmgPctBonus: 0.1, speedBonus: 20, armorBonus: 0.04, desc: 'Cánh kim loại đồng tăng độ bền giáp.' },
+  { id: 'wing_bat_crimson', name: 'Cánh Dơi Huyết Nguyệt', tag: 'HIẾM', rarity: 'RARE', primaryColor: '#8b0024', secondaryColor: '#ff4d6d', glowColor: '#ff6b6b', span: 28, style: 'bat', unlockCostCoins: 12000, unlockCostDiamonds: 65, hpBonus: 130, dmgPctBonus: 0.14, speedBonus: 24, armorBonus: 0.05, desc: 'Đôi cánh quỷ hút máu mang sắc đỏ thẫm.' },
+  { id: 'wing_frost_crystal', name: 'Cánh Pha Lê Băng', tag: 'HIẾM', rarity: 'RARE', primaryColor: '#339af0', secondaryColor: '#d0ebff', glowColor: '#74c0fc', span: 29, style: 'crystal', unlockCostCoins: 18000, unlockCostDiamonds: 80, hpBonus: 160, dmgPctBonus: 0.16, speedBonus: 26, armorBonus: 0.06, desc: 'Tinh thể băng lấp lánh cứng như thép.' },
+  { id: 'wing_storm_volt', name: 'Cánh Sấm Sét Xanh', tag: 'HIẾM', rarity: 'RARE', primaryColor: '#0ca678', secondaryColor: '#66d9e8', glowColor: '#00f0ff', span: 30, style: 'crystal', unlockCostCoins: 24000, unlockCostDiamonds: 95, hpBonus: 180, dmgPctBonus: 0.18, speedBonus: 32, armorBonus: 0.06, desc: 'Tia điện chạy dọc sải cánh siêu tốc.' },
+  { id: 'wing_amber_phoenix', name: 'Cánh Phượng Hoàng Vàng', tag: 'HIẾM', rarity: 'RARE', primaryColor: '#f08c00', secondaryColor: '#ffe066', glowColor: '#ffd43b', span: 31, style: 'flame', unlockCostCoins: 32000, unlockCostDiamonds: 120, hpBonus: 210, dmgPctBonus: 0.22, speedBonus: 30, armorBonus: 0.07, desc: 'Lông vũ cháy rực hồi sinh dũng khí.' },
+  { id: 'wing_cyber_neon', name: 'Cánh Cơ Khí Neon', tag: 'SỬ THI', rarity: 'EPIC', primaryColor: '#1971c2', secondaryColor: '#00f0ff', glowColor: '#38bdf8', span: 32, style: 'cyber', unlockCostCoins: 48000, unlockCostDiamonds: 160, hpBonus: 260, dmgPctBonus: 0.26, speedBonus: 38, armorBonus: 0.09, desc: 'Động cơ phản lực cánh thép tương lai.' },
+  { id: 'wing_violet_eclipse', name: 'Cánh Nhật Thực Tím', tag: 'SỬ THI', rarity: 'EPIC', primaryColor: '#5f3dc4', secondaryColor: '#e599f7', glowColor: '#cc5de8', span: 33, style: 'void', unlockCostCoins: 65000, unlockCostDiamonds: 190, hpBonus: 300, dmgPctBonus: 0.3, speedBonus: 36, armorBonus: 0.1, desc: 'Năng lượng bóng tối bao quanh từng sải cánh.' },
+  { id: 'wing_inferno_dragon', name: 'Cánh Hỏa Long', tag: 'SỬ THI', rarity: 'EPIC', primaryColor: '#c92a2a', secondaryColor: '#ff922b', glowColor: '#ff6b6b', span: 34, style: 'bat', unlockCostCoins: 85000, unlockCostDiamonds: 230, hpBonus: 360, dmgPctBonus: 0.35, speedBonus: 38, armorBonus: 0.11, desc: 'Sải cánh rồng lửa uy nghi khổng lồ.' },
+  { id: 'wing_toxic_hydra', name: 'Cánh Độc Xà Lục Bảo', tag: 'SỬ THI', rarity: 'EPIC', primaryColor: '#2b8a3e', secondaryColor: '#a9e34b', glowColor: '#51cf66', span: 34, style: 'bat', unlockCostCoins: 105000, unlockCostDiamonds: 260, hpBonus: 410, dmgPctBonus: 0.38, speedBonus: 40, armorBonus: 0.12, desc: 'Đôi cánh chứa nọc độc ăn mòn kẻ thù.' },
+  { id: 'wing_steel_valkyrie', name: 'Cánh Chiến Thần Thép', tag: 'HUYỀN THOẠI', rarity: 'LEGENDARY', primaryColor: '#868e96', secondaryColor: '#ffd43b', glowColor: '#f8f9fa', span: 36, style: 'cyber', unlockCostCoins: 145000, unlockCostDiamonds: 320, hpBonus: 520, dmgPctBonus: 0.44, speedBonus: 44, armorBonus: 0.16, desc: 'Mỗi lưỡi cánh là một thanh kiếm thép sắc bén.' },
+  { id: 'wing_sakura_spirit', name: 'Cánh Anh Đào Thần', tag: 'HUYỀN THOẠI', rarity: 'LEGENDARY', primaryColor: '#f06595', secondaryColor: '#ffdeeb', glowColor: '#fcc2d7', span: 36, style: 'feather', unlockCostCoins: 175000, unlockCostDiamonds: 360, hpBonus: 580, dmgPctBonus: 0.48, speedBonus: 48, armorBonus: 0.15, desc: 'Cánh hoa phát sáng bay lượn cực đẹp mắt.' },
+  { id: 'wing_thunder_emperor', name: 'Cánh Lôi Đế Tối Cao', tag: 'HUYỀN THOẠI', rarity: 'LEGENDARY', primaryColor: '#fab005', secondaryColor: '#74c0fc', glowColor: '#ffe066', span: 38, style: 'crystal', unlockCostCoins: 220000, unlockCostDiamonds: 420, hpBonus: 680, dmgPctBonus: 0.55, speedBonus: 54, armorBonus: 0.17, desc: 'Cặp cánh mang uy lực sấm sét trời cao.' },
+  { id: 'wing_blood_seraph', name: 'Cánh Lục Dực Huyết Ma', tag: 'HUYỀN THOẠI', rarity: 'LEGENDARY', primaryColor: '#450a0a', secondaryColor: '#ff1e3c', glowColor: '#ff4d6d', span: 39, style: 'bat', unlockCostCoins: 280000, unlockCostDiamonds: 500, hpBonus: 820, dmgPctBonus: 0.65, speedBonus: 52, armorBonus: 0.19, desc: 'Biểu tượng quyền lực đỏ rực giữa chiến trường.' },
+  { id: 'wing_solar_archangel', name: 'Cánh Đại Thiên Thần', tag: 'THẦN THOẠI', rarity: 'MYTHIC', primaryColor: '#ffd43b', secondaryColor: '#ffffff', glowColor: '#fff3bf', span: 42, style: 'divine', unlockCostCoins: 380000, unlockCostDiamonds: 650, hpBonus: 1050, dmgPctBonus: 0.78, speedBonus: 58, armorBonus: 0.22, desc: 'Đôi cánh ánh sáng thần thánh tỏa hào quang vàng.' },
+  { id: 'wing_abyss_overlord', name: 'Cánh Ma Vương Vực Thẳm', tag: 'THẦN THOẠI', rarity: 'MYTHIC', primaryColor: '#0c0b10', secondaryColor: '#9c36b5', glowColor: '#ff1e3c', span: 43, style: 'void', unlockCostCoins: 520000, unlockCostDiamonds: 820, hpBonus: 1350, dmgPctBonus: 0.92, speedBonus: 62, armorBonus: 0.25, desc: 'Đôi cánh xé toạc không gian của Chúa Tể Hắc Ám.' },
+  { id: 'wing_galaxy_eternal', name: 'Cánh Ngân Hà Vĩnh Cửu', tag: 'THẦN THOẠI', rarity: 'MYTHIC', primaryColor: '#1d4ed8', secondaryColor: '#38bdf8', glowColor: '#e599f7', span: 45, style: 'crystal', unlockCostCoins: 750000, unlockCostDiamonds: 1050, hpBonus: 1750, dmgPctBonus: 1.12, speedBonus: 68, armorBonus: 0.28, desc: 'Chứa đựng sức mạnh của hàng triệu vì sao.' },
+  { id: 'wing_supreme_god', name: 'Cánh Chí Tôn Tối Thượng', tag: 'TỐI THƯỢNG', rarity: 'MYTHIC', primaryColor: '#fff3bf', secondaryColor: '#00f0ff', glowColor: '#ffd43b', span: 48, style: 'divine', unlockCostCoins: 1100000, unlockCostDiamonds: 1400, hpBonus: 2400, dmgPctBonus: 1.45, speedBonus: 78, armorBonus: 0.34, desc: 'Đôi cánh mạnh nhất vũ trụ — bứt phá mọi giới hạn!' },
+];
+
+export function getWingById(id?: string): WingConfig | null {
+  if (!id || id === 'none') return null;
+  return WINGS.find((w) => w.id === id) || null;
+}
+
+// ==================== PHASE 2 (THỨC TỈNH) PER HERO ====================
+export const HERO_PHASE2_COSTS: Record<HeroId, { coins: number; diamonds: number; title: string; color: string; desc: string }> = {
+  warrior: { coins: 45000, diamonds: 120, title: 'Chiến Thần Bất Diệt II', color: '#ff6b6b', desc: 'Khi chết bay lên nổ sáng → HP x2.2, +80% Dame, +35% Giáp thép!' },
+  ranger: { coins: 65000, diamonds: 160, title: 'Thần Tiễn Hoàng Kim II', color: '#69db7c', desc: 'Khi chết bay lên nổ sáng → HP x2.2, +85% Dame, +35% Tốc chạy!' },
+  thief: { coins: 85000, diamonds: 200, title: 'Quỷ Ảnh Tốc Độ II', color: '#e599f7', desc: 'Khi chết bay lên nổ sáng → HP x2.2, +95% Dame, +40% Tốc chạy!' },
+  wizard: { coins: 75000, diamonds: 180, title: 'Đại Pháp Sư Thái Dương II', color: '#74c0fc', desc: 'Khi chết bay lên nổ sáng → HP x2.2, +90% Dame phép, +30% Giáp!' },
+  paladin: { coins: 120000, diamonds: 260, title: 'Thánh Hoàng Kim Quang II', color: '#ffd43b', desc: 'Khi chết bay lên nổ sáng → HP x2.4, +85% Dame, +40% Giáp thánh!' },
+  celestial_god: { coins: 240000, diamonds: 450, title: 'Thiên Đế Vô Cực II', color: '#38bdf8', desc: 'Khi chết bay lên nổ sáng → HP x2.5, +110% Dame, +38% Giáp thần!' },
+  abyss_sovereign: { coins: 480000, diamonds: 800, title: 'Chúa Tể Hắc Ám Tối Thượng II', color: '#ff1e3c', desc: 'Khi chết bay lên nổ sáng → HP x2.8, +130% Dame, +42% Giáp vực thẳm!' },
+};
 
 export const VEHICLE_AUX_GUNS: VehicleAuxGunConfig[] = [
   {
@@ -3895,114 +4199,114 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     desc: 'Hình thái Sáng Thế Chủ tối thượng tỏa thánh quang bảy sắc và tinh cầu nguyên thủy.',
   },
 
-  // ABYSS_SOVEREIGN (5 Ultra-VIP skins)
+  // ABYSS_SOVEREIGN (6 Ultra-VIP skins - pure shadow black & blood red only)
   {
     id: 'abyss_blood_emperor',
     heroId: 'abyss_sovereign',
-    name: 'Huyết Đế Vực Sâu',
+    name: 'Huyết Đế Bóng Tối',
     title: 'Ma Vương Máu Đỏ',
     rarityLabel: 'SIÊU VIP · HIẾM',
-    badgeColor: '#ff2a4b',
+    badgeColor: '#ff1e38',
     dropWeight: 1.5,
-    motif: 'blaze',
-    capeColor: '#c92a2a',
-    capeDarkColor: '#290409',
-    auraColor: '#ff2a4b',
-    wingColor: '#ff6b6b',
-    trimColor: '#ffd43b',
-    eyeColor: '#ff2a4b',
-    paletteOverrides: { K: '#26080d', R: '#ff2a4b', r: '#e03131', d: '#4f0c16' },
-    desc: 'Áo giáp đỏ máu sẫm với đôi sừng rực cháy ánh lửa địa ngục.',
+    motif: 'void',
+    capeColor: '#7a0616',
+    capeDarkColor: '#0c0204',
+    auraColor: '#ff1a35',
+    wingColor: '#9e0b1f',
+    trimColor: '#c91229',
+    eyeColor: '#ff1e38',
+    paletteOverrides: { K: '#140407', d: '#26060b', D: '#3d0912', M: '#c9182e', m: '#7d0a1a', R: '#ff1a35', H: '#ff475e', r: '#5c0512', v: '#a80d22', Y: '#9e0b1f', W: '#ff3b52' },
+    desc: 'Bóng tối đen tuyền pha huyết sắc đỏ thẫm rực cháy của Huyết Đế.',
   },
   {
     id: 'abyss_frost_monarch',
     heroId: 'abyss_sovereign',
-    name: 'Hắc Đế Băng Ngục',
-    title: 'Chúa Tể Hàn Thạch',
+    name: 'Ám Ảnh Hắc Huyết',
+    title: 'Chúa Tể Đêm Đỏ',
     rarityLabel: 'SIÊU VIP · CỰC HIẾM',
-    badgeColor: '#3bc9db',
+    badgeColor: '#d9142b',
     dropWeight: 1.0,
-    motif: 'frost',
-    capeColor: '#0b7285',
-    capeDarkColor: '#04121c',
-    auraColor: '#00f0ff',
-    wingColor: '#74c0fc',
-    trimColor: '#a5f3fc',
-    eyeColor: '#00f0ff',
-    paletteOverrides: { K: '#0a141f', R: '#00f0ff', r: '#1098ad', d: '#16324f' },
-    desc: 'Hắc thạch đóng băng xanh thẳm tỏa sương lạnh chết chóc.',
+    motif: 'void',
+    capeColor: '#5c0612',
+    capeDarkColor: '#080203',
+    auraColor: '#e61932',
+    wingColor: '#700816',
+    trimColor: '#ff2942',
+    eyeColor: '#ff2442',
+    paletteOverrides: { K: '#0d0305', d: '#1c0509', D: '#33080f', M: '#b51226', m: '#690916', R: '#e61932', H: '#ff4259', r: '#4a040e', v: '#8f0c1d', Y: '#850b1b', W: '#ff2e47' },
+    desc: 'Hắc giáp đen kịt với từng đường gân máu đỏ lạnh lùng chết chóc.',
   },
   {
     id: 'abyss_golden_tyrant',
     heroId: 'abyss_sovereign',
-    name: 'Ma Thần Hoàng Kim',
+    name: 'Bạo Chúa Đen Đỏ',
     title: 'Bạo Chúa Đế Vương',
     rarityLabel: 'SIÊU VIP · THẦN THOẠI',
-    badgeColor: '#ffd43b',
+    badgeColor: '#ff122e',
     dropWeight: 0.7,
-    motif: 'divine',
-    capeColor: '#b36b00',
-    capeDarkColor: '#140c02',
-    auraColor: '#ffd43b',
-    wingColor: '#ffe066',
-    trimColor: '#ff2a4b',
-    eyeColor: '#ffd43b',
-    paletteOverrides: { K: '#1a1408', R: '#ffd43b', r: '#f59f00', d: '#4d3808' },
-    desc: 'Giáp đen khảm vàng ròng quyền uy tuyệt đối của Hắc Đế.',
+    motif: 'void',
+    capeColor: '#8c0819',
+    capeDarkColor: '#0a0203',
+    auraColor: '#ff122e',
+    wingColor: '#660613',
+    trimColor: '#e0142c',
+    eyeColor: '#ff122e',
+    paletteOverrides: { K: '#120306', d: '#24050a', D: '#450913', M: '#e0142c', m: '#8a0a1c', R: '#ff122e', H: '#ff4d63', r: '#590511', v: '#b30c22', Y: '#c40f25', W: '#ff364e' },
+    desc: 'Chiến giáp đen sẫm viền huyết ấn đỏ thẫm quyền uy tuyệt đối.',
   },
   {
     id: 'abyss_cyber_overlord',
     heroId: 'abyss_sovereign',
-    name: 'Chúa Tể Cyber Hắc Ám',
+    name: 'Chiến Thần Hắc Sát',
     title: 'Cỗ Máy Hủy Diệt',
     rarityLabel: 'SIÊU VIP · VÔ CỰC',
-    badgeColor: '#00f0ff',
+    badgeColor: '#ff2442',
     dropWeight: 0.45,
-    motif: 'cyber',
-    capeColor: '#9c36b5',
-    capeDarkColor: '#090512',
-    auraColor: '#00f0ff',
-    wingColor: '#ff2a4b',
-    trimColor: '#00f0ff',
-    eyeColor: '#00f0ff',
-    paletteOverrides: { K: '#0b0e14', R: '#00f0ff', r: '#ff2a4b', d: '#1c2541' },
-    desc: 'Cơ giáp hắc ám tối tân với lưỡi hái laser kép đỏ xanh.',
+    motif: 'void',
+    capeColor: '#6e0715',
+    capeDarkColor: '#070103',
+    auraColor: '#ff2442',
+    wingColor: '#8f0a1c',
+    trimColor: '#ff0f2b',
+    eyeColor: '#ff0f2b',
+    paletteOverrides: { K: '#0a0204', d: '#1a0408', D: '#2f070d', M: '#d1132a', m: '#730816', R: '#ff0f2b', H: '#ff475e', r: '#42030c', v: '#9e0b1f', Y: '#a60c20', W: '#ff2b45' },
+    desc: 'Cơ giáp bóng tối đen tuyền điểm các mạch năng lượng đỏ tươi sắc lẹm.',
   },
   {
     id: 'abyss_cosmic_annihilator',
     heroId: 'abyss_sovereign',
-    name: 'Hủy Diệt Vô Tận',
+    name: 'Hủy Diệt Hắc Huyết',
     title: 'Huyền Thoại Tối Cao',
     rarityLabel: 'SIÊU VIP · ĐỘC TÔN',
-    badgeColor: '#e599f7',
+    badgeColor: '#ff1c37',
     dropWeight: 0.2,
     motif: 'void',
-    capeColor: '#be4bdb',
-    capeDarkColor: '#050208',
-    auraColor: '#ffffff',
-    wingColor: '#ff2a4b',
-    trimColor: '#ffd43b',
-    eyeColor: '#ffffff',
-    paletteOverrides: { K: '#09030f', R: '#e599f7', r: '#ff2a4b', d: '#3b0764' },
-    desc: 'Skin hiếm bậc nhất toàn game với vòng ma trận vũ trụ và hào quang vương giả!',
+    capeColor: '#850718',
+    capeDarkColor: '#060102',
+    auraColor: '#ff1c37',
+    wingColor: '#520510',
+    trimColor: '#b80d22',
+    eyeColor: '#ff1c37',
+    paletteOverrides: { K: '#0f0306', d: '#210509', D: '#380810', M: '#bf1126', m: '#6e0815', R: '#ff1c37', H: '#ff5268', r: '#4d040f', v: '#940a1d', Y: '#ad0c20', W: '#ff334d' },
+    desc: 'Bóng tối vô tận bao trùm toàn thân cùng hào quang đỏ máu hủy diệt.',
   },
   {
     id: 'abyss_chaos_origin',
     heroId: 'abyss_sovereign',
-    name: 'Khởi Nguyên Hỗn Mang',
-    title: 'Đế Vương Vực Thẳm Tối Thượng',
+    name: 'Khởi Nguyên Bóng Tối',
+    title: 'Đế Vương Đen Đỏ Tối Thượng',
     rarityLabel: 'SIÊU VIP · TỐI THƯỢNG',
-    badgeColor: '#ff2a4b',
+    badgeColor: '#ff0d29',
     dropWeight: 0.16,
-    motif: 'cosmic',
-    capeColor: '#c92a2a',
-    capeDarkColor: '#06010a',
-    auraColor: '#ffd43b',
-    wingColor: '#cc5de8',
-    trimColor: '#00f0ff',
-    eyeColor: '#ff2a4b',
-    paletteOverrides: { K: '#11031a', R: '#ff2a4b', r: '#00f0ff', d: '#36074a' },
-    desc: 'Skin tối thượng bậc nhất của Chúa Tể Hắc Ám kết hợp sức mạnh Hỗn Mang, Hư Không & Tinh Vân!',
+    motif: 'void',
+    capeColor: '#9c081c',
+    capeDarkColor: '#050102',
+    auraColor: '#ff0d29',
+    wingColor: '#5e0512',
+    trimColor: '#ff1e38',
+    eyeColor: '#ff0d29',
+    paletteOverrides: { K: '#090204', d: '#1c0408', D: '#36070f', M: '#de122b', m: '#80091a', R: '#ff0d29', H: '#ff4259', r: '#47030d', v: '#ab0c21', Y: '#cc1027', W: '#ff2943' },
+    desc: 'Hình thái tối thượng thuần đen bóng tối và đỏ máu của Chúa Tể Hắc Ám!',
   },
 ];
 
@@ -4699,6 +5003,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
   equippedArmorId: 'none',
   armorFragments: 0,
   darkSteel: 0,
+  attackPotions: 0,
   activeSaveSlot: 1,
   accountSlots: {},
   vehicleGunSlots: {},
@@ -4808,6 +5113,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: false,
     tank_plasma_aegis: false,
     tank_apocalypse_king: false,
+    tank_titanium_fortress: false,
+    tank_dread_behemoth: false,
+    tank_omega_citadel: false,
   },
   vehicleLevels: {
     buggy_scout: 1,
@@ -4825,6 +5133,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: 1,
     tank_plasma_aegis: 1,
     tank_apocalypse_king: 1,
+    tank_titanium_fortress: 1,
+    tank_dread_behemoth: 1,
+    tank_omega_citadel: 1,
   },
   vehicleStars: {
     buggy_scout: 0,
@@ -4842,6 +5153,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: 0,
     tank_plasma_aegis: 0,
     tank_apocalypse_king: 0,
+    tank_titanium_fortress: 0,
+    tank_dread_behemoth: 0,
+    tank_omega_citadel: 0,
   },
   vehicleArmorLevels: {
     buggy_scout: 1,
@@ -4859,6 +5173,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: 1,
     tank_plasma_aegis: 1,
     tank_apocalypse_king: 1,
+    tank_titanium_fortress: 1,
+    tank_dread_behemoth: 1,
+    tank_omega_citadel: 1,
   },
   vehicleSpeedLevels: {
     buggy_scout: 1,
@@ -4876,6 +5193,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: 1,
     tank_plasma_aegis: 1,
     tank_apocalypse_king: 1,
+    tank_titanium_fortress: 1,
+    tank_dread_behemoth: 1,
+    tank_omega_citadel: 1,
   },
   vehicleSkillLevels: {
     buggy_scout: 1,
@@ -4893,6 +5213,9 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     tank_cryo_glacier: 1,
     tank_plasma_aegis: 1,
     tank_apocalypse_king: 1,
+    tank_titanium_fortress: 1,
+    tank_dread_behemoth: 1,
+    tank_omega_citadel: 1,
   },
   unlockedVehicleAuxGuns: {
     none: true,
@@ -5007,7 +5330,11 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     ocean: 0,
     desert: 0,
     abyss_sanctum: 0,
+    forest: 0,
   },
+  unlockedWings: {},
+  equippedWingId: 'none',
+  unlockedHeroPhase2: {},
   lastGiftClaimAt: 0,
   darkCosmetics: {
     exhaustColor: 'crimson',
@@ -5165,6 +5492,10 @@ export function loadPersistentState(): PersistentState {
       darkSteel:
         typeof parsed.darkSteel === 'number' && Number.isFinite(parsed.darkSteel)
           ? Math.max(0, Math.floor(parsed.darkSteel))
+          : 0,
+      attackPotions:
+        typeof parsed.attackPotions === 'number' && Number.isFinite(parsed.attackPotions)
+          ? Math.max(0, Math.floor(parsed.attackPotions))
           : 0,
       unlockedGuns: { ...DEFAULT_PERSISTENT_STATE.unlockedGuns, ...objOrEmpty(parsed.unlockedGuns) },
       gunCounts: (() => {
@@ -5780,6 +6111,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   const expMult =
     (heroId === 'wizard' ? 1.5 : heroId === 'abyss_sovereign' ? 1.4 : 1.0) +
     (heroId === 'thief' ? stars * 0.08 : stars * 0.04);
+  const luck = getHeroLuckBonus(heroId, stars, base.unlockCost);
   return {
     base,
     stars,
@@ -5792,6 +6124,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
     armorPct,
     perLevelDmgBonus,
     expMult,
+    luck,
   };
 }
 

@@ -32,7 +32,7 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
     const ctx = c.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     c.width = Math.round(width * dpr);
     c.height = Math.round(height * dpr);
 
@@ -100,13 +100,13 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
           scene.backdrop === 'portal_finale'
         ) {
           ctx.save();
-          for (let sIdx = 0; sIdx < 28; sIdx++) {
+          for (let sIdx = 0; sIdx < 72; sIdx++) {
             const sx = ((sIdx * 97 + 23) % (w - 12)) + 6;
             const sy = ((sIdx * 53 + 11) % Math.round(h * 0.68)) + 4;
-            const tw = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(time * 2.2 + sIdx * 1.7));
-            ctx.fillStyle = sIdx % 5 === 0 ? scene.accentColor : '#ffffff';
+            const tw = 0.28 + 0.68 * (0.5 + 0.5 * Math.sin(time * 2.2 + sIdx * 1.7));
+            ctx.fillStyle = sIdx % 5 === 0 ? scene.accentColor : sIdx % 8 === 0 ? '#dbeafe' : '#ffffff';
             ctx.globalAlpha = tw;
-            const sz = sIdx % 7 === 0 ? 2 : 1.5;
+            const sz = sIdx % 11 === 0 ? 2 : 1;
             ctx.fillRect(Math.round(sx), Math.round(sy), sz, sz);
           }
           ctx.restore();
@@ -266,18 +266,31 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
         ctx.restore();
       } else if (scene.backdrop === 'mystery_twins') {
         ctx.save();
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-        ctx.fillRect(0, 0, w / 2, h);
-        ctx.fillStyle = 'rgba(255, 30, 60, 0.16)';
-        ctx.fillRect(w / 2, 0, w / 2, h);
-        ctx.translate(w / 2, h * 0.28);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.fillRect(0, 0, w / 2 - 4, h);
+        ctx.fillStyle = 'rgba(255, 30, 60, 0.14)';
+        ctx.fillRect(w / 2 + 4, 0, w / 2 - 4, h);
+        // Dividing rift line separating two unrelated realms
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0);
+        ctx.lineTo(w / 2, h);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Two separate distinct emblems (Sun crest on left, Abyss diamond on right)
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
-        ctx.arc(-6, 0, 19, Math.PI / 2, Math.PI * 1.5);
+        ctx.arc(w / 2 - 28, h * 0.28, 12, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ff1e3c';
         ctx.beginPath();
-        ctx.arc(6, 0, 19, -Math.PI / 2, Math.PI / 2);
+        ctx.moveTo(w / 2 + 28, h * 0.28 - 14);
+        ctx.lineTo(w / 2 + 42, h * 0.28);
+        ctx.lineTo(w / 2 + 28, h * 0.28 + 14);
+        ctx.lineTo(w / 2 + 14, h * 0.28);
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
       } else if (scene.backdrop === 'mystery_gacha') {
@@ -635,11 +648,12 @@ export const ComicPanelCanvas: React.FC<ComicPanelCanvasProps> = ({
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, width, height);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-      for (let gx = 4; gx < width; gx += 10) {
-        ctx.fillRect(gx, 3, 2, 2);
-        ctx.fillRect(gx + 5, 8, 1.5, 1.5);
-        ctx.fillRect(gx + 3, height - 6, 2, 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      for (let gx = 2; gx < width; gx += 6) {
+        ctx.fillRect(gx, 2, 1.5, 1.5);
+        ctx.fillRect(gx + 3, 5, 1, 1);
+        ctx.fillRect(gx + 2, height - 4, 1.5, 1.5);
+        ctx.fillRect(gx, height - 7, 1, 1);
       }
       ctx.restore();
 

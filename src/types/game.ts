@@ -7,7 +7,7 @@ export type HeroId =
   | 'celestial_god'
   | 'abyss_sovereign';
 
-export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert' | 'abyss_sanctum';
+export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert' | 'abyss_sanctum' | 'forest';
 
 export type DifficultyId = 'easy' | 'normal' | 'hard' | 'super_hard';
 
@@ -93,7 +93,10 @@ export type VehicleId =
   | 'tank_inferno_siege'
   | 'tank_cryo_glacier'
   | 'tank_plasma_aegis'
-  | 'tank_apocalypse_king';
+  | 'tank_apocalypse_king'
+  | 'tank_titanium_fortress'
+  | 'tank_dread_behemoth'
+  | 'tank_omega_citadel';
 
 export type GunId =
   | 'pistol_silver'
@@ -196,6 +199,11 @@ export type EnemyArchetype =
   | 'sniper_phantom'
   | 'pyro_cultist'
   | 'frost_stalker'
+  | 'forest_treant'
+  | 'moss_goblin'
+  | 'thorn_spider'
+  | 'bark_archer'
+  | 'spore_mushroom'
   | 'boss';
 
 export type BossVariant =
@@ -218,7 +226,12 @@ export type BossVariant =
   | 'blood_valkyrie'
   | 'mech_annihilator'
   | 'fallen_celestial'
-  | 'chronos_reaper';
+  | 'chronos_reaper'
+  | 'forest_ancient_king'
+  | 'iron_juggernaut'
+  | 'solar_seraph'
+  | 'plague_monarch'
+  | 'void_leviathan';
 
 export type VehicleArmorPlateSlot = 'front' | 'rear' | 'wheels' | 'undercarriage' | 'hull';
 
@@ -607,6 +620,7 @@ export interface PersistentState {
   equippedArmorId: BossArmorId;
   armorFragments: number;
   darkSteel: number;
+  attackPotions: number;
   unlockedGuns: Record<GunId, boolean>;
   gunCounts: Record<string, number>;
   gunLevels: Record<GunId, number>;
@@ -664,6 +678,43 @@ export interface PersistentState {
   vehicleArmorPlateLevels?: Record<string, number>;
   unlockedHeroArmorPieces?: Record<string, boolean>;
   equippedHeroArmorPieces?: Record<string, boolean>;
+  unlockedWings?: Record<string, boolean>;
+  equippedWingId?: string;
+  unlockedHeroPhase2?: Record<string, boolean>;
+}
+
+export interface WingConfig {
+  id: string;
+  name: string;
+  tag: string;
+  rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGENDARY' | 'MYTHIC';
+  primaryColor: string;
+  secondaryColor: string;
+  glowColor: string;
+  span: number;
+  style: 'feather' | 'bat' | 'crystal' | 'cyber' | 'flame' | 'void' | 'divine';
+  unlockCostCoins: number;
+  unlockCostDiamonds: number;
+  hpBonus: number;
+  dmgPctBonus: number;
+  speedBonus: number;
+  armorBonus: number;
+  desc: string;
+}
+
+export interface CorpseEntity {
+  id: number;
+  x: number;
+  y: number;
+  archetype: EnemyArchetype;
+  color: string;
+  radius: number;
+  life: number;
+  maxLife: number;
+  healPct: number;
+  dmgPower: number;
+  throwDmg?: number;
+  bobPhase?: number;
 }
 
 export interface DailyQuestProgressState {
@@ -732,7 +783,28 @@ export type BossPatternType =
   | 'boss_fire_dragon_meteor_swarm'
   | 'boss_fire_dragon_wing_gust'
   | 'boss_dragon_inferno_sweep'
-  | 'boss_aerial_dive_slam';
+  | 'boss_aerial_dive_slam'
+  // 20 brand-new Boss attack patterns
+  | 'boss_vine_snare'
+  | 'boss_spore_cloud'
+  | 'boss_root_spikes'
+  | 'boss_leaf_hurricane'
+  | 'boss_iron_barrage'
+  | 'boss_mortar_rain'
+  | 'boss_turret_ring'
+  | 'boss_steel_charge'
+  | 'boss_solar_cross'
+  | 'boss_holy_nova'
+  | 'boss_dawn_pillars'
+  | 'boss_light_prison'
+  | 'boss_plague_wave'
+  | 'boss_venom_meteors'
+  | 'boss_toxic_spiral'
+  | 'boss_swarm_burst'
+  | 'boss_void_rift'
+  | 'boss_gravity_vortex'
+  | 'boss_star_collapse'
+  | 'boss_cosmic_beams';
 
 export interface EnemyEntity {
   id: number;
@@ -1111,7 +1183,7 @@ export interface ParticleEntity {
   color: string;
   life: number;
   maxLife: number;
-  particleKind?: 'pixel' | 'spark' | 'smoke' | 'crit_shard' | 'trail';
+  particleKind?: 'pixel' | 'spark' | 'smoke' | 'crit_shard' | 'trail' | 'flash' | 'ember';
   drag?: number;
 }
 
@@ -1243,6 +1315,7 @@ export interface PlayerRuntime {
 
 export interface GameSession {
   heroId: HeroId;
+  heroStars?: number;
   biomeId: BiomeId;
   difficulty: DifficultyId;
   elapsed: number;
@@ -1381,6 +1454,24 @@ export interface GameSession {
   particles: ParticleEntity[];
   floatingTexts: FloatingTextEntity[];
   lightningArcs: LightningArc[];
+  vehicleHp: number;
+  vehicleMaxHp: number;
+  vehicleDestroyed: boolean;
+  phase2Active: boolean;
+  phase2TransformTimer: number;
+  corpses: CorpseEntity[];
+  carriedCorpse: CorpseEntity | null;
+  skyLightningCd: number;
+  skyLightningMaxCd: number;
+  skyFireballCd: number;
+  skyFireballMaxCd: number;
+  skyBeamCd: number;
+  skyBeamMaxCd: number;
+  ultraSpecialCd: number;
+  ultraSpecialMaxCd: number;
+  attackPotionCd: number;
+  corpseBuffTimer: number;
+  corpseNextId: number;
 }
 
 export interface RadarBlip {
@@ -1509,6 +1600,31 @@ export interface HudSnapshot {
     broken: boolean;
     equipped: boolean;
   }>;
+  vehicleHp: number;
+  vehicleMaxHp: number;
+  vehicleDestroyed: boolean;
+  vehicleName: string;
+  phase2Active: boolean;
+  phase2Available: boolean;
+  phase2Transforming: boolean;
+  carriedCorpse: {
+    archetype: EnemyArchetype;
+    color: string;
+    healPct: number;
+  } | null;
+  nearCorpse: boolean;
+  corpseBuffTimer: number;
+  skyLightningCd: number;
+  skyLightningMaxCd: number;
+  skyFireballCd: number;
+  skyFireballMaxCd: number;
+  skyBeamCd: number;
+  skyBeamMaxCd: number;
+  ultraSpecialCd: number;
+  ultraSpecialMaxCd: number;
+  attackPotions: number;
+  attackPotionCd: number;
+  activeWingId?: string;
 }
 
 export type SkullCommandMode = 'cursor' | 'guard' | 'hunt';

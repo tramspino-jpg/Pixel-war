@@ -6,7 +6,11 @@ import {
   getEquippedGunStats,
   getEquippedVehicleStats,
   getHeroById,
+  getHeroLuckBonus,
+  GUNS,
+  HEROES,
   SKILL_STAR_TIERS,
+  VEHICLES,
 } from '../data/gameData';
 import {
   applySkillUpgrade,
@@ -15,9 +19,14 @@ import {
   EngineCallbacks,
   getHudSnapshot,
   InputState,
+  pickupOrEatCorpse,
   renderGameSession,
   setWeaponMode,
   stepGame,
+  swapInGameGun,
+  swapInGameHero,
+  swapInGameVehicle,
+  throwCarriedCorpse,
   toggleCameraViewMode,
   toggleCeaseFire,
   toggleTankHatch,
@@ -26,12 +35,17 @@ import {
   triggerHeroSecondUltimate,
   triggerHeroUltimate,
   triggerSkinSkill,
+  triggerSkyBeamPillar,
+  triggerSkyFireballRain,
+  triggerSkyLightningStorm,
   triggerSkullArmySummon,
   triggerSpecialtySkill,
   triggerTankActiveSkill,
+  triggerUltraSpecialSkill,
+  triggerAttackPotionWave,
   triggerVehicleSpecial,
 } from '../engine/gameEngine';
-import { BossArmorId, GameSession, HeroId, HudSnapshot, PersistentState, SkillOffer, VehicleArmorPlateSlot } from '../types/game';
+import { BossArmorId, GameSession, GunId, HeroId, HudSnapshot, PersistentState, SkillOffer, VehicleArmorPlateSlot, VehicleId } from '../types/game';
 import { audioEngine } from '../utils/audio';
 import { MossyChestModal, MossyInGameReward } from './MossyChestModal';
 import { SkillSimulatorCanvas } from './SpritePreview';
@@ -278,6 +292,7 @@ export const GameView: React.FC<GameViewProps> = ({
     return window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   });
   const [joystickDragging, setJoystickDragging] = useState(false);
+  const [quickSwapTab, setQuickSwapTab] = useState<'gun' | 'vehicle' | 'hero' | null>(null);
 
   const lastBossSigRef = useRef<string>('');
   const lastBgmModeRef = useRef<'normal' | 'boss' | 'phase2'>('normal');
@@ -452,8 +467,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
           if (ctx) {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
+            ctx.imageSmoothingEnabled = false;
             renderGameSession(ctx, sess, viewW, viewH, persistRef.current, inputRef.current);
           }
         } catch (combatErr) {
@@ -524,7 +538,17 @@ export const GameView: React.FC<GameViewProps> = ({
         e.preventDefault();
         cycleWeaponMode(sess, persistRef.current, callbacksRef.current);
       } else if (key === 'v') {
-        cycleWeaponMode(sess, persistRef.current, callbacksRef.current);
+        triggerUltraSpecialSkill(sess, persistRef.current, callbacksRef.current);
+      } else if (key === 'z') {
+        triggerSkyLightningStorm(sess, persistRef.current, callbacksRef.current);
+      } else if (key === 'x') {
+        triggerSkyFireballRain(sess, persistRef.current, callbacksRef.current);
+      } else if (key === 'c') {
+        triggerSkyBeamPillar(sess, persistRef.current, callbacksRef.current, inputRef.current);
+      } else if (key === 'f') {
+        pickupOrEatCorpse(sess, callbacksRef.current);
+      } else if (key === 't') {
+        throwCarriedCorpse(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === '1') {
         setWeaponMode(sess, persistRef.current, 'gun', callbacksRef.current);
       } else if (key === '2') {
@@ -540,7 +564,7 @@ export const GameView: React.FC<GameViewProps> = ({
         triggerGunActiveSkill(sess, persistRef.current, inputRef.current, callbacksRef.current);
       } else if (key === 'q') {
         triggerHeroUltimate(sess, persistRef.current, callbacksRef.current, inputRef.current);
-      } else if (key === 'f') {
+      } else if (key === 'b') {
         triggerHeroSecondUltimate(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === 'h') {
         triggerSpecialtySkill(sess, persistRef.current, callbacksRef.current, inputRef.current);
@@ -548,16 +572,20 @@ export const GameView: React.FC<GameViewProps> = ({
         triggerSkinSkill(sess, persistRef.current, callbacksRef.current, inputRef.current);
       } else if (key === 'o') {
         triggerSkullArmySummon(sess, persistRef.current, callbacksRef.current);
-      } else if (key === 't') {
+      } else if (key === 'j') {
+        triggerAttackPotionWave(sess, persistRef.current, callbacksRef.current, () => {
+          persistRef.current = {
+            ...persistRef.current,
+            attackPotions: Math.max(0, (persistRef.current.attackPotions || 0) - 1),
+          };
+          onUpdateState((prev) => ({
+            ...prev,
+            attackPotions: Math.max(0, (prev.attackPotions || 0) - 1),
+          }));
+        });
+      } else if (key === 'p') {
         const nextView = toggleCameraViewMode(sess);
         showToast(nextView === 'character_pov' ? 'Góc nhìn: Thứ Nhất (FPS)' : 'Góc nhìn: Toàn cảnh');
-      } else if (key === 'x') {
-        const pausedFire = toggleCeaseFire(sess);
-        showToast(pausedFire ? 'Đã ngừng bắn [X]' : 'Đã mở hỏa lực lại [X]');
-      } else if (key === 'c') {
-        if (getEquippedVehicleStats(persistRef.current).veh.isTank) {
-          toggleTankHatch(sess, persistRef.current, callbacksRef.current);
-        }
       } else if (key === '4' || key === '5' || key === '6' || key === '7' || key === '8') {
         if (getEquippedVehicleStats(persistRef.current).veh.isTank) {
           triggerTankActiveSkill(sess, persistRef.current, inputRef.current, Number(key) - 4, callbacksRef.current);
@@ -1240,8 +1268,14 @@ export const GameView: React.FC<GameViewProps> = ({
                   </span>
                 )}
                 {hud.comboKills >= 3 && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#4a1a10]/90 text-[#ffe066] border border-[#ff922b]/70 rounded-md">
-                    COMBO x{hud.comboKills}
+                  <span
+                    className={`px-1.5 py-0.5 text-[10px] font-mono-num font-bold border rounded-md ${
+                      hud.comboKills >= 15
+                        ? 'bg-[#7f1d1d] text-[#ffe066] border-[#ffd43b] shadow-[0_0_10px_rgba(255,146,43,0.75)] animate-pulse'
+                        : 'bg-[#4a1a10]/90 text-[#ffe066] border-[#ff922b]/70'
+                    }`}
+                  >
+                    {hud.comboKills >= 15 ? `🔥 CUỒNG CHIẾN x${hud.comboKills}` : `COMBO x${hud.comboKills}`}
                   </span>
                 )}
                 {hud.overdriveActive && (
@@ -1258,6 +1292,50 @@ export const GameView: React.FC<GameViewProps> = ({
                   <span className="px-2 py-0.5 text-[10px] font-bold bg-[#5c3d10]/95 text-[#ffe066] border border-[#ffd43b] rounded-md">
                     BÃO CÁT THỔI LÙI
                   </span>
+                )}
+              </div>
+
+              {/* Tank / Vehicle HP Bar & On-Foot Alert */}
+              <div
+                className={`rounded-lg px-2.5 py-1.5 border-2 font-mono-num text-[10px] ${
+                  hud.vehicleDestroyed
+                    ? 'bg-[#3b0b12]/95 border-[#ff4d4f] text-[#ffe3e3] animate-pulse'
+                    : 'bg-[#0e1a24]/92 border-[#74c0fc]/60 text-[#d0ebff]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-bold leading-none mb-1">
+                  <span>
+                    {hud.vehicleDestroyed
+                      ? '⚠️ ĐANG ĐI BỘ (XE ĐÃ HƯ · CHẬM & YẾU GIÁP!)'
+                      : `🛡️ XE TĂNG: ${hud.vehicleName}`}
+                  </span>
+                  <span>
+                    {hud.vehicleDestroyed ? '0 HP' : `${hud.vehicleHp}/${hud.vehicleMaxHp}`}
+                  </span>
+                </div>
+                <div className="w-full h-2 bg-black/75 rounded-xs overflow-hidden border border-white/15">
+                  <div
+                    className={`h-full transition-all duration-150 ${
+                      hud.vehicleDestroyed
+                        ? 'bg-[#e03131]'
+                        : hud.vehicleHp / Math.max(1, hud.vehicleMaxHp) < 0.35
+                        ? 'bg-[#ff922b]'
+                        : 'bg-gradient-to-r from-[#228be6] to-[#66d9e8]'
+                    }`}
+                    style={{
+                      width: `${hud.vehicleDestroyed ? 0 : Math.max(0, Math.min(100, (hud.vehicleHp / Math.max(1, hud.vehicleMaxHp)) * 100))}%`,
+                    }}
+                  />
+                </div>
+                {hud.phase2Active && (
+                  <div className="mt-1 text-[9.5px] font-black text-[#ffd43b]">
+                    ⚡ ĐANG Ở PHASE 2 THỨC TỈNH!
+                  </div>
+                )}
+                {!hud.phase2Active && hud.phase2Available && (
+                  <div className="mt-1 text-[9.5px] font-bold text-[#8ce99a]">
+                    ✓ Sẵn sàng hồi sinh Phase 2 khi chết
+                  </div>
                 )}
               </div>
 
@@ -2149,6 +2227,206 @@ export const GameView: React.FC<GameViewProps> = ({
         </div>
       )}
 
+      {/* Full-Screen Blinding Flash during Phase 2 Ascension Transformation */}
+      {hud?.phase2Transforming && (
+        <div className="pointer-events-none fixed inset-0 z-40 bg-white/55 animate-pulse" />
+      )}
+
+      {/* Sky Summons ([Z][X][C]), Ultra Special ([V]), Corpse Arms ([F][T]) & Instant Quick-Swap Slots (Guns / Vehicles / Heroes) */}
+      {hud && (
+        <div className="fixed top-[186px] sm:top-[200px] right-2 sm:right-3 z-20 flex flex-col items-end gap-1.5 pointer-events-auto">
+          {/* Sky Summons & Special Bar */}
+          <div className="hud-glass rounded-xl p-1.5 border border-[#ffd43b]/40 flex flex-wrap justify-end gap-1 max-w-[330px]">
+            <button
+              onClick={() => sessionRef.current && triggerSkyLightningStorm(sessionRef.current, persistRef.current, callbacksRef.current)}
+              disabled={hud.skyLightningCd > 0}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer active:scale-95 ${
+                hud.skyLightningCd > 0
+                  ? 'bg-black/45 border-white/10 text-[#868e96]'
+                  : 'bg-[#1864ab] border-[#74c0fc] text-white'
+              }`}
+              title="Triệu hồi Sấm Sét từ trên trời [Z]"
+            >
+              [Z] ⚡ {hud.skyLightningCd > 0 ? `${hud.skyLightningCd.toFixed(1)}s` : 'SẤM'}
+            </button>
+            <button
+              onClick={() => sessionRef.current && triggerSkyFireballRain(sessionRef.current, persistRef.current, callbacksRef.current)}
+              disabled={hud.skyFireballCd > 0}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer active:scale-95 ${
+                hud.skyFireballCd > 0
+                  ? 'bg-black/45 border-white/10 text-[#868e96]'
+                  : 'bg-[#c92a2a] border-[#ff922b] text-white'
+              }`}
+              title="Triệu hồi Mưa Cầu Lửa từ trên trời [X]"
+            >
+              [X] ☄️ {hud.skyFireballCd > 0 ? `${hud.skyFireballCd.toFixed(1)}s` : 'LỬA'}
+            </button>
+            <button
+              onClick={() => sessionRef.current && triggerSkyBeamPillar(sessionRef.current, persistRef.current, callbacksRef.current, inputRef.current)}
+              disabled={hud.skyBeamCd > 0}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer active:scale-95 ${
+                hud.skyBeamCd > 0
+                  ? 'bg-black/45 border-white/10 text-[#868e96]'
+                  : 'bg-[#0b7285] border-[#00f0ff] text-white'
+              }`}
+              title="Triệu hồi Cột Tia từ trên trời gây sát thương siêu cao [C]"
+            >
+              [C] 🌠 {hud.skyBeamCd > 0 ? `${hud.skyBeamCd.toFixed(1)}s` : 'CỘT TIA'}
+            </button>
+            <button
+              onClick={() => sessionRef.current && triggerUltraSpecialSkill(sessionRef.current, persistRef.current, callbacksRef.current)}
+              disabled={hud.ultraSpecialCd > 0}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer active:scale-95 ${
+                hud.ultraSpecialCd > 0
+                  ? 'bg-black/45 border-white/10 text-[#868e96]'
+                  : 'bg-gradient-to-r from-[#f08c00] to-[#ff1e3c] border-[#ffd43b] text-white'
+              }`}
+              title="Tuyệt Kỹ Đặc Biệt siêu mạnh [V]"
+            >
+              [V] 👑 {hud.ultraSpecialCd > 0 ? `${hud.ultraSpecialCd.toFixed(1)}s` : 'TUYỆT KỸ'}
+            </button>
+            <button
+              onClick={() =>
+                sessionRef.current &&
+                triggerAttackPotionWave(sessionRef.current, persistRef.current, callbacksRef.current, () => {
+                  persistRef.current = {
+                    ...persistRef.current,
+                    attackPotions: Math.max(0, (persistRef.current.attackPotions || 0) - 1),
+                  };
+                  onUpdateState((prev) => ({
+                    ...prev,
+                    attackPotions: Math.max(0, (prev.attackPotions || 0) - 1),
+                  }));
+                })
+              }
+              disabled={hud.attackPotionCd > 0 || (hud.attackPotions || 0) <= 0}
+              className={`px-2 py-1 rounded-lg border text-[10px] font-black cursor-pointer active:scale-95 ${
+                (hud.attackPotions || 0) > 0 && hud.attackPotionCd <= 0
+                  ? 'bg-gradient-to-r from-[#2b8a3e] to-[#51cf66] border-[#b2f2bb] text-[#081a0f]'
+                  : 'bg-black/45 border-white/10 text-[#868e96]'
+              }`}
+              title="Uống Thuốc Đợt Tấn Công: Xung kích + 20 quái chi viện [J] (Chỉ mua ở Gacha)"
+            >
+              [J] 🧪 {hud.attackPotionCd > 0 ? `${hud.attackPotionCd.toFixed(1)}s` : `THUỐC (${hud.attackPotions || 0})`}
+            </button>
+          </div>
+
+          {/* Corpse Pickup / Eat / Throw Bar */}
+          {(hud.nearCorpse || hud.carriedCorpse) && (
+            <div className="hud-glass rounded-xl p-1.5 border border-[#69db7c]/60 flex items-center gap-1">
+              <button
+                onClick={() => sessionRef.current && pickupOrEatCorpse(sessionRef.current, callbacksRef.current)}
+                className="px-2.5 py-1 rounded-lg bg-[#2b8a3e] border border-[#69db7c] text-white text-[10px] font-bold cursor-pointer active:scale-95"
+              >
+                [F] {hud.carriedCorpse ? '🍖 ĂN XÁC (+HP)' : '✋ NHẶT XÁC'}
+              </button>
+              {hud.carriedCorpse && (
+                <button
+                  onClick={() => sessionRef.current && throwCarriedCorpse(sessionRef.current, persistRef.current, callbacksRef.current, inputRef.current)}
+                  className="px-2.5 py-1 rounded-lg bg-[#d9480f] border border-[#ffd43b] text-white text-[10px] font-bold cursor-pointer active:scale-95"
+                >
+                  [T] 💥 NÉM XÁC
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* In-Game Quick-Swap Slots: Guns / Vehicles / Heroes */}
+          <div className="hud-glass rounded-xl p-1 border border-white/20 flex items-center gap-1">
+            <button
+              onClick={() => setQuickSwapTab((t) => (t === 'gun' ? null : 'gun'))}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                quickSwapTab === 'gun' ? 'bg-[#ffd43b] text-[#111412] border-white' : 'bg-black/45 text-[#ffe066] border-white/15'
+              }`}
+            >
+              🔫 Đổi Súng
+            </button>
+            <button
+              onClick={() => setQuickSwapTab((t) => (t === 'vehicle' ? null : 'vehicle'))}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                quickSwapTab === 'vehicle'
+                  ? 'bg-[#74c0fc] text-[#111412] border-white'
+                  : hud.vehicleDestroyed
+                  ? 'bg-[#c92a2a] text-white border-[#ff8787] animate-pulse'
+                  : 'bg-black/45 text-[#74c0fc] border-white/15'
+              }`}
+            >
+              🛡️ Đổi Xe
+            </button>
+            <button
+              onClick={() => setQuickSwapTab((t) => (t === 'hero' ? null : 'hero'))}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${
+                quickSwapTab === 'hero' ? 'bg-[#e599f7] text-[#111412] border-white' : 'bg-black/45 text-[#e599f7] border-white/15'
+              }`}
+            >
+              ⚔️ Đổi Tướng
+            </button>
+          </div>
+
+          {quickSwapTab && (
+            <div className="hud-glass rounded-xl p-2 border-2 border-[#ffd43b]/60 w-[230px] max-h-[210px] overflow-y-auto custom-scroll space-y-1">
+              <div className="flex items-center justify-between text-[10px] font-bold text-[#ffd43b] mb-1">
+                <span>
+                  {quickSwapTab === 'gun' ? 'CHỌN SÚNG ĐÃ MUA' : quickSwapTab === 'vehicle' ? 'CHỌN XE ĐÃ MUA (FULL HP)' : 'ĐỔI NHÂN VẬT NGAY'}
+                </span>
+                <button onClick={() => setQuickSwapTab(null)} className="text-white/75 hover:text-white cursor-pointer">✕</button>
+              </div>
+              {quickSwapTab === 'gun' &&
+                GUNS.filter((g) => !!persistRef.current.unlockedGuns?.[g.id]).map((g) => (
+                  <button
+                    key={g.id}
+                    onClick={() => {
+                      if (sessionRef.current) swapInGameGun(sessionRef.current, persistRef.current, g.id as GunId, callbacksRef.current);
+                      setQuickSwapTab(null);
+                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded text-[10.5px] font-bold border cursor-pointer ${
+                      persistRef.current.equippedGunId === g.id
+                        ? 'bg-[#ffd43b] text-[#111412] border-white'
+                        : 'bg-black/45 text-white border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    🔫 {g.name}
+                  </button>
+                ))}
+              {quickSwapTab === 'vehicle' &&
+                VEHICLES.filter((v) => !!persistRef.current.unlockedVehicles?.[v.id]).map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => {
+                      if (sessionRef.current) swapInGameVehicle(sessionRef.current, persistRef.current, v.id as VehicleId, callbacksRef.current);
+                      setQuickSwapTab(null);
+                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded text-[10.5px] font-bold border cursor-pointer ${
+                      persistRef.current.equippedVehicleId === v.id && !hud.vehicleDestroyed
+                        ? 'bg-[#74c0fc] text-[#111412] border-white'
+                        : 'bg-black/45 text-white border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    🛡️ {v.name}
+                  </button>
+                ))}
+              {quickSwapTab === 'hero' &&
+                HEROES.filter((h) => !!persistRef.current.unlockedHeroes?.[h.id]).map((h) => (
+                  <button
+                    key={h.id}
+                    onClick={() => {
+                      if (sessionRef.current) swapInGameHero(sessionRef.current, persistRef.current, h.id as HeroId, callbacksRef.current);
+                      setQuickSwapTab(null);
+                    }}
+                    className={`w-full text-left px-2 py-1.5 rounded text-[10.5px] font-bold border cursor-pointer ${
+                      persistRef.current.selectedHeroId === h.id
+                        ? 'bg-[#e599f7] text-[#111412] border-white'
+                        : 'bg-black/45 text-white border-white/10 hover:bg-white/10'
+                    }`}
+                  >
+                    ⚔️ {h.name}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bottom Tank Command Bar: [C] Hatch Stance Toggle + 5 Unique Tank Special Skills ([4]-[8]) */}
       {hud && hud.isTank && hud.tankSkills && hud.tankSkills.length > 0 && (
         <div
@@ -2510,6 +2788,33 @@ export const GameView: React.FC<GameViewProps> = ({
                 </div>
               </div>
             )}
+
+            {endModal === 'paused' && (() => {
+              const curDiff = getDifficultyById(hud.difficulty);
+              const curHeroId = sessionRef.current?.heroId || persistState.selectedHeroId;
+              const heroStars = persistState.heroStars?.[curHeroId] || 0;
+              const heroCfg = getHeroById(curHeroId);
+              const heroLuck = getHeroLuckBonus(curHeroId, heroStars, heroCfg?.unlockCost);
+              return (
+                <div className="rounded-xl p-2.5 bg-[#121c21]/90 border border-white/10 text-left flex flex-col gap-1.5 shrink-0">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded text-[#111412] font-arcade text-[10px]" style={{ backgroundColor: curDiff.color }}>
+                        {curDiff.name}
+                      </span>
+                      <span className="text-[#bfd0c6]">{curDiff.tag}</span>
+                    </span>
+                    <span className="font-mono-num text-[11px]" style={{ color: heroLuck.color }}>
+                      🍀 {heroLuck.tierName}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono-num font-bold text-[#a5d8ff] pt-1 border-t border-white/10">
+                    <span>Tỷ lệ Rơi Đồ: <b className="text-[#ffd43b]">x{(curDiff.dropLuckMult * heroLuck.dropLuckMult).toFixed(2)}</b></span>
+                    <span>Xác suất Buff Xịn: <b className="text-[#69db7c]">x{(curDiff.buffRarityMult * heroLuck.buffRarityMult).toFixed(2)}</b></span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {endModal === 'paused' && (
               <div className="pixel-panel-soft p-3 text-left flex flex-col gap-2 shrink-0">

@@ -1,4 +1,4 @@
-import { getBossArmorById, getGearSkinById, getHeroSkinById, getShieldById, getVehicleById } from '../data/gameData';
+import { getBossArmorById, getGearSkinById, getHeroSkinById, getShieldById, getVehicleById, getWingById } from '../data/gameData';
 import {
   BiomeId,
   BiomeTerrainFeature,
@@ -18,6 +18,7 @@ import {
   VehicleArmorPlateSlot,
   VehicleAuxGunId,
   VehicleId,
+  WingConfig,
 } from '../types/game';
 
 function hash2D(x: number, y: number): number {
@@ -132,6 +133,7 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
     ocean: ['#061926', '#092233', '#0b2b40'],
     desert: ['#4a3114', '#563917', '#63421c'],
     abyss_sanctum: ['#100718', '#170b24', '#1f0f30'],
+    forest: ['#0d2415', '#13331e', '#1a4227'],
   };
   const pal = baseColors[biomeId] || baseColors.inferno;
   octx.fillStyle = pal[0];
@@ -144,11 +146,16 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
       const r = hash2D(gx * 3 + 11, gy * 5 + 23);
       octx.fillStyle = r < 0.34 ? pal[0] : r < 0.72 ? pal[1] : pal[2];
       octx.fillRect(gx, gy, cell, cell);
-      // 8x8 inner pixel facet variation for richer natural ground
+      // 4x4 micro-pixel facet variation for ultra-dense natural ground
       const subR = hash2D(gx * 7 + 31, gy * 11 + 47);
-      if (subR > 0.62) {
-        octx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-        octx.fillRect(gx + (subR > 0.8 ? 8 : 0), gy + (subR > 0.72 ? 8 : 0), 8, 8);
+      if (subR > 0.56) {
+        octx.fillStyle = 'rgba(255, 255, 255, 0.042)';
+        octx.fillRect(gx + (subR > 0.78 ? 8 : 0), gy + (subR > 0.7 ? 8 : 0), 8, 8);
+      }
+      const microR = hash2D(gx * 13 + 5, gy * 17 + 19);
+      if (microR > 0.48) {
+        octx.fillStyle = microR > 0.74 ? 'rgba(255, 255, 255, 0.055)' : 'rgba(0, 0, 0, 0.14)';
+        octx.fillRect(gx + ((Math.floor(microR * 16) % 4) * 4), gy + ((Math.floor(microR * 64) % 4) * 4), 4, 4);
       }
       // Crisp micro-bevel top highlight & bottom shade for tactile terrain depth
       if (r > 0.54) {
@@ -183,8 +190,8 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
   }
 
   // Crisp 1K geological fractures / glacial shards / ocean caustics / sandstone dunes
-  octx.lineWidth = 1.5;
-  for (let i = 0; i < 210; i++) {
+  octx.lineWidth = 1;
+  for (let i = 0; i < 420; i++) {
     const sx = hash2D(i * 19, 3) * size;
     const sy = hash2D(i * 37, 9) * size;
     octx.strokeStyle =
@@ -219,23 +226,23 @@ function getBiome1KPattern(ctx: CanvasRenderingContext2D, biomeId: BiomeId): Can
     octx.stroke();
   }
 
-  // Fine 1K mineral speckles, glowing magma embers / ice sparkles / coral grains
-  for (let i = 0; i < 2200; i++) {
+  // Ultra-dense mineral speckles, glowing magma embers / ice sparkles / coral grains
+  for (let i = 0; i < 4800; i++) {
     const px = Math.floor(hash2D(i * 7, 13) * size);
     const py = Math.floor(hash2D(i * 11, 29) * size);
     octx.fillStyle =
       i % 5 === 0
         ? biomeId === 'inferno'
-          ? 'rgba(255, 190, 75, 0.3)'
+          ? 'rgba(255, 190, 75, 0.34)'
           : biomeId === 'ice'
-          ? 'rgba(255, 255, 255, 0.42)'
+          ? 'rgba(255, 255, 255, 0.48)'
           : biomeId === 'ocean'
-          ? 'rgba(150, 242, 215, 0.32)'
+          ? 'rgba(150, 242, 215, 0.36)'
           : biomeId === 'abyss_sanctum'
-          ? 'rgba(216, 180, 254, 0.34)'
-          : 'rgba(255, 236, 153, 0.3)'
-        : 'rgba(0, 0, 0, 0.22)';
-    octx.fillRect(px, py, 2, 2);
+          ? 'rgba(216, 180, 254, 0.38)'
+          : 'rgba(255, 236, 153, 0.34)'
+        : 'rgba(0, 0, 0, 0.26)';
+    octx.fillRect(px, py, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1);
   }
 
   const pat = ctx.createPattern(off, 'repeat');
@@ -351,6 +358,21 @@ export function drawWorldBackground(
       sparkA: '#ff1e3c',
       sparkB: '#d0bfff',
       vigColor: 'rgba(12, 3, 20, 0.58)',
+    },
+    forest: {
+      baseFill: '#0a1d11',
+      tiles: ['#0e2616', '#13331d', '#194025'],
+      patchA: '#1d4c2b',
+      patchB: '#255c34',
+      roadA: '#3d2f20',
+      roadB: '#332619',
+      roadBorder: '#0a140d',
+      roadTrim: '#40c057',
+      runeGlow: '#8ce99a',
+      floraColor: '#51cf66',
+      sparkA: '#b2f2bb',
+      sparkB: '#ffe066',
+      vigColor: 'rgba(6, 22, 10, 0.48)',
     },
   };
 
@@ -726,6 +748,39 @@ export function drawWorldBackground(
           ctx.fillRect(tx + 18, ty + 37, 4, 3);
         }
       }
+      if (biomeId === 'forest') {
+        if (r2 < 0.36) {
+          // Lush moss carpet & fallen leaves
+          ctx.fillStyle = '#1b4332';
+          ctx.fillRect(tx + 6, ty + 10, 32, 22);
+          ctx.fillStyle = '#2d6a4f';
+          ctx.fillRect(tx + 10, ty + 14, 22, 12);
+          ctx.fillStyle = '#74c69d';
+          ctx.fillRect(tx + 14, ty + 16, 6, 4);
+        }
+        if (r3 > 0.84) {
+          // Ancient pixel tree canopy + trunk shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.fillRect(tx + 18, ty + 42, 28, 10);
+          ctx.fillStyle = '#4a2c16';
+          ctx.fillRect(tx + 26, ty + 28, 12, 18);
+          ctx.fillStyle = '#1b4332';
+          ctx.fillRect(tx + 12, ty + 8, 40, 26);
+          ctx.fillStyle = '#2d6a4f';
+          ctx.fillRect(tx + 16, ty + 4, 32, 22);
+          ctx.fillStyle = '#52b788';
+          ctx.fillRect(tx + 20, ty + 6, 14, 10);
+        } else if (r1 > 0.88) {
+          // Wild glowing mushroom cluster
+          ctx.fillStyle = '#e9ecef';
+          ctx.fillRect(tx + 20, ty + 38, 4, 6);
+          ctx.fillStyle = '#ff6b6b';
+          ctx.fillRect(tx + 17, ty + 34, 10, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(tx + 19, ty + 35, 2, 2);
+          ctx.fillRect(tx + 23, ty + 36, 2, 2);
+        }
+      }
     }
   }
 
@@ -893,6 +948,17 @@ export function drawWorldBackground(
       ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
     }
   }
+  if (biomeId === 'forest') {
+    for (let i = 0; i < 36; i++) {
+      const seedX = hash2D(i * 17, 61);
+      const seedY = hash2D(i * 29, 43);
+      const px = ((seedX * viewW * 1.3 - camPlayerX * 0.22 + Math.sin(elapsed * 1.8 + i) * 26) % viewW + viewW) % viewW;
+      const py = ((seedY * viewH * 1.3 - camPlayerY * 0.22 + Math.cos(elapsed * 1.2 + i) * 14) % viewH + viewH) % viewH;
+      ctx.globalAlpha = 0.45 + 0.45 * Math.sin(elapsed * 3.5 + i);
+      ctx.fillStyle = i % 3 === 0 ? '#ffe066' : i % 2 === 0 ? '#8ce99a' : '#40c057';
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+    }
+  }
   ctx.restore();
 
   // Wave Escalation Tint + Cached Atmospheric Vignette
@@ -968,6 +1034,8 @@ function extractUsedChars(spans: HiResSpan[]): string[] {
   return Array.from(seen).sort();
 }
 
+const GEAR_RES_SCALE = 12; // 12x Ultra-Crisp Pixel Density (2.25x more pixels) for Vehicles, Guns, Shields & Bosses!
+
 function compileHiResGearGrid(
   cacheKey: string,
   baseRows: string[],
@@ -979,7 +1047,7 @@ function compileHiResGearGrid(
 
   const bh = baseRows.length;
   const bw = baseRows[0].length;
-  const scale = 5; // 5x Ultra-Detailed Resolution for Vehicles, Guns, Shields & Bosses
+  const scale = GEAR_RES_SCALE;
   const hw = bw * scale;
   const hh = bh * scale;
   const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
@@ -1167,6 +1235,24 @@ function compileHiResGearGrid(
       for (let c = sx(14); c <= sx(26); c += 4) {
         if (getPx(sy(16), c) !== '.' && getPx(sy(16), c) !== 'B') setPx(sy(16), c, 'q');
       }
+      // Double-row riveted ERA hull seams & armored steel bolt caps
+      for (let c = sx(14); c < hw - sx(14); c += sx(5)) {
+        for (const rr of [sy(24), sy(32)]) {
+          if (getPx(rr, c) !== '.' && getPx(rr, c) !== 'B') {
+            setPx(rr, c, 'W');
+            setPx(rr, c + 1, 'H');
+            setPx(rr + 1, c, 'q');
+            setPx(rr + 1, c + 1, 'z');
+          }
+        }
+      }
+    }
+    // Realistic brushed armor panel seams & micro-rivets along vehicle body
+    for (let c = sx(16); c < hw - sx(16); c += sx(6)) {
+      if (getPx(sy(21), c) !== '.' && getPx(sy(21), c) !== 'B' && getPx(sy(21), c) !== 'W') {
+        setPx(sy(21), c, 'H');
+        setPx(sy(22), c, 'q');
+      }
     }
     if (getPx(sy(22), hw - sx(8)) !== '.' && getPx(sy(22), hw - sx(8)) !== 'B') {
       setPx(sy(21), hw - sx(8), 'W');
@@ -1263,6 +1349,21 @@ function compileHiResGearGrid(
           setPx(sy(14), vc, 'q');
           setPx(sy(15), vc, 'q');
           setPx(sy(14), vc + 1, 'H');
+        }
+      }
+      // Realistic barrel fluting grooves, receiver seam rivets & machined upper bevel
+      for (let fc = sx(44); fc <= sx(84); fc += 2) {
+        if (getPx(sy(12), fc) !== '.' && getPx(sy(12), fc) !== 'B') {
+          setPx(sy(12), fc, fc % 6 === 0 ? 'W' : 'H');
+        }
+        if (getPx(sy(17), fc) !== '.' && getPx(sy(17), fc) !== 'B') {
+          setPx(sy(17), fc, 'q');
+        }
+      }
+      for (const rc of [sx(26), sx(34), sx(46), sx(58)]) {
+        if (getPx(sy(20), rc) !== '.' && getPx(sy(20), rc) !== 'B') {
+          setPx(sy(20), rc, 'W');
+          setPx(sy(21), rc, 'q');
         }
       }
     }
@@ -1452,6 +1553,23 @@ function compileHiResGearGrid(
       setPx(midR + 1, midC + 1, 'z');
       setPx(midR + 2, midC + 2, 'q');
     }
+    // Dense perimeter steel studs & forged battle-wear scratches on shield face
+    for (let r = sy(7); r < hh - sy(7); r += sx(4)) {
+      for (const probe of [sx(5), hw - sx(6)]) {
+        if (getPx(r, probe) !== '.' && getPx(r, probe) !== 'B') {
+          setPx(r, probe, 'W');
+          setPx(r + 1, probe, 'q');
+        }
+      }
+    }
+    for (let sc = 0; sc < 8; sc++) {
+      const sr = Math.floor(hh * 0.34) + sc;
+      const scol = Math.floor(hw * 0.56) + Math.floor(sc * 0.7);
+      if (getPx(sr, scol) !== '.' && getPx(sr, scol) !== 'B') {
+        setPx(sr, scol, sc % 2 === 0 ? 'W' : 'h');
+        setPx(sr + 1, scol, 'q');
+      }
+    }
   } else if (kind === 'boss') {
     const mid = Math.floor(hw / 2);
     for (const hc of [mid - sx(12), mid - sx(6), mid + sx(6), mid + sx(12)]) {
@@ -1514,7 +1632,7 @@ function compileHiResHeroGrid(
 
   const bh = baseRows.length;
   const bw = baseRows[0].length;
-  const scale = 5; // 18x22 -> 90x110 5x Penta-Res ultra-crisp hero sprite!
+  const scale = 8; // 18x22 -> 144x176 8x Octa-Res ultra-crisp hero sprite!
   const hw = bw * scale;
   const hh = bh * scale;
   const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
@@ -1618,16 +1736,7 @@ function compileHiResHeroGrid(
         grid[r][c] = ch === 'R' ? 'r' : ch === 'G' ? 'g' : 'm';
       }
 
-      // Expressive 5x hero eyes: crisp specular catchlight + sharp brow ridge
-      if (dir !== 'up' && ch === 'E') {
-        if (up !== 'E' && rt !== 'E') {
-          setPx(r, c, 'W');
-          setPx(r + 1, c, 'W');
-        }
-        if (up === 'S') {
-          setPx(r - 1, c, heroId === 'ranger' ? 'N' : 'd');
-        }
-      }
+      // Smooth cheek shading near jaw outline without smudging eye sockets
       if (dir !== 'up' && ch === 'S' && (dn === 'B' || lf === 'B' || rt === 'B')) {
         setPx(r, c, 's');
       }
@@ -1641,11 +1750,7 @@ function compileHiResHeroGrid(
       if (getPx(r, sx(35)) === 'R') setPx(r, sx(35), 'H');
       if (getPx(r, sx(36)) === 'R') setPx(r, sx(36), 'W');
     }
-    // Visor eye slit specular glint
-    if (dir !== 'up') {
-      setPx(sy(27), sx(29), 'W');
-      setPx(sy(27), sx(42), 'W');
-    }
+    // Open handsome face rendered by drawHeroSprite crisp eye overlay
     // Heavy steel chest plate bevels & golden lion waist buckle
     if (getPx(sy(43), sx(35)) !== '.' && getPx(sy(43), sx(35)) !== 'B') {
       setPx(sy(42), sx(35), '1');
@@ -1681,11 +1786,7 @@ function compileHiResHeroGrid(
     setPx(sy(16), sx(35), 'Y');
     setPx(sy(22), sx(28), 'y');
     setPx(sy(22), sx(43), 'y');
-    // Piercing hunter eye specular catchlights & archer bracers
-    if (dir !== 'up') {
-      setPx(sy(29), sx(30), 'W');
-      setPx(sy(29), sx(41), 'W');
-    }
+    // Archer bracers (eyes drawn cleanly by overlay)
     setPx(sy(52), sx(16), '1');
     setPx(sy(52), sx(55), '1');
   } else if (heroId === 'thief') {
@@ -1697,13 +1798,7 @@ function compileHiResHeroGrid(
     setPx(sy(13), sx(35), 'W');
     setPx(sy(13), sx(36), '1');
     setPx(sy(14), sx(35), '1');
-    // Lethal amber/gold assassin eye glints
-    if (dir !== 'up') {
-      setPx(sy(28), sx(29), 'W');
-      setPx(sy(28), sx(30), 'v');
-      setPx(sy(28), sx(41), 'v');
-      setPx(sy(28), sx(42), 'W');
-    }
+    // Unobstructed sharp thief eyes drawn cleanly by overlay
     // Crossed throwing kunai grips on chest harness
     setPx(sy(39), sx(25), 'W');
     setPx(sy(40), sx(26), '1');
@@ -1732,30 +1827,38 @@ function compileHiResHeroGrid(
       if (getPx(r, sx(35)) === 'R' || getPx(r, sx(35)) === 'M') setPx(r, sx(35), 'H');
       if (getPx(r, sx(36)) === 'R' || getPx(r, sx(36)) === 'M') setPx(r, sx(36), '1');
     }
-    if (dir !== 'up') {
-      setPx(sy(27), sx(29), 'W');
-      setPx(sy(27), sx(30), 'C');
-      setPx(sy(27), sx(41), 'C');
-      setPx(sy(27), sx(42), 'W');
-    }
-    // Grand 3D Embossed Golden Crusader Cross on Steel Breastplate
+    // Clean open paladin face rendered by overlay
+    // Grand 3D Embossed Golden Crusader Cross on Steel Breastplate with Diamond Gem Core
     for (let r = sy(37); r <= sy(53); r++) {
-      if (getPx(r, sx(35)) !== '.' && getPx(r, sx(35)) !== 'B') setPx(r, sx(35), '1');
+      if (getPx(r, sx(35)) !== '.' && getPx(r, sx(35)) !== 'B') setPx(r, sx(35), 'W');
       if (getPx(r, sx(36)) !== '.' && getPx(r, sx(36)) !== 'B') setPx(r, sx(36), 'Y');
     }
-    for (let c = sx(23); c <= sx(48); c++) {
-      if (getPx(sy(43), c) !== '.' && getPx(sy(43), c) !== 'B') setPx(sy(43), c, '1');
+    for (let c = sx(22); c <= sx(49); c++) {
+      if (getPx(sy(43), c) !== '.' && getPx(sy(43), c) !== 'B') setPx(sy(43), c, 'W');
       if (getPx(sy(44), c) !== '.' && getPx(sy(44), c) !== 'B') setPx(sy(44), c, 'Y');
+    }
+    setPx(sy(43), sx(35), 'W');
+    setPx(sy(43), sx(36), 'W');
+    // Majestic Radiant Crusader Angel Wings behind shoulders
+    for (let wy = sy(30); wy <= sy(55); wy += 2) {
+      setPx(wy, sx(8), 'Y');
+      setPx(wy, sx(9), 'W');
+      setPx(wy + 1, sx(6), 'Y');
+      setPx(wy + 1, sx(7), 'W');
+      setPx(wy, sx(63), 'W');
+      setPx(wy, sx(64), 'Y');
+      setPx(wy + 1, sx(65), 'W');
+      setPx(wy + 1, sx(66), 'Y');
     }
     // Massive silver steel lion pauldrons with gold rivets & brushed steel highlights
     setPx(sy(39), sx(12), 'W');
-    setPx(sy(39), sx(13), '1');
+    setPx(sy(39), sx(13), 'Y');
     setPx(sy(40), sx(12), 'Y');
-    setPx(sy(39), sx(58), '1');
+    setPx(sy(39), sx(58), 'Y');
     setPx(sy(39), sx(59), 'W');
     setPx(sy(40), sx(59), 'Y');
-    setPx(sy(65), sx(22), '1');
-    setPx(sy(65), sx(49), '1');
+    setPx(sy(65), sx(22), 'Y');
+    setPx(sy(65), sx(49), 'Y');
   } else if (heroId === 'celestial_god') {
     // Coronal solar crown peaks + sunburst halo
     for (let c = sx(24); c <= sx(47); c += 3) {
@@ -1776,22 +1879,35 @@ function compileHiResHeroGrid(
     setPx(sy(70), sx(22), 'W');
     setPx(sy(70), sx(49), 'W');
   } else if (heroId === 'abyss_sovereign') {
-    // 4 Demonic Horns with glowing crimson tips
-    setPx(sy(1), sx(8), 'W');
-    setPx(sy(1), sx(9), 'H');
-    setPx(sy(1), sx(62), 'H');
-    setPx(sy(1), sx(63), 'W');
-    setPx(sy(4), sx(12), 'H');
-    setPx(sy(4), sx(59), 'H');
-    // Pulsing Void Eye Core on Chest
+    // Swept Demonic Sovereign Horns with gleaming silver-crimson tips
+    setPx(sy(1), sx(6), 'W');
+    setPx(sy(1), sx(7), 'H');
+    setPx(sy(1), sx(64), 'H');
+    setPx(sy(1), sx(65), 'W');
+    setPx(sy(4), sx(10), 'H');
+    setPx(sy(4), sx(61), 'H');
+    // Royal crown jewel peak
+    setPx(sy(5), sx(35), 'W');
+    setPx(sy(5), sx(36), 'H');
+    // Pulsing Faceted Void Eye Core on Chest
+    setPx(sy(41), sx(35), 'W');
+    setPx(sy(41), sx(36), 'W');
+    setPx(sy(42), sx(33), 'H');
+    setPx(sy(42), sx(34), 'R');
     setPx(sy(42), sx(35), 'W');
-    setPx(sy(42), sx(36), 'H');
-    setPx(sy(43), sx(34), 'H');
-    setPx(sy(43), sx(35), 'K');
-    setPx(sy(43), sx(36), 'K');
-    setPx(sy(43), sx(37), 'H');
-    setPx(sy(44), sx(35), 'H');
-    setPx(sy(44), sx(36), 'W');
+    setPx(sy(42), sx(36), 'W');
+    setPx(sy(42), sx(37), 'R');
+    setPx(sy(42), sx(38), 'H');
+    setPx(sy(43), sx(35), 'H');
+    setPx(sy(43), sx(36), 'H');
+    // Pauldron edge bevel glints
+    setPx(sy(37), sx(10), 'M');
+    setPx(sy(37), sx(11), 'W');
+    setPx(sy(37), sx(60), 'W');
+    setPx(sy(37), sx(61), 'M');
+    // Greave crest glints
+    setPx(sy(67), sx(22), 'M');
+    setPx(sy(67), sx(49), 'M');
   }
 
   const spans: HiResSpan[] = [];
@@ -2253,6 +2369,48 @@ export function drawVehicleSprite(
       '.BKKTKKTKKTKKTKKTKKTKKB.',
       '..BBBBBBBBBBBBBBBBBBBB..',
     ],
+    tank_titanium_fortress: [
+      '...BBBBBBBBBBBBBBBB.....',
+      '..BTTMMMMMMMMMMMMTTB....',
+      '.BBMMLLLLLLLLLLLLMMBB...',
+      'BMMMTTTTTTTTTTTTTTMMMB..',
+      'BMMWWDDDDDDDDDDDDWWMMB..',
+      'BMMMMTTTTTTTTTTTTMMMMB..',
+      '.BDDDDDDDDDDDDDDDDDDDB..',
+      '.BBBBTTTTTTTTTTTTBBBBBB.',
+      '.BKKMKKMKKMKKMKKMKKMKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKMKKMKKMKKMKKMKKMKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_dread_behemoth: [
+      '..BBBBBBBBBBBBBBBBB.....',
+      '.BTTTWWWWWWWWWWWWTTTB...',
+      'BBKKKMMMMMMMMMMMMKKKBB..',
+      'BKKKTEEEEEEEEEEEETKKKB..',
+      'BKKKKLLLLLLLLLLLLKKKKB..',
+      'BKKDDTTTTTTTTTTTTDDKKB..',
+      '.BDDDDMMMMMMMMMMMMDDDB..',
+      '.BBBBEEEEEEEEEEEEBBBBBB.',
+      '.BKKEKKEKKEKKEKKEKKEKKB.',
+      '.BKKTKKTKKTKKTKKTKKTKKB.',
+      '.BKKEKKEKKEKKEKKEKKEKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
+    tank_omega_citadel: [
+      '..BBBBBBBBBBBBBBBBBB....',
+      '.BEEEWWWWWWWWWWWWEEEB...',
+      'BBMMMLTTTTTTTTTTLMMMBB..',
+      'BMMMEWWWWWWWWWWWWEMMMB..',
+      'BMMMMLLLLLLLLLLLLMMMMB..',
+      'BMMTTEEEEEEEEEEEETTMMB..',
+      '.BDDDDTTTTTTTTTTTTDDDB..',
+      '.BBBBLLLLLLLLLLLLBBBBBB.',
+      '.BKKLKKLKKLKKLKKLKKLKKB.',
+      '.BKKEKKEKKEKKEKKEKKEKKB.',
+      '.BKKLKKLKKLKKLKKLKKLKKB.',
+      '..BBBBBBBBBBBBBBBBBBBB..',
+    ],
   };
 
   // Front view (facing toward player = 'down', 18 cols x 14 rows)
@@ -2494,6 +2652,54 @@ export function drawVehicleSprite(
       '.BKKBTTTTTTTTBKKB.',
       '.BBBBEEEEEEEEBBBB.',
       '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_titanium_fortress: [
+      '...BBBBBBBBBBBB...',
+      '..BTTMMMMMMMMTTB..',
+      '.BBMMLLLLLLLLMMBB.',
+      '.BMMBTTTTTTTTBMMB.',
+      '.BMTBMMMMMMMMBTMB.',
+      '.BMMBWWWWWWWWBMMB.',
+      '.BWWBTTTTTTTTBWWB.',
+      '.BMMBMMMMMMMMBMMB.',
+      '.BMTBLLTTTTLLBMMB.',
+      '.BMMBTTTTTTTTBMMB.',
+      '.BBBBTTTTTTTTBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_dread_behemoth: [
+      '...BBBBBBBBBBBB...',
+      '..BTTWWWWWWWWTTB..',
+      '.BBKKMMMMMMMMKKBB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BKTBKKKKKKKKBTKB.',
+      '.BKKBLLLLLLLLBKKB.',
+      '.BWWBEEEEEEEEBWWB.',
+      '.BKKBKKKKKKKKBKKB.',
+      '.BKTBEEMMMMEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_omega_citadel: [
+      '...BBBBBBBBBBBB...',
+      '..BEEWWWWWWWWEEB..',
+      '.BBMMLLLLLLLLMMBB.',
+      '.BMMBEEEEEEEEBMMB.',
+      '.BMTBMMMMMMMMBTMB.',
+      '.BMMBWWWWWWWWBMMB.',
+      '.BWWBLLLLLLLLBWWB.',
+      '.BMMBMMMMMMMMBMMB.',
+      '.BMTBEETTTTEEBMMB.',
+      '.BMMBEEEEEEEEBMMB.',
+      '.BBBBLLLLLLLLBBBB.',
+      '..BEEBTTTTTTBEEB..',
       '..BBBBBBBBBBBBBB..',
       '..................',
     ],
@@ -2741,6 +2947,54 @@ export function drawVehicleSprite(
       '..BBBBBBBBBBBBBB..',
       '..................',
     ],
+    tank_titanium_fortress: [
+      '...BBBBBBBBBBBB...',
+      '..BTTMMMMMMMMTTB..',
+      '.BBMMLLLLLLLLMMBB.',
+      '.BMMBTTTTTTTTBMMB.',
+      '.BMTBMMMMMMMMBTMB.',
+      '.BMMBWWWWWWWWBMMB.',
+      '.BWWBTTTTTTTTBWWB.',
+      '.BMMBMMMMMMMMBMMB.',
+      '.BMTBLLTTTTLLBMMB.',
+      '.BMMBTTTTTTTTBMMB.',
+      '.BBBBTTTTTTTTBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_dread_behemoth: [
+      '...BBBBBBBBBBBB...',
+      '..BTTWWWWWWWWTTB..',
+      '.BBKKMMMMMMMMKKBB.',
+      '.BKKBEEEEEEEEBKKB.',
+      '.BKTBKKKKKKKKBTKB.',
+      '.BKKBLLLLLLLLBKKB.',
+      '.BWWBEEEEEEEEBWWB.',
+      '.BKKBKKKKKKKKBKKB.',
+      '.BKTBEEMMMMEEBKKB.',
+      '.BKKBTTTTTTTTBKKB.',
+      '.BBBBEEEEEEEEBBBB.',
+      '..BTTBTTTTTTBTTB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
+    tank_omega_citadel: [
+      '...BBBBBBBBBBBB...',
+      '..BEEWWWWWWWWEEB..',
+      '.BBMMLLLLLLLLMMBB.',
+      '.BMMBEEEEEEEEBMMB.',
+      '.BMTBMMMMMMMMBTMB.',
+      '.BMMBWWWWWWWWBMMB.',
+      '.BWWBLLLLLLLLBWWB.',
+      '.BMMBMMMMMMMMBMMB.',
+      '.BMTBEETTTTEEBMMB.',
+      '.BMMBEEEEEEEEBMMB.',
+      '.BBBBLLLLLLLLBBBB.',
+      '..BEEBTTTTTTBEEB..',
+      '..BBBBBBBBBBBBBB..',
+      '..................',
+    ],
   };
 
   const paletteExtras: Record<VehicleId, { L: string; D: string; E: string }> = {
@@ -2759,6 +3013,9 @@ export function drawVehicleSprite(
     tank_cryo_glacier: { L: '#74c0fc', D: '#0b2d48', E: '#00f0ff' },
     tank_plasma_aegis: { L: '#cc5de8', D: '#1c0c36', E: '#00f0ff' },
     tank_apocalypse_king: { L: '#ffd43b', D: '#0d0912', E: '#ff2a4b' },
+    tank_titanium_fortress: { L: '#e9ecef', D: '#212529', E: '#74c0fc' },
+    tank_dread_behemoth: { L: '#ff6b6b', D: '#1a0608', E: '#ffd43b' },
+    tank_omega_citadel: { L: '#38bdf8', D: '#061521', E: '#00f0ff' },
   };
 
   const extra = paletteExtras[vehId] || paletteExtras.buggy_scout;
@@ -2802,7 +3059,7 @@ export function drawVehicleSprite(
 
   const h = rows.length;
   const w = rows[0].length;
-  const ps = s * 0.2;
+  const ps = s / GEAR_RES_SCALE;
   const pxSize = Math.max(1, Math.ceil(s * 0.45));
   const hoverOffset = vehId === 'phantom_hover' ? Math.sin(wheelPhase * 0.7) * 2.5 : 0;
   const viewKind: 'veh_side' | 'veh_front' | 'veh_back' =
@@ -3342,8 +3599,8 @@ export function drawVehicleSprite(
     ctx.restore();
   }
 
-  // ===== HEAVY BATTLE TANK TURRET, DUAL/TRIPLE CANNON BARRELS, ERA ARMOR & HATCH =====
-  if (veh.isTank) {
+  // ===== EVERY VEHICLE IS NOW AN ENCLOSED ARMORED STEEL TANK WITH TURRET, CANNON BARRELS & ERA PLATING =====
+  if (true) {
     ctx.save();
     // Unflip horizontally so the rotating turret points strictly toward aimAngle
     if (!isVertical && facingX < 0) ctx.scale(-1, 1);
@@ -3960,7 +4217,7 @@ export function drawGunSprite(
   const rows = grids[gunId] || grids.pistol_silver;
   const h = rows.length;
   const w = rows[0].length;
-  const ps = s * 0.2;
+  const ps = s / GEAR_RES_SCALE;
   const pxSize = Math.max(1, Math.ceil(s * 0.45));
   const compiledGun = compileHiResGearGrid(`gun_${gunId}`, rows, 'gun', gunId);
   const gunPalette = buildHiResPalette(
@@ -4488,10 +4745,10 @@ export function drawHeroClassAuraEffects(
       ctx.ellipse(0, 0, baseR * 0.65, ry * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 4 Spiral Accretion Inward Arms of Void Crimson Fire
+      // 4 Spiral Accretion Inward Arms of Shadow Black & Blood Red Fire
       for (let arm = 0; arm < 4; arm++) {
         const startAng = animTime * -2.8 + (arm * Math.PI) / 2;
-        ctx.strokeStyle = arm % 2 === 0 ? auraColor : '#7950f2';
+        ctx.strokeStyle = arm % 2 === 0 ? '#ff1833' : '#5e0613';
         ctx.lineWidth = Math.max(1.8, s * 0.7);
         ctx.beginPath();
         for (let step = 0; step <= 8; step++) {
@@ -4752,32 +5009,36 @@ export function drawHeroClassAuraEffects(
         ctx.restore();
       }
     } else if (heroId === 'abyss_sovereign') {
-      // 7. Abyss Sovereign: 4 Orbiting Screaming Void Flame Skulls + Violent Crimson Lightning
+      // 7. Abyss Sovereign: 4 Orbiting Shadow-Black & Blood-Red Crests + Crimson Lightning
+      const skullPrimary = '#ff1833';
+      const skullAccent = '#8f0a1c';
       for (let i = 0; i < 4; i++) {
-        const a = animTime * 3.2 + (i * Math.PI * 2) / 4;
+        const a = animTime * 3.1 + (i * Math.PI * 2) / 4;
         const sx = Math.cos(a) * 13 * s;
         const sy = -2 * s + Math.sin(a) * 5 * s;
 
-        // Void Skull Flame Head
         ctx.save();
         ctx.translate(sx, sy);
-        ctx.fillStyle = '#ff1e3c';
+        ctx.fillStyle = '#070102';
         ctx.beginPath();
-        ctx.arc(0, -0.4 * s, Math.max(2, s * 1.5), 0, Math.PI * 2);
+        ctx.arc(0, -0.4 * s, Math.max(2.6, s * 1.85), 0, Math.PI * 2);
         ctx.fill();
-        // Eye sockets
-        ctx.fillStyle = '#0a050f';
-        ctx.fillRect(-s * 0.8, -s * 0.7, Math.ceil(s * 0.6), Math.ceil(s * 0.6));
-        ctx.fillRect(s * 0.2, -s * 0.7, Math.ceil(s * 0.6), Math.ceil(s * 0.6));
-        // Flame Tail
-        ctx.fillStyle = '#ff8787';
-        ctx.fillRect(-s * 0.3, s * 0.6, Math.ceil(s * 0.6), Math.ceil(s * 1.0));
+        ctx.fillStyle = skullPrimary;
+        ctx.beginPath();
+        ctx.arc(0, -0.4 * s, Math.max(2, s * 1.4), 0, Math.PI * 2);
+        ctx.fill();
+        // Dark hollow eye slits
+        ctx.fillStyle = '#090204';
+        ctx.fillRect(-s * 0.75, -s * 0.75, Math.ceil(s * 0.55), Math.ceil(s * 0.45));
+        ctx.fillRect(s * 0.2, -s * 0.75, Math.ceil(s * 0.55), Math.ceil(s * 0.45));
+        // Blood Flame Tail
+        ctx.fillStyle = skullAccent;
+        ctx.fillRect(-s * 0.35, s * 0.55, Math.ceil(s * 0.7), Math.ceil(s * 1.1));
         ctx.restore();
 
-        // Crimson lightning arc to scythe/core
         if (i % 2 === 0) {
-          ctx.strokeStyle = '#ff1e3c';
-          ctx.lineWidth = Math.max(1, s * 0.4);
+          ctx.strokeStyle = skullPrimary;
+          ctx.lineWidth = Math.max(1.2, s * 0.42);
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.lineTo(sx * 0.5 + Math.sin(animTime * 15 + i) * 2 * s, sy * 0.5);
@@ -4788,6 +5049,89 @@ export function drawHeroClassAuraEffects(
     }
   }
 
+  ctx.restore();
+}
+
+export function drawEquippedWingSprite(
+  ctx: CanvasRenderingContext2D,
+  wingOrId: WingConfig | string | undefined,
+  cx: number,
+  cy: number,
+  scale = 1,
+  animTime = 0,
+  flipX = 1
+) {
+  const wing = typeof wingOrId === 'string' ? getWingById(wingOrId) : wingOrId || null;
+  if (!wing) return;
+  const flap = Math.sin(animTime * 6.5) * 0.24;
+  const span = wing.span * scale;
+  ctx.save();
+  ctx.translate(Math.round(cx), Math.round(cy));
+  if (flipX < 0) ctx.scale(-1, 1);
+
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    ctx.rotate(-0.18 + flap);
+    // Glow aura behind wing
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = wing.glowColor;
+    ctx.beginPath();
+    ctx.moveTo(0, -6 * scale);
+    ctx.lineTo(span * 1.12, -span * 0.52);
+    ctx.lineTo(span * 0.92, span * 0.25);
+    ctx.lineTo(0, 10 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Main pixel-styled wing silhouette by wing.style
+    ctx.fillStyle = '#090b0a';
+    ctx.beginPath();
+    ctx.moveTo(0, -5 * scale);
+    ctx.lineTo(span * 1.04, -span * 0.48);
+    ctx.lineTo(span * 0.82, -span * 0.14);
+    ctx.lineTo(span * 0.96, span * 0.05);
+    ctx.lineTo(span * 0.62, span * 0.22);
+    ctx.lineTo(0, 8 * scale);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = wing.primaryColor;
+    ctx.beginPath();
+    ctx.moveTo(1 * scale, -3 * scale);
+    ctx.lineTo(span * 0.95, -span * 0.42);
+    ctx.lineTo(span * 0.72, -span * 0.12);
+    ctx.lineTo(span * 0.86, span * 0.04);
+    ctx.lineTo(span * 0.54, span * 0.18);
+    ctx.lineTo(1 * scale, 6 * scale);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner accent tips / feather bars / crystal ridges
+    ctx.fillStyle = wing.secondaryColor;
+    if (wing.style === 'crystal' || wing.style === 'cyber') {
+      ctx.fillRect(Math.round(span * 0.22), Math.round(-span * 0.16), Math.round(span * 0.58), Math.max(2, Math.round(3.5 * scale)));
+      ctx.fillRect(Math.round(span * 0.18), Math.round(-span * 0.02), Math.round(span * 0.48), Math.max(2, Math.round(3 * scale)));
+    } else if (wing.style === 'divine' || wing.style === 'void') {
+      ctx.beginPath();
+      ctx.moveTo(2 * scale, -2 * scale);
+      ctx.lineTo(span * 0.8, -span * 0.3);
+      ctx.lineTo(span * 0.48, span * 0.08);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      for (let f = 0; f < 3; f++) {
+        ctx.fillRect(
+          Math.round(span * (0.28 + f * 0.2)),
+          Math.round(-span * (0.22 - f * 0.08)),
+          Math.round(span * 0.26),
+          Math.max(2, Math.round(3 * scale))
+        );
+      }
+    }
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -4814,7 +5158,7 @@ export function drawHeroSprite(
   equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>
 ) {
   const skinCfg = getHeroSkinById(skinId);
-  const s = Math.max(1.45, heroId === 'abyss_sovereign' ? scale * 1.15 : scale);
+  const s = Math.max(1.45, heroId === 'abyss_sovereign' ? scale * 1.08 : scale);
   const ox = Math.round(cx);
   const oy = Math.round(cy + bobOffset);
   const outline = '#090b0a';
@@ -4827,10 +5171,10 @@ export function drawHeroSprite(
       '....BRRRRRRRRB....',
       '....BMMMMMMMMB....',
       '...BMMWWWWWWMMB...',
-      '...BMBBBBBBBBMB...',
-      '..BMMBESSSSEBMMB..',
+      '...BMMSSSSSSMMB...',
       '..BMMBSSSSSSBMMB..',
-      '...BBBBBBBBBBBB...',
+      '..BMMBSSSSSSBMMB..',
+      '...BBBsSSSSsBBB...',
       '.BBBBMMMMMMMMBBBB.',
       'rBMWWBMMYYMMBWWBMr',
       'rBMMMbmMMMMmbMMBMr',
@@ -4851,9 +5195,9 @@ export function drawHeroSprite(
       '...BBBGMMYYMMGGB..',
       '..BGGGGNNNNNNGGGB.',
       '..BGGMBBNNNNBBMGGB',
-      '..BGBNNNDdSSNBGB..',
-      '..BGBBNNWLEESSBGB.',
-      '...BGBBSSSSSSBGBB.',
+      '..BGBNSSSSSSSNBGB.',
+      '..BGBBSSSSSSSSBGB.',
+      '...BGBsSSSSSSsBGB.',
       '.BBBBGGGGGGGGGBBBB',
       'gBGMMBGNYYYYNGBmGg',
       'gBGGGBGYYYYYYGBGGg',
@@ -4874,10 +5218,10 @@ export function drawHeroSprite(
       '....BPPPPPPPPB....',
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
-      '..BPPBBBBBBBBPPB..',
-      '..BPPBddddddddPPB.',
-      '..BPPBddWLEESSBPPB',
-      '..BRRBDDDDDDDDBRRB',
+      '..BPPBddddddBPPB..',
+      '..BPPBSSSSSSBPPB..',
+      '..BPPBSSSSSSBPPB..',
+      '..BRRBsSSSSsBRRB..',
       '.BBBBDDDDDDDDBBBB.',
       'dBMMBDCCYYYYCCDBMd',
       'dBmmBDDDMMMMDDDBmd',
@@ -4899,9 +5243,9 @@ export function drawHeroSprite(
       '....BPPCCWWPPB....',
       '....BPPPPPPPPB....',
       '..BBBBYYYYYYBBBB..',
-      '.BPPPPBBBBBBPPPPB.',
+      '.BPPPPSSSSSSPPPPB.',
       '..BBBBSSSSSSBBBB..',
-      '...BBSSESSESSBB...',
+      '...BBsSSSSSSsBB...',
       '...BBSSWWWWWWBB...',
       '..BBBPPCCCCCCPBBB.',
       '.BPPBPPYYYYYYPPBPP',
@@ -4924,8 +5268,8 @@ export function drawHeroSprite(
       '...BMMWWWWWWMMB...',
       '..BMMBYYYYYYBMMB..',
       '..BMWBSSSSSSBMMB..',
-      '..BMWBSCWWCSBMMB..',
-      '..BMMBSSSSSSBMMB..',
+      '..BMWBSSSSSSBMMB..',
+      '..BMMBsSSSSsBMMB..',
       '...BBBBBBBBBBBB...',
       '.BBBBMMMMMMMMBBBB.',
       'pBYYBMMWWWWMMBYYBp',
@@ -4947,9 +5291,9 @@ export function drawHeroSprite(
       '.WW..BYYCCYYB..WW.',
       '.WBBBBYYWWYYBBBBW.',
       '..BYYYYWWWWYYYYB..',
-      '..BYYYBBBBBBYYYB..',
-      '..BYYBESSSSEBYYB..',
-      '..BYYWSSSSSSWYYB..',
+      '..BYYYSSSSSSYYYB..',
+      '..BYYBSSSSSSBYYB..',
+      '..BYYWsSSSSsWYYB..',
       '...BBBBBBBBBBBB...',
       '.BBBBWWWWWWWWBBBB.',
       'cBYYWBYWCCCCWYBWYc',
@@ -4966,26 +5310,26 @@ export function drawHeroSprite(
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
-      '.RR............RR.',
-      '..RRB.BBBBBB.BRR..',
-      '...BBBKKKKKKBBB...',
-      '...BKKKKKKKKKKB...',
-      '..BKKBBBBBBBBKKB..',
-      '..BKKBRRKKRRBKKB..',
-      '..BKKBKKKKKKBKKB..',
-      '...BBBBBBBBBBBB...',
-      '.BBBBKKKKKKKKBBBB.',
-      'rBKKKBKKRRKKBKKKBr',
-      'rBKKKBKRRRRKBKKKBr',
-      'rBDDDKKKRRKKKDDDMr',
-      '.BKKBKKKKKKKKBKKB.',
-      '..BBBKKKddKKKBBB..',
-      '....BKKKBBKKKB....',
-      '....BdddBBdddB....',
-      '....BKKKBBKKKB....',
-      '...BKKKKBBKKKKB...',
-      '...BKKKKBBKKKKB...',
-      '...BRRRRBBBRRRB...',
+      '.BH............HB.',
+      '..BRB.BMMMMB.BRB..',
+      '..BDRBBDHHDBBRDB..',
+      '...BMBDMKKMDBMB...',
+      '..BMDMDDDDDDMDMB..',
+      '..BDMBDKddKDBMDB..',
+      '..BMBDKddddKDMDB..',
+      '...BBDMDDDDMDBB...',
+      '.BBMMDDDDDDDDMMBB.',
+      'rBHRMBmKRRKmBMRHBr',
+      'rBMMMBdRWWWRdBMMBr',
+      'rBMDmBKRRRRKBmDMBr',
+      '.BMMBDRYYYYRDBMMB.',
+      '..BBBMMdDDdMMBBB..',
+      '...BMDMKBBKMDMB...',
+      '...BmDdmBBmdDmB...',
+      '...BMDMKBBKMDMB...',
+      '...BDRDKBBKDRDB...',
+      '...BMDMKBBKMDMB...',
+      '...BHRRMBBMRRHB...',
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
     ],
@@ -4999,10 +5343,10 @@ export function drawHeroSprite(
       '....BRRRRRRRRB....',
       '....BMMMMMMMMB....',
       '...BMMWWWWWWMMB...',
-      '...BMBBBBBBBBMB...',
+      '...BMMSSSSSSMMB...',
       '..BMMBSSSSSSBMMB..',
-      '..BMMBESSSSEBMMB..',
-      '...BBBWSSSSWBBB...',
+      '..BMMBSSSSSSBMMB..',
+      '...BBBsSSSSsBBB...',
       '.BBBBMMMMMMMMBBBB.',
       'rBMWWBMMYYMMBWWBMr',
       'rBMMMbmMMMMmbMMBMr',
@@ -5023,9 +5367,9 @@ export function drawHeroSprite(
       '...BGGMMYYMMGGB...',
       '..BGGGGNNNNNNGGGB.',
       '..BGGMBBNNNNBBMGGB',
-      '..BGBNNDdSSdDNNBGB',
-      '..BGBBWLESSELWBBGB',
-      '...BGBBSSssSSBGBB.',
+      '..BGBNSSSSSSSNBGB.',
+      '..BGBBSSSSSSSSBGB.',
+      '...BGBsSSSSSSsBGB.',
       '....BBBNNNNNNBBB..',
       '.BBBBGGGGGGGGBBBB.',
       'gBGMMBGNYYYYNGBmGg',
@@ -5046,10 +5390,10 @@ export function drawHeroSprite(
       '....BPPPPPPPPB....',
       '...BPPvvvvvvPPB...',
       '...BPPPPPPPPPPB...',
-      '..BPPBBBBBBBBPPB..',
-      '..BPPBdWESSEWdBPPB',
-      '..BPPBDDDDDDDDBPPB',
-      '..BRRBrrrrrrrrBRRB',
+      '..BPPBddddddBPPB..',
+      '..BPPBSSSSSSBPPB..',
+      '..BPPBSSSSSSBPPB..',
+      '..BRRBsSSSSsBRRB..',
       '.BBBBDDDDDDDDBBBB.',
       'dBMMBDCCYYYYCCDBMd',
       'dBmmBDDDMMMMDDDBmd',
@@ -5071,9 +5415,9 @@ export function drawHeroSprite(
       '....BPPCCWWPPB....',
       '....BPPPPPPPPB....',
       '..BBBBYYYYYYBBBB..',
-      '.BPPPPBBBBBBPPPPB.',
+      '.BPPPPSSSSSSPPPPB.',
       '..BBBBSSSSSSBBBB..',
-      '...BBSESSSSESBB...',
+      '...BBsSSSSSSsBB...',
       '...BBSWWWWWWWSB...',
       '..BBBPPCCCCCCPBBB.',
       '.BPPBPPYYYYYYPPBPP',
@@ -5096,8 +5440,8 @@ export function drawHeroSprite(
       '...BMMWWWWWWMMB...',
       '..BMMBYYYYYYBMMB..',
       '..BMMBSSSSSSBMMB..',
-      '..BMMBSCWWCSBMMB..',
-      '..BMMBWSSSSWBMMB..',
+      '..BMMBSSSSSSBMMB..',
+      '..BMMBsSSSSsBMMB..',
       '...BBBWSSSSWBBB...',
       '.BBBBMMMMMMMMBBBB.',
       'pBYYBMMWWWWMMBYYBp',
@@ -5119,9 +5463,9 @@ export function drawHeroSprite(
       '.WW..BYYCCYYB..WW.',
       '.WBBBBYYWWYYBBBBW.',
       '..BYYYYWWWWYYYYB..',
-      '..BYYYWWWWWWYYYB..',
+      '..BYYYSSSSSSYYYB..',
       '..BYYWSSSSSSWYYB..',
-      '..BYYBESSSSEBYYB..',
+      '..BYYWsSSSSsWYYB..',
       '...BBBWSSSSWBBB...',
       '.BBBBWWWWWWWWBBBB.',
       'cBYYYBYWCCCCWYBYYc',
@@ -5138,26 +5482,26 @@ export function drawHeroSprite(
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
-      '.RR............RR.',
-      '..RRB.BBBBBB.BRR..',
-      '...BBBKKKKKKBBB...',
-      '...BKKKKKKKKKKB...',
-      '..BKKBBBBBBBBKKB..',
-      '..BKKBRRKKRRBKKB..',
-      '..BKKBKKKKKKBKKB..',
-      '...BBBBBBBBBBBB...',
-      '.BBBBKKKKKKKKBBBB.',
-      'rBKKKBKKRRKKBKKKBr',
-      'rBKKKBKRRRRKBKKKBr',
-      'rBDDDKKKRRKKKDDDMr',
-      '.BKKBKKKKKKKKBKKB.',
-      '..BBBKKKBBKKKBBB..',
-      '....BKKKBBKKKB....',
-      '....BdddBBdddB....',
-      '....BKKKBBKKKB....',
-      '...BKKKKBBKKKKB...',
-      '...BKKKKBBKKKKB...',
-      '...BRRRRBBBRRRB...',
+      '.BH............HB.',
+      '..BRB.BMHHMB.BRB..',
+      '..BDRBBDYYDBBRDB..',
+      '...BMBDMKKMDBMB...',
+      '..BMDMDDDDDDMDMB..',
+      '..BDMBDKddKDBMDB..',
+      '..BMBDKddddKDMDB..',
+      '...BBDMDDDDMDBB...',
+      '.BBMMDDDDDDDDMMBB.',
+      'rBHRMBmKRRKmBMRHBr',
+      'rBMMMBdRWWWRdBMMBr',
+      'rBMDmBKRRRRKBmDMBr',
+      '.BMMBDRYYYYRDBMMB.',
+      '..BBBMMdRRdMMBBB..',
+      '...BMDMKBBKMDMB...',
+      '...BmDdmBBmdDmB...',
+      '...BMDMKBBKMDMB...',
+      '...BDRDKBBKDRDB...',
+      '...BMDMKBBKMDMB...',
+      '...BHRRMBBMRRHB...',
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
     ],
@@ -5310,26 +5654,26 @@ export function drawHeroSprite(
       '....BBBBBBBBBB....',
     ],
     abyss_sovereign: [
-      '.RR............RR.',
-      '..RRB.BBBBBB.BRR..',
-      '...BBBKKKKKKBBB...',
-      '...BKKKKKKKKKKB...',
-      '..BKKKKKKKKKKKKB..',
-      '..BKKKddddddKKKB..',
-      '..BKKKKKKKKKKKKB..',
-      '...BBBBBBBBBBBB...',
-      '.BBBBKKKKKKKKBBBB.',
-      'rBKKKBKRRRRRKBKKBr',
-      'rBKKKBKRRRRRKBKKBr',
-      'rBKKKBKKKKKKKBKKBr',
-      '.BKKBrrrrrrrrBKKB.',
-      '..BBBrrrBBrrrBBB..',
-      '....BKKKBBKKKB....',
-      '....BdddBBdddB....',
-      '....BKKKBBKKKB....',
-      '...BKKKKBBKKKKB...',
-      '...BKKKKBBKKKKB...',
-      '...BRRRRBBBRRRB...',
+      '.BH............HB.',
+      '..BRB.BMHHMB.BRB..',
+      '..BDRBBDYYDBBRDB..',
+      '...BMBDDDDDDBMB...',
+      '..BMDMDDDDDDMDMB..',
+      '..BDMBDmKKmDBMDB..',
+      '..BMBDKDMMDKDMDB..',
+      '...BBDMDDDDMDBB...',
+      '.BBMMDDDDDDDDMMBB.',
+      'rBHRMBmRRRRmBMRHBr',
+      'rBMMMBdRWWWRdBMMBr',
+      'rBMDmBDRYYRDBmDMBr',
+      '.BMMBDrRRRRrDBMMB.',
+      '..BBBrrBBBBrrBBB..',
+      '...BMDMKBBKMDMB...',
+      '...BmDdmBBmdDmB...',
+      '...BMDMKBBKMDMB...',
+      '...BDRDKBBKDRDB...',
+      '...BMDMKBBKMDMB...',
+      '...BHRRMBBMRRHB...',
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
     ],
@@ -5342,30 +5686,30 @@ export function drawHeroSprite(
     s: '#f2bfa0',
     E: '#192231',
     F: '#ff922b',
-    W: '#f8f9fa',
-    Y: '#ffd43b',
-    y: '#e69f00',
-    R: heroId === 'abyss_sovereign' ? '#ff1e3c' : '#e03131',
-    H: '#ff6b6b',
-    r: '#9c1c1c',
+    W: heroId === 'abyss_sovereign' ? '#ff2943' : '#f8f9fa',
+    Y: heroId === 'abyss_sovereign' ? '#a80d22' : '#ffd43b',
+    y: heroId === 'abyss_sovereign' ? '#5c0512' : '#e69f00',
+    R: heroId === 'abyss_sovereign' ? '#ff1833' : '#e03131',
+    H: heroId === 'abyss_sovereign' ? '#ff475e' : '#ff6b6b',
+    r: heroId === 'abyss_sovereign' ? '#590511' : '#9c1c1c',
     G: '#37b24d',
     g: '#2b8a3e',
     L: '#8ce99a',
-    P: heroId === 'thief' ? '#2d333f' : heroId === 'paladin' ? '#1864ab' : '#7950f2',
-    p: heroId === 'thief' ? '#181c24' : heroId === 'paladin' ? '#0c3b6e' : '#5f3dc4',
-    v: heroId === 'thief' ? '#ffd43b' : heroId === 'paladin' ? '#74c0fc' : '#b197fc',
-    C: skinCfg ? skinCfg.auraColor : heroId === 'paladin' ? '#228be6' : heroId === 'celestial_god' ? '#3bc9db' : '#66d9e8',
-    c: heroId === 'celestial_god' ? '#74c0fc' : '#22b8cf',
-    M: '#dee2e6',
-    m: '#868e96',
-    D: '#495057',
-    d: '#2b3035',
+    P: heroId === 'thief' ? '#2d333f' : heroId === 'paladin' ? '#1864ab' : heroId === 'abyss_sovereign' ? '#1a0408' : '#7950f2',
+    p: heroId === 'thief' ? '#181c24' : heroId === 'paladin' ? '#0c3b6e' : heroId === 'abyss_sovereign' ? '#0c0204' : '#5f3dc4',
+    v: heroId === 'thief' ? '#ffd43b' : heroId === 'paladin' ? '#74c0fc' : heroId === 'abyss_sovereign' ? '#9e0b1f' : '#b197fc',
+    C: heroId === 'abyss_sovereign' ? '#ff1833' : skinCfg ? skinCfg.auraColor : heroId === 'paladin' ? '#228be6' : heroId === 'celestial_god' ? '#3bc9db' : '#66d9e8',
+    c: heroId === 'abyss_sovereign' ? '#8f0a1c' : heroId === 'celestial_god' ? '#74c0fc' : '#22b8cf',
+    M: heroId === 'abyss_sovereign' ? '#cc142b' : '#dee2e6',
+    m: heroId === 'abyss_sovereign' ? '#700816' : '#868e96',
+    D: heroId === 'abyss_sovereign' ? '#36070f' : '#495057',
+    d: heroId === 'abyss_sovereign' ? '#1c0408' : '#2b3035',
     N: '#8d5524',
     n: '#5c3614',
-    K: heroId === 'abyss_sovereign' ? '#0d0b12' : '#1c2124',
+    K: heroId === 'abyss_sovereign' ? '#0d0305' : '#1c2124',
     b: '#14171a',
-    h: '#ffd43b',
-    l: '#fff9db',
+    h: heroId === 'abyss_sovereign' ? '#ff1833' : '#ffd43b',
+    l: heroId === 'abyss_sovereign' ? '#ff475e' : '#fff9db',
     ...(skinCfg?.paletteOverrides || {}),
   };
 
@@ -5376,7 +5720,7 @@ export function drawHeroSprite(
     wizard: { cape: '#7950f2', capeDark: '#3c1e91', aura: '#66d9e8', wing: '#e599f7' },
     paladin: { cape: '#1971c2', capeDark: '#0b396b', aura: '#74c0fc', wing: '#ffd43b' },
     celestial_god: { cape: '#ffffff', capeDark: '#3bc9db', aura: '#ffd43b', wing: '#ffffff' },
-    abyss_sovereign: { cape: '#120810', capeDark: '#050408', aura: '#ff1e3c', wing: '#180c18' },
+    abyss_sovereign: { cape: '#7a0616', capeDark: '#0a0203', aura: '#ff1833', wing: '#36070f' },
   };
   const baseTheme = heroThemeColors[heroId] || heroThemeColors.warrior;
   const theme = skinCfg
@@ -5403,12 +5747,17 @@ export function drawHeroSprite(
   const pxSize = Math.ceil(s);
 
   const drawWings = () => {
-    if (stars < 4 && !darkWings && !skinCfg) return;
+    if (heroId === 'abyss_sovereign') {
+      if (!darkWings && !skinCfg) return;
+    } else if (stars < 4 && !darkWings && !skinCfg) {
+      return;
+    }
     const flap = Math.sin(animTime * 4.8) * s * 1.1;
     const wingY = Math.round(startY + 8.5 * s + flap * 0.45);
-    if (skinCfg) {
+    if (skinCfg || heroId === 'abyss_sovereign') {
       ctx.save();
-      const motif = skinCfg.motif;
+      const rawMotif = skinCfg?.motif || 'void';
+      const motif = heroId === 'abyss_sovereign' && rawMotif === 'divine' ? 'void' : rawMotif;
       for (const side of [-1, 1]) {
         const d = side;
         ctx.save();
@@ -5442,7 +5791,7 @@ export function drawHeroSprite(
           ctx.fill();
 
           // Bone spine & burning claw tips
-          ctx.strokeStyle = skinCfg.trimColor;
+          ctx.strokeStyle = skinCfg?.trimColor || '#ff922b';
           ctx.lineWidth = Math.max(1.4, s * 0.65);
           ctx.beginPath();
           ctx.moveTo(0, -0.5 * s);
@@ -5494,7 +5843,7 @@ export function drawHeroSprite(
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = f === 0 ? skinCfg.trimColor : f === 1 ? theme.aura : theme.capeDark;
+            ctx.fillStyle = f === 0 ? (skinCfg?.trimColor || '#ff1e3c') : f === 1 ? (skinCfg?.auraColor || '#9c36b5') : '#0d0b12';
             ctx.beginPath();
             ctx.moveTo(d * 0.6 * s, fy + 0.3 * s);
             ctx.quadraticCurveTo(d * span * 0.62, fy - 4.1 * s, d * (span - 0.8 * s), fy + 1.8 * s);
@@ -5503,7 +5852,7 @@ export function drawHeroSprite(
             ctx.fill();
           }
           // Glowing Void Eye Sigil at Wing Root
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = '#ff1e3c';
           ctx.beginPath();
           ctx.arc(d * 2.2 * s, -0.2 * s, Math.max(1.8, s * 0.85), 0, Math.PI * 2);
           ctx.fill();
@@ -5511,7 +5860,7 @@ export function drawHeroSprite(
           // Mechanical Twin VTOL Thruster Jetpack + Angular Stealth Rail-Wings + Jet Plumes
           ctx.fillStyle = outline;
           ctx.fillRect(Math.round(d < 0 ? -4.2 * s : 0.4 * s), Math.round(-3.2 * s), Math.ceil(3.8 * s), Math.ceil(6.2 * s));
-          ctx.fillStyle = skinCfg.capeDarkColor;
+          ctx.fillStyle = skinCfg?.capeDarkColor || '#181420';
           ctx.fillRect(Math.round(d < 0 ? -3.7 * s : 0.9 * s), Math.round(-2.7 * s), Math.ceil(2.8 * s), Math.ceil(5.2 * s));
           // Folded Stealth Metal Wing Panel
           ctx.fillStyle = outline;
@@ -5534,7 +5883,7 @@ export function drawHeroSprite(
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(Math.round(d < 0 ? -9.5 * s : 5.2 * s), Math.round(-2.2 * s), Math.ceil(4.2 * s), Math.ceil(0.8 * s));
           const jetH = (2.6 + Math.sin(animTime * 16) * 0.9) * s;
-          ctx.fillStyle = skinCfg.auraColor;
+          ctx.fillStyle = skinCfg?.auraColor || '#00f0ff';
           ctx.fillRect(Math.round(d < 0 ? -3.4 * s : 1.2 * s), Math.round(3.0 * s), Math.ceil(2.2 * s), Math.ceil(jetH));
         } else {
           // 'divine': 6-Winged Seraph Archangel Pinion Array (Upper, Middle & Lower Sculpted Feathers)
@@ -5557,7 +5906,7 @@ export function drawHeroSprite(
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = skinCfg.trimColor;
+            ctx.fillStyle = skinCfg?.trimColor || '#ffd43b';
             ctx.fillRect(Math.round(d < 0 ? -(fw * 0.55) : fw * 0.25), Math.round(fy - 1.0 * s), Math.ceil(fw * 0.28), Math.ceil(0.75 * s));
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(Math.round(d < 0 ? -(fw * 0.85) : fw * 0.15), Math.round(fy - 0.35 * s), Math.ceil(fw * 0.55), Math.max(1, Math.ceil(0.35 * s)));
@@ -5674,6 +6023,13 @@ export function drawHeroSprite(
 
   ctx.save();
   ctx.translate(ox, oy);
+  // Fluid living breathing & dynamic heroic combat posture sway
+  const breathScaleY = 1 + Math.sin(animTime * 3.1 + (heroId.length * 0.7)) * 0.022;
+  const breathScaleX = 1 - Math.sin(animTime * 3.1 + (heroId.length * 0.7)) * 0.012;
+  const heroicLean = inVehicle ? 0 : Math.sin(animTime * 2.15) * 0.028;
+  ctx.rotate(heroicLean);
+  // Balanced athletic silhouette (sleek & heroic, neither wide nor skinny)
+  ctx.scale(breathScaleX * 0.87, breathScaleY * 1.05);
   if (!isVertical && facingX < 0) ctx.scale(-1, 1);
 
   if (!inVehicle) {
@@ -5734,17 +6090,17 @@ export function drawHeroSprite(
     '1': '#fff9db',
     ...(skinCfg
       ? {
-          H: shadeHexColor(paletteMap.R, 0.32),
-          r: shadeHexColor(paletteMap.R, -0.32),
-          m: shadeHexColor(paletteMap.M, -0.3),
-          y: shadeHexColor(paletteMap.Y, -0.28),
-          L: shadeHexColor(paletteMap.G, 0.35),
-          g: shadeHexColor(paletteMap.G, -0.28),
-          v: shadeHexColor(paletteMap.P, 0.35),
+          H: skinCfg.paletteOverrides?.H ?? shadeHexColor(paletteMap.R, 0.32),
+          r: skinCfg.paletteOverrides?.r ?? shadeHexColor(paletteMap.R, -0.32),
+          m: skinCfg.paletteOverrides?.m ?? shadeHexColor(paletteMap.M, -0.3),
+          y: skinCfg.paletteOverrides?.y ?? shadeHexColor(paletteMap.Y, -0.28),
+          L: skinCfg.paletteOverrides?.L ?? shadeHexColor(paletteMap.G, 0.35),
+          g: skinCfg.paletteOverrides?.g ?? shadeHexColor(paletteMap.G, -0.28),
+          v: skinCfg.paletteOverrides?.v ?? shadeHexColor(paletteMap.P, 0.35),
         }
       : {}),
   };
-  drawHiResSpans(ctx, compiledHero, startX, startY, s / 5, heroHiPal, outline);
+  drawHiResSpans(ctx, compiledHero, startX, startY, s / 8, heroHiPal, outline);
 
   // When facing away ('up'), draw cape & wings cleanly over back of hero
   if (dir === 'up') {
@@ -5841,21 +6197,63 @@ export function drawHeroSprite(
     ctx.fillStyle = wepGlow;
     ctx.fillRect(cx - s * 1.4, cy + s * 2, Math.ceil(5 * s), Math.ceil(1.6 * s));
   } else if (heroId === 'abyss_sovereign') {
-    const ax = Math.round(startX - 2.6 * s);
-    const ay = Math.round(startY + 3 * s + wepBob);
+    // Sculpted Curved Crescent Sovereign War-Scythe
+    const ax = Math.round(startX - 2.3 * s);
+    const ay = Math.round(startY + 2.8 * s + wepBob);
+    const bladeColor = skinCfg ? skinCfg.auraColor : '#ff1833';
+    const bladeTrim = skinCfg ? skinCfg.trimColor : '#a80d22';
+    const shaftColor = skinCfg ? skinCfg.capeDarkColor : '#120306';
+    // Angled dark-forged shaft
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = Math.max(2.6, s * 1.45);
+    ctx.beginPath();
+    ctx.moveTo(ax + 1.4 * s, ay + 13.6 * s);
+    ctx.lineTo(ax - 0.1 * s, ay + 0.6 * s);
+    ctx.stroke();
+    ctx.strokeStyle = shaftColor;
+    ctx.lineWidth = Math.max(1.4, s * 0.72);
+    ctx.beginPath();
+    ctx.moveTo(ax + 1.4 * s, ay + 13.6 * s);
+    ctx.lineTo(ax - 0.1 * s, ay + 0.6 * s);
+    ctx.stroke();
+    // Glowing blood-red grip rings
+    ctx.fillStyle = bladeTrim;
+    ctx.fillRect(Math.round(ax + 0.2 * s), Math.round(ay + 5.6 * s), Math.ceil(1.3 * s), Math.ceil(0.8 * s));
+    ctx.fillRect(Math.round(ax + 0.7 * s), Math.round(ay + 10.6 * s), Math.ceil(1.3 * s), Math.ceil(0.8 * s));
+    // Sweeping crescent blade silhouette (shadow black outline)
     ctx.fillStyle = outline;
-    ctx.fillRect(ax - s * 0.4, ay, Math.ceil(2 * s), Math.ceil(13 * s));
-    ctx.fillStyle = skinCfg ? skinCfg.capeDarkColor : '#181420';
-    ctx.fillRect(ax, ay + s * 0.4, Math.ceil(1.2 * s), Math.ceil(12 * s));
-    // Crimson/Skin Scythe Crescent with gleaming razor edge
-    ctx.fillStyle = outline;
-    ctx.fillRect(ax - s * 3.8, ay - s * 1.4, Math.ceil(6.5 * s), Math.ceil(3.2 * s));
-    ctx.fillStyle = skinCfg ? wepAccent : '#ff1e3c';
-    ctx.fillRect(ax - s * 3.4, ay - s * 1.0, Math.ceil(5.6 * s), Math.ceil(2.1 * s));
-    ctx.fillStyle = '#fff5f5';
-    ctx.fillRect(ax - s * 3.4, ay + s * 0.7, Math.ceil(5.4 * s), Math.max(1, Math.ceil(0.45 * s)));
+    ctx.beginPath();
+    ctx.moveTo(ax + 1.6 * s, ay + 0.4 * s);
+    ctx.quadraticCurveTo(ax - 1.2 * s, ay - 2.6 * s, ax - 5.8 * s, ay + 0.6 * s);
+    ctx.quadraticCurveTo(ax - 3.6 * s, ay + 1.4 * s, ax - 1.4 * s, ay + 1.0 * s);
+    ctx.quadraticCurveTo(ax - 0.4 * s, ay + 0.8 * s, ax + 1.8 * s, ay + 1.8 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Glowing inner crescent blade (blood red)
+    ctx.fillStyle = bladeColor;
+    ctx.beginPath();
+    ctx.moveTo(ax + 0.8 * s, ay + 0.5 * s);
+    ctx.quadraticCurveTo(ax - 1.4 * s, ay - 1.8 * s, ax - 5.1 * s, ay + 0.55 * s);
+    ctx.quadraticCurveTo(ax - 3.1 * s, ay + 0.8 * s, ax - 0.4 * s, ay + 0.7 * s);
+    ctx.closePath();
+    ctx.fill();
+    // Gleaming crimson razor highlight edge
+    ctx.strokeStyle = '#ff5268';
+    ctx.lineWidth = Math.max(1, s * 0.45);
+    ctx.beginPath();
+    ctx.moveTo(ax - 0.3 * s, ay + 0.4 * s);
+    ctx.quadraticCurveTo(ax - 2.3 * s, ay - 0.7 * s, ax - 4.9 * s, ay + 0.55 * s);
+    ctx.stroke();
+    // Ornate collar core & back spear spike
     ctx.fillStyle = wepPrimary;
-    ctx.fillRect(ax - s * 0.3, ay + s * 1.5, Math.ceil(2 * s), Math.ceil(1.2 * s));
+    ctx.fillRect(Math.round(ax - 0.7 * s), Math.round(ay + 0.5 * s), Math.ceil(2.0 * s), Math.ceil(1.6 * s));
+    ctx.fillStyle = bladeTrim;
+    ctx.beginPath();
+    ctx.moveTo(ax + 1.0 * s, ay + 0.5 * s);
+    ctx.lineTo(ax + 2.8 * s, ay - 0.8 * s);
+    ctx.lineTo(ax + 1.4 * s, ay + 1.6 * s);
+    ctx.closePath();
+    ctx.fill();
   }
 
   // Distinct Motif Weapon Tip Transformation when skinCfg is active!
@@ -5919,90 +6317,237 @@ export function drawHeroSprite(
     }
   }
 
-  // Dark Aura swirling under Abyss Sovereign
+  // Dark Aura swirling under Abyss Sovereign (strictly shadow black & blood red)
   if (heroId === 'abyss_sovereign' && darkAura) {
     ctx.save();
-    ctx.strokeStyle = Math.sin(animTime * 8) > 0 ? '#ff1e3c' : '#9c36b5';
+    ctx.strokeStyle = Math.sin(animTime * 8) > 0 ? '#ff1833' : '#700816';
     ctx.lineWidth = Math.max(2, s * 0.7);
-    ctx.globalAlpha = 0.78;
+    ctx.globalAlpha = 0.85;
     ctx.beginPath();
     ctx.ellipse(0, Math.round(startY + 11 * s), Math.round(9.5 * s), Math.round(3.6 * s), 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 1★+ Golden Shoulder Pauldron Highlights & Belt Crest
+  // 1★+ Shoulder Pauldron Highlights & Belt Crest
   if (stars >= 1) {
-    ctx.fillStyle = '#ffd43b';
+    ctx.fillStyle = heroId === 'abyss_sovereign' ? '#ff1833' : skinCfg ? skinCfg.trimColor : '#ffd43b';
     ctx.fillRect(Math.round(startX + 1.5 * s), Math.round(startY + 9.5 * s), Math.ceil(2.2 * s), Math.ceil(1.6 * s));
     ctx.fillRect(Math.round(startX + 14.3 * s), Math.round(startY + 9.5 * s), Math.ceil(2.2 * s), Math.ceil(1.6 * s));
-    ctx.fillStyle = '#fff9db';
+    ctx.fillStyle = heroId === 'abyss_sovereign' ? '#ff475e' : '#fff9db';
     ctx.fillRect(Math.round(startX + 8 * s), Math.round(startY + 12.5 * s), Math.ceil(2 * s), pxSize);
   }
 
-  // 3★+ Radiant Battle Crown / Crest
+  // 3★+ Battle Crown (or Swept Shadow-Black Horns + Blood-Red Diadem for Abyss Sovereign)
   if (stars >= 3) {
-    ctx.fillStyle = outline;
-    ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY - 1.6 * s), Math.ceil(6 * s), Math.ceil(2.1 * s));
-    ctx.fillStyle = heroId === 'abyss_sovereign' ? '#ff1e3c' : '#ffd43b';
-    ctx.fillRect(Math.round(startX + 6.5 * s), Math.round(startY - 1 * s), pxSize, Math.ceil(1.4 * s));
-    ctx.fillRect(Math.round(startX + 8.5 * s), Math.round(startY - 1.7 * s), pxSize, Math.ceil(2.1 * s));
-    ctx.fillRect(Math.round(startX + 10.5 * s), Math.round(startY - 1 * s), pxSize, Math.ceil(1.4 * s));
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(Math.round(startX + 8.5 * s), Math.round(startY - 1.3 * s), pxSize, Math.ceil(0.8 * s));
-  }
-
-  // 5★ Ascended Celestial Halo & 4 Orbiting Star Crystals
-  if (stars >= 5) {
-    const haloY = Math.round(startY - 3.8 * s + Math.sin(animTime * 3.2) * s * 0.35);
-    ctx.strokeStyle = heroId === 'abyss_sovereign' ? '#ff1e3c' : '#ffd43b';
-    ctx.lineWidth = Math.max(1.5, s * 0.72);
-    ctx.beginPath();
-    ctx.ellipse(0, haloY, Math.round(4.6 * s), Math.max(2, Math.round(1.4 * s)), 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = '#fff9db';
-    ctx.lineWidth = Math.max(1, s * 0.3);
-    ctx.stroke();
-
-    for (let m = 0; m < 4; m++) {
-      const a = animTime * 3.4 + (m * Math.PI * 2) / 4;
-      const mx = Math.round(Math.cos(a) * 10.2 * s);
-      const my = Math.round(startY + 7 * s + Math.sin(a) * 3.8 * s);
+    if (heroId === 'abyss_sovereign') {
+      const hornGlow = '#ff1833';
+      const crownMetal = '#9e0b1f';
+      // Left & right swept obsidian horns
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#080102';
+        ctx.beginPath();
+        ctx.moveTo(side * 3.2 * s, startY + 1.1 * s);
+        ctx.quadraticCurveTo(side * 6.8 * s, startY - 0.6 * s, side * 7.6 * s, startY - 4.2 * s);
+        ctx.quadraticCurveTo(side * 5.0 * s, startY - 2.0 * s, side * 2.1 * s, startY - 0.2 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = hornGlow;
+        ctx.beginPath();
+        ctx.moveTo(side * 5.2 * s, startY - 1.4 * s);
+        ctx.lineTo(side * 7.4 * s, startY - 4.0 * s);
+        ctx.lineTo(side * 5.7 * s, startY - 2.2 * s);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Sharp spiked sovereign crown diadem
+      ctx.fillStyle = crownMetal;
+      ctx.beginPath();
+      ctx.moveTo(-3.2 * s, startY + 0.8 * s);
+      ctx.lineTo(-2.4 * s, startY - 2.0 * s);
+      ctx.lineTo(-1.0 * s, startY - 0.4 * s);
+      ctx.lineTo(0, startY - 3.0 * s);
+      ctx.lineTo(1.0 * s, startY - 0.4 * s);
+      ctx.lineTo(2.4 * s, startY - 2.0 * s);
+      ctx.lineTo(3.2 * s, startY + 0.8 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = hornGlow;
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(startY - 1.3 * s), Math.ceil(1.4 * s), Math.ceil(1.5 * s));
+    } else {
       ctx.fillStyle = outline;
-      ctx.fillRect(mx - Math.ceil(s * 0.65), my - Math.ceil(s * 0.65), Math.ceil(s * 1.3), Math.ceil(s * 1.3));
-      ctx.fillStyle = m % 2 === 0 ? '#ffffff' : heroId === 'abyss_sovereign' ? '#ff1e3c' : '#ffd43b';
-      ctx.fillRect(mx - Math.ceil(s * 0.4), my - Math.ceil(s * 0.4), Math.ceil(s * 0.8), Math.ceil(s * 0.8));
+      ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY - 1.6 * s), Math.ceil(6 * s), Math.ceil(2.1 * s));
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(startX + 6.5 * s), Math.round(startY - 1 * s), pxSize, Math.ceil(1.4 * s));
+      ctx.fillRect(Math.round(startX + 8.5 * s), Math.round(startY - 1.7 * s), pxSize, Math.ceil(2.1 * s));
+      ctx.fillRect(Math.round(startX + 10.5 * s), Math.round(startY - 1 * s), pxSize, Math.ceil(1.4 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(startX + 8.5 * s), Math.round(startY - 1.3 * s), pxSize, Math.ceil(0.8 * s));
     }
   }
 
-  // Internal armor/eye glint animation & Rugged Male Brow/Visor Accents
-  if (dir !== 'up') {
+  // 5★ Ascended Halo & Star Crystals (strictly shadow black & blood red for Abyss Sovereign)
+  if (stars >= 5) {
     if (heroId === 'abyss_sovereign') {
-      const eyeGlow = Math.sin(animTime * 9) > 0 ? '#ff6b81' : '#ff1e3c';
-      ctx.fillStyle = eyeGlow;
-      ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY + 5 * s), Math.ceil(2 * s), pxSize);
-      ctx.fillRect(Math.round(startX + 10 * s), Math.round(startY + 5 * s), Math.ceil(2 * s), pxSize);
-    } else if (heroId === 'thief' || heroId === 'ranger') {
-      // Stern rugged male battle brow + sharp steel shoulder/helm accents
-      const browCol = skinCfg ? skinCfg.trimColor : heroId === 'thief' ? '#ffd43b' : '#dee2e6';
-      ctx.fillStyle = browCol;
-      ctx.fillRect(Math.round(startX + 6 * s), Math.round(startY + 2.5 * s), Math.ceil(6 * s), Math.ceil(0.85 * s));
-      if (!skinCfg) {
-        ctx.fillStyle = heroId === 'thief' ? '#ffd43b' : '#a9e34b';
-        ctx.fillRect(Math.round(startX + 5.8 * s), Math.round(startY + 5.3 * s), Math.ceil(1.6 * s), Math.ceil(0.9 * s));
-        ctx.fillRect(Math.round(startX + 10.6 * s), Math.round(startY + 5.3 * s), Math.ceil(1.6 * s), Math.ceil(0.9 * s));
+      const vortexY = Math.round(startY - 4.0 * s + Math.sin(animTime * 3.5) * s * 0.4);
+      const vMain = '#ff1833';
+      const vSub = '#7a0616';
+      ctx.strokeStyle = vMain;
+      ctx.lineWidth = Math.max(1.8, s * 0.72);
+      ctx.beginPath();
+      ctx.ellipse(0, vortexY, Math.round(5.4 * s), Math.max(2, Math.round(1.6 * s)), Math.sin(animTime * 2) * 0.12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = vSub;
+      ctx.lineWidth = Math.max(1.0, s * 0.35);
+      ctx.beginPath();
+      ctx.ellipse(0, vortexY, Math.round(3.8 * s), Math.max(1.5, Math.round(1.05 * s)), -Math.sin(animTime * 2) * 0.18, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let m = 0; m < 4; m++) {
+        const a = animTime * 3.8 + (m * Math.PI * 2) / 4;
+        const mx = Math.round(Math.cos(a) * 11.4 * s);
+        const my = Math.round(startY + 6.5 * s + Math.sin(a) * 4.2 * s);
+        const cr = Math.max(2, s * 1.15);
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - cr);
+        ctx.lineTo(mx + cr * 0.75, my);
+        ctx.lineTo(mx, my + cr);
+        ctx.lineTo(mx - cr * 0.75, my);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = m % 2 === 0 ? vMain : vSub;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - cr * 0.72);
+        ctx.lineTo(mx + cr * 0.52, my);
+        ctx.lineTo(mx, my + cr * 0.72);
+        ctx.lineTo(mx - cr * 0.52, my);
+        ctx.closePath();
+        ctx.fill();
       }
-    } else if (animTime > 0 && Math.floor(animTime * 3) % 2 === 0) {
-      if (heroId === 'wizard') {
-        ctx.fillStyle = '#e7f5ff';
-        ctx.fillRect(Math.round(startX + 8 * s), Math.round(startY + 2 * s), pxSize, pxSize);
-      } else if (heroId === 'paladin') {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(startX + 8 * s), Math.round(startY + 3 * s), pxSize, pxSize);
-      } else if (heroId === 'warrior') {
-        ctx.fillStyle = '#fff3bf';
-        ctx.fillRect(Math.round(startX + 7 * s), Math.round(startY + 4 * s), pxSize, pxSize);
+    } else {
+      const haloY = Math.round(startY - 3.8 * s + Math.sin(animTime * 3.2) * s * 0.35);
+      ctx.strokeStyle = '#ffd43b';
+      ctx.lineWidth = Math.max(1.5, s * 0.72);
+      ctx.beginPath();
+      ctx.ellipse(0, haloY, Math.round(4.6 * s), Math.max(2, Math.round(1.4 * s)), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fff9db';
+      ctx.lineWidth = Math.max(1, s * 0.3);
+      ctx.stroke();
+
+      for (let m = 0; m < 4; m++) {
+        const a = animTime * 3.4 + (m * Math.PI * 2) / 4;
+        const mx = Math.round(Math.cos(a) * 10.2 * s);
+        const my = Math.round(startY + 7 * s + Math.sin(a) * 3.8 * s);
+        ctx.fillStyle = outline;
+        ctx.fillRect(mx - Math.ceil(s * 0.65), my - Math.ceil(s * 0.65), Math.ceil(s * 1.3), Math.ceil(s * 1.3));
+        ctx.fillStyle = m % 2 === 0 ? '#ffffff' : '#ffd43b';
+        ctx.fillRect(mx - Math.ceil(s * 0.4), my - Math.ceil(s * 0.4), Math.ceil(s * 0.8), Math.ceil(s * 0.8));
       }
+    }
+  }
+
+  // Classic Iconic Pixel-Game Eyes (bold, blocky, crisp retro charm — never muddy or overly realistic)
+  if (dir !== 'up') {
+    const px = Math.max(1, Math.round(s));
+    const eyeY = Math.round(startY + 5.7 * s);
+    const leftEyeX = Math.round(startX + 6.0 * s);
+    const rightEyeX = Math.round(startX + 10.1 * s);
+    const eyeW = Math.max(2, Math.round(1.9 * s));
+    const eyeH = Math.max(2, Math.round(1.9 * s));
+    const blinkPhase = (animTime * 0.42 + heroId.length * 0.37) % 1;
+    const isBlinking = heroId !== 'abyss_sovereign' && heroId !== 'celestial_god' && blinkPhase > 0.96;
+
+    if (heroId === 'abyss_sovereign') {
+      // Iconic glowing blood-red pixel eyes on pure shadow black
+      const eyeBase = '#ff122e';
+      const eyeGlint = Math.sin(animTime * 9) > 0 ? '#ff4d63' : '#a80d22';
+      ctx.fillStyle = '#070102';
+      ctx.fillRect(leftEyeX - 1, eyeY - 1, eyeW + 2, eyeH + 2);
+      ctx.fillRect(rightEyeX - 1, eyeY - 1, eyeW + 2, eyeH + 2);
+      ctx.fillStyle = eyeBase;
+      ctx.fillRect(leftEyeX, eyeY, eyeW, Math.max(2, Math.round(1.3 * s)));
+      ctx.fillRect(rightEyeX, eyeY, eyeW, Math.max(2, Math.round(1.3 * s)));
+      ctx.fillStyle = eyeGlint;
+      ctx.fillRect(leftEyeX, eyeY, Math.max(1, Math.round(0.8 * s)), Math.max(1, Math.round(0.8 * s)));
+      ctx.fillRect(rightEyeX, eyeY, Math.max(1, Math.round(0.8 * s)), Math.max(1, Math.round(0.8 * s)));
+    } else if (heroId === 'celestial_god') {
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(Math.round(startX + 6.0 * s), Math.round(startY + 3.0 * s), Math.ceil(6.0 * s), Math.max(1, Math.round(0.6 * s)));
+      ctx.fillStyle = skinCfg ? skinCfg.eyeColor : '#38bdf8';
+      ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
+      ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(leftEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
+      ctx.fillRect(rightEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
+    } else if (isBlinking) {
+      ctx.fillStyle = '#0b0e14';
+      ctx.fillRect(leftEyeX, eyeY + Math.floor(eyeH * 0.5), eyeW, Math.max(1, Math.round(0.65 * s)));
+      ctx.fillRect(rightEyeX, eyeY + Math.floor(eyeH * 0.5), eyeW, Math.max(1, Math.round(0.65 * s)));
+    } else {
+      // Pure retro pixel square eyes + crisp white corner glint + thin pixel brow bar cleanly above
+      const eyeCol =
+        heroId === 'thief'
+          ? '#1e1b24'
+          : heroId === 'ranger'
+          ? '#132a1b'
+          : '#0b0e14';
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(leftEyeX, eyeY - Math.max(1, Math.round(0.85 * s)), eyeW, Math.max(1, Math.round(0.42 * s)));
+      ctx.fillRect(rightEyeX, eyeY - Math.max(1, Math.round(0.85 * s)), eyeW, Math.max(1, Math.round(0.42 * s)));
+      ctx.fillStyle = eyeCol;
+      ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
+      ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
+      // Bold chunky pixel shine dot
+      const glintPx = Math.max(1, Math.round(0.78 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
+      ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
+      // Subtle pixel color accent at lower edge of eye
+      if (px >= 2) {
+        const accentEye =
+          skinCfg?.eyeColor ||
+          (heroId === 'ranger'
+            ? '#40c057'
+            : heroId === 'wizard'
+            ? '#9775fa'
+            : heroId === 'paladin'
+            ? '#4dabf7'
+            : heroId === 'thief'
+            ? '#ff6b6b'
+            : '#868e96');
+        ctx.fillStyle = accentEye;
+        ctx.fillRect(leftEyeX + glintPx, eyeY + eyeH - Math.max(1, Math.round(0.65 * s)), Math.max(1, eyeW - glintPx), Math.max(1, Math.round(0.65 * s)));
+        ctx.fillRect(rightEyeX + glintPx, eyeY + eyeH - Math.max(1, Math.round(0.65 * s)), Math.max(1, eyeW - glintPx), Math.max(1, Math.round(0.65 * s)));
+      }
+    }
+
+    // Floating per-hero signature sparkle/ember motes right near silhouette
+    const moteColor =
+      heroId === 'abyss_sovereign'
+        ? '#ff1833'
+        : skinCfg?.auraColor ||
+          (heroId === 'celestial_god'
+            ? '#ffd43b'
+            : heroId === 'paladin'
+            ? '#74c0fc'
+            : heroId === 'wizard'
+            ? '#b197fc'
+            : heroId === 'ranger'
+            ? '#69db7c'
+            : heroId === 'thief'
+            ? '#ffd43b'
+            : '#ff922b');
+    for (let k = 0; k < 3; k++) {
+      const ang = animTime * (2.2 + k * 0.45) + k * 2.1;
+      const mx = Math.round(Math.cos(ang) * (9.2 + k * 0.9) * s);
+      const my = Math.round(startY + (5.5 + k * 4.2 + Math.sin(animTime * 3.8 + k) * 1.4) * s);
+      const alpha = 0.45 + 0.45 * Math.sin(animTime * 5 + k * 1.9);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = heroId === 'abyss_sovereign' ? (k === 0 ? '#0d0204' : moteColor) : k === 0 ? '#ffffff' : moteColor;
+      ctx.fillRect(mx, my, Math.max(1.5, Math.ceil(0.65 * s)), Math.max(1.5, Math.ceil(0.65 * s)));
+      ctx.restore();
     }
   }
 
@@ -6014,15 +6559,29 @@ export function drawHeroSprite(
     const accentArm = theme.aura;
     const gemArm = heroForgeLv > 0 ? '#ff2a4b' : armorCfg?.badgeColor || theme.wing;
 
-    // 1. Giáp thân trước & thắt lưng chiến đấu
+    // 1. Giáp thân trước & thắt lưng chiến đấu (đinh tán 4 góc + viền thép nổi 3D + đường gân giữa)
     ctx.fillStyle = outline;
     ctx.fillRect(Math.round(startX + 4.4 * s), Math.round(startY + 9.2 * s), Math.ceil(9.2 * s), Math.ceil(5.4 * s));
     ctx.fillStyle = darkArm;
     ctx.fillRect(Math.round(startX + 5 * s), Math.round(startY + 9.7 * s), Math.ceil(8 * s), Math.ceil(4.4 * s));
     ctx.fillStyle = primaryArm;
     ctx.fillRect(Math.round(startX + 5.7 * s), Math.round(startY + 10.1 * s), Math.ceil(6.6 * s), Math.ceil(2.8 * s));
+    // Metallic top bevel highlight + bottom shadow crease
+    ctx.fillStyle = '#e9ecef';
+    ctx.fillRect(Math.round(startX + 5.7 * s), Math.round(startY + 9.9 * s), Math.ceil(6.6 * s), Math.max(1, Math.ceil(0.45 * s)));
+    ctx.fillStyle = outline;
+    ctx.fillRect(Math.round(startX + 5.7 * s), Math.round(startY + 12.9 * s), Math.ceil(6.6 * s), Math.max(1, Math.ceil(0.4 * s)));
+    // Corner forged rivets
+    ctx.fillStyle = '#fff9db';
+    for (const [rx, ry] of [[5.3, 10.0], [12.1, 10.0], [5.3, 13.3], [12.1, 13.3]]) {
+      ctx.fillRect(Math.round(startX + rx * s), Math.round(startY + ry * s), Math.max(1, Math.ceil(0.55 * s)), Math.max(1, Math.ceil(0.55 * s)));
+    }
+    ctx.fillStyle = outline;
+    ctx.fillRect(Math.round(startX + 7.9 * s), Math.round(startY + 10.4 * s), Math.ceil(2.2 * s), Math.ceil(2.2 * s));
     ctx.fillStyle = gemArm;
-    ctx.fillRect(Math.round(startX + 8.1 * s), Math.round(startY + 10.6 * s), Math.ceil(1.8 * s), Math.ceil(1.8 * s));
+    ctx.fillRect(Math.round(startX + 8.15 * s), Math.round(startY + 10.65 * s), Math.ceil(1.7 * s), Math.ceil(1.7 * s));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + 8.25 * s), Math.round(startY + 10.75 * s), Math.max(1, Math.ceil(0.5 * s)), Math.max(1, Math.ceil(0.5 * s)));
 
     // 2. Cầu vai riêng biệt theo từng bộ Giáp Boss
     if (armorId === 'demon_plate') {
@@ -6099,24 +6658,94 @@ export function drawHeroSprite(
     }
   }
 
-  // Thép Bóng Tối ép vào Giáp Nhân Vật
+  // Mảnh Thép ép vào Giáp Nhân Vật — Chi tiết mới mạnh dần theo cấp Rèn (+1 / +3 / +6 / +9)
   if (heroForgeLv > 0) {
     ctx.save();
-    ctx.strokeStyle = Math.sin(animTime * 8) > 0 ? '#ff2a4b' : '#b15cff';
-    ctx.lineWidth = Math.max(1.5, s * 0.55);
+    const steelDark = '#1a1e24';
+    const steelMid = heroForgeLv >= 6 ? '#adb5bd' : '#6c757d';
+    const steelRim = heroForgeLv >= 9 ? '#ffd43b' : heroForgeLv >= 6 ? '#ff4d6d' : heroForgeLv >= 3 ? '#ff922b' : '#dee2e6';
+    const steelGlow = heroId === 'abyss_sovereign' ? '#ff1833' : heroForgeLv >= 6 ? '#ff2a4b' : '#74c0fc';
+
+    // Base forged energy ring beneath feet
+    ctx.strokeStyle = Math.sin(animTime * 8) > 0 ? steelGlow : steelRim;
+    ctx.lineWidth = Math.max(1.6, s * (0.55 + Math.min(0.4, heroForgeLv * 0.04)));
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
-    ctx.ellipse(0, Math.round(startY + 11.5 * s), Math.round(10.5 * s), Math.round(3.8 * s), 0, 0, Math.PI * 2);
+    ctx.ellipse(0, Math.round(startY + 11.5 * s), Math.round((10.2 + Math.min(2.5, heroForgeLv * 0.25)) * s), Math.round(3.8 * s), 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    for (let k = 0; k < Math.min(4, heroForgeLv + 1); k++) {
-      const a = animTime * 4.2 + (k * Math.PI * 2) / Math.min(4, heroForgeLv + 1);
-      const fx = Math.round(Math.cos(a) * 11.5 * s);
+    // +1+: Double-Layered Riveted Forged Steel Shoulder Guards & Brushed Chest Steel Plate
+    ctx.globalAlpha = 1;
+    for (const side of [-1, 1]) {
+      const px = side < 0 ? Math.round(startX + 0.5 * s) : Math.round(startX + 13.9 * s);
+      const py = Math.round(startY + 8.2 * s);
+      ctx.fillStyle = outline;
+      ctx.fillRect(px - 1, py - 1, Math.ceil(3.7 * s) + 2, Math.ceil(2.8 * s) + 2);
+      ctx.fillStyle = steelDark;
+      ctx.fillRect(px, py, Math.ceil(3.5 * s), Math.ceil(2.6 * s));
+      ctx.fillStyle = steelMid;
+      ctx.fillRect(px, py, Math.ceil(3.5 * s), Math.ceil(1.1 * s));
+      ctx.fillStyle = '#e9ecef';
+      ctx.fillRect(px, py, Math.ceil(3.5 * s), Math.max(1, Math.ceil(0.4 * s)));
+      ctx.fillStyle = outline;
+      ctx.fillRect(px, py + Math.round(1.3 * s), Math.ceil(3.5 * s), Math.max(1, Math.ceil(0.35 * s)));
+      // Twin forged steel rivets
+      ctx.fillStyle = steelGlow;
+      ctx.fillRect(px + Math.round(0.6 * s), py + Math.round(1.7 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.6 * s)));
+      ctx.fillRect(px + Math.round(2.3 * s), py + Math.round(1.7 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.6 * s)));
+    }
+    ctx.fillStyle = outline;
+    ctx.fillRect(Math.round(startX + 6.1 * s), Math.round(startY + 11.6 * s), Math.ceil(5.8 * s), Math.max(2, Math.ceil(1.1 * s)));
+    ctx.fillStyle = steelRim;
+    ctx.fillRect(Math.round(startX + 6.4 * s), Math.round(startY + 11.8 * s), Math.ceil(5.2 * s), Math.max(1, Math.ceil(0.65 * s)));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(startX + 6.8 * s), Math.round(startY + 11.8 * s), Math.ceil(2.2 * s), Math.max(1, Math.ceil(0.3 * s)));
+
+    // +3+: Twin Forged Steel Crest Spikes & Glowing Chest Core Diamond
+    if (heroForgeLv >= 3) {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = steelDark;
+        ctx.beginPath();
+        ctx.moveTo(side * 7.8 * s, startY + 8.2 * s);
+        ctx.lineTo(side * 10.8 * s, startY + 4.8 * s - (heroForgeLv >= 6 ? 1.4 * s : 0));
+        ctx.lineTo(side * 8.6 * s, startY + 10.4 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = steelRim;
+        ctx.lineWidth = Math.max(1, s * 0.35);
+        ctx.stroke();
+      }
+      const cy = Math.round(startY + 10.4 * s);
+      ctx.fillStyle = steelGlow;
+      ctx.beginPath();
+      ctx.moveTo(0, cy - 1.3 * s);
+      ctx.lineTo(1.2 * s, cy);
+      ctx.lineTo(0, cy + 1.3 * s);
+      ctx.lineTo(-1.2 * s, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // +6+: Orbiting Beveled Steel Shield Plates & Double Halo
+    const plateCount = Math.min(5, Math.max(2, Math.floor(heroForgeLv / 2) + 1));
+    for (let k = 0; k < plateCount; k++) {
+      const a = animTime * (heroForgeLv >= 6 ? 4.6 : 3.6) + (k * Math.PI * 2) / plateCount;
+      const fx = Math.round(Math.cos(a) * (11.5 + (heroForgeLv >= 6 ? 1.2 : 0)) * s);
       const fy = Math.round(startY + 8 * s + Math.sin(a) * 4 * s);
-      ctx.fillStyle = '#09070d';
-      ctx.fillRect(fx - Math.ceil(s * 0.7), fy - Math.ceil(s * 0.7), Math.ceil(s * 1.4), Math.ceil(s * 1.4));
-      ctx.fillStyle = k % 2 === 0 ? '#ff2a4b' : '#d0bfff';
-      ctx.fillRect(fx - Math.ceil(s * 0.4), fy - Math.ceil(s * 0.4), Math.ceil(s * 0.8), Math.ceil(s * 0.8));
+      const pr = s * (heroForgeLv >= 6 ? 0.95 : 0.7);
+      ctx.fillStyle = outline;
+      ctx.fillRect(fx - Math.ceil(pr), fy - Math.ceil(pr * 1.15), Math.ceil(pr * 2), Math.ceil(pr * 2.3));
+      ctx.fillStyle = k % 2 === 0 ? steelGlow : steelRim;
+      ctx.fillRect(fx - Math.ceil(pr * 0.65), fy - Math.ceil(pr * 0.75), Math.ceil(pr * 1.3), Math.ceil(pr * 1.5));
+    }
+
+    // +9/+10: Supreme Forged Steel Emperor Crown Crest
+    if (heroForgeLv >= 9) {
+      ctx.strokeStyle = steelRim;
+      ctx.lineWidth = Math.max(1.4, s * 0.55);
+      ctx.beginPath();
+      ctx.ellipse(0, Math.round(startY - 3.2 * s + Math.sin(animTime * 4) * s * 0.3), Math.round(6.8 * s), Math.max(2, Math.round(1.9 * s)), 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -6581,108 +7210,153 @@ export function drawHeroSprite(
     skinCfg
   );
 
-  // 3. Modular Hero Body Armor Pieces (Sculpted multi-layered metallic battle armor, auto-themed per hero/skin!)
+  // 3. Modular Hero Body Armor Pieces (Prestigious ultra-detailed high-pixel engraved battle armor with set-bonus glow!)
   if (equippedHeroArmorPieces) {
     const armMain = theme.cape;
     const armDark = theme.capeDark;
     const armTrim = skinCfg ? skinCfg.trimColor : heroId === 'abyss_sovereign' ? '#ff1e3c' : heroId === 'paladin' ? '#ffd43b' : theme.wing;
     const armGlow = theme.aura;
+    const pieceCount =
+      (equippedHeroArmorPieces.helm ? 1 : 0) +
+      (equippedHeroArmorPieces.pauldrons ? 1 : 0) +
+      (equippedHeroArmorPieces.chest ? 1 : 0) +
+      (equippedHeroArmorPieces.gauntlets ? 1 : 0) +
+      (equippedHeroArmorPieces.greaves ? 1 : 0);
+
+    // Subtle royal set aura when wearing 3+ or full 5-piece prestigious armor
+    if (pieceCount >= 3) {
+      const shimmer = 0.22 + 0.16 * Math.sin(animTime * 4.5);
+      ctx.save();
+      ctx.strokeStyle = armTrim;
+      ctx.globalAlpha = shimmer * (pieceCount === 5 ? 1.45 : 1.0);
+      ctx.lineWidth = Math.max(1.2, s * 0.45);
+      ctx.beginPath();
+      ctx.ellipse(0, Math.round(startY + 11 * s), Math.round(9.8 * s), Math.round(10.6 * s), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (equippedHeroArmorPieces.helm) {
-      // Sculpted crowned visored war helm + cheek guards + specular ridge
+      // Sculpted Royal Crowned War Helm with gold brow band, cheek fins, engraved visor & soaring crest plume
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(startX + 3.6 * s), Math.round(startY - 1.5 * s), Math.ceil(10.8 * s), Math.ceil(4.6 * s));
+      ctx.fillRect(Math.round(startX + 3.2 * s), Math.round(startY - 2.0 * s), Math.ceil(11.6 * s), Math.ceil(5.2 * s));
       ctx.fillStyle = armDark;
-      ctx.fillRect(Math.round(startX + 4.1 * s), Math.round(startY - 1.0 * s), Math.ceil(9.8 * s), Math.ceil(3.6 * s));
+      ctx.fillRect(Math.round(startX + 3.8 * s), Math.round(startY - 1.4 * s), Math.ceil(10.4 * s), Math.ceil(4.1 * s));
       ctx.fillStyle = armMain;
-      ctx.fillRect(Math.round(startX + 4.6 * s), Math.round(startY - 0.8 * s), Math.ceil(8.8 * s), Math.ceil(2.5 * s));
-      // Top specular steel brow
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 5.2 * s), Math.round(startY - 0.8 * s), Math.ceil(4.2 * s), Math.max(1, Math.ceil(0.48 * s)));
-      // Raised crest plume & visor glow strip
+      ctx.fillRect(Math.round(startX + 4.3 * s), Math.round(startY - 1.2 * s), Math.ceil(9.4 * s), Math.ceil(2.8 * s));
+      // Twin temple crest wings / horns & gold brow rivets
       ctx.fillStyle = armTrim;
-      ctx.fillRect(Math.round(startX + 7.9 * s), Math.round(startY - 2.9 * s), Math.ceil(2.2 * s), Math.ceil(4.6 * s));
+      ctx.fillRect(Math.round(startX + 2.7 * s), Math.round(startY - 2.6 * s), Math.ceil(1.8 * s), Math.ceil(3.2 * s));
+      ctx.fillRect(Math.round(startX + 13.5 * s), Math.round(startY - 2.6 * s), Math.ceil(1.8 * s), Math.ceil(3.2 * s));
+      ctx.fillRect(Math.round(startX + 3.8 * s), Math.round(startY + 1.5 * s), Math.ceil(10.4 * s), Math.max(1, Math.ceil(0.8 * s)));
+      // Top specular steel brow & jewel rivet
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(startX + 4.9 * s), Math.round(startY - 1.1 * s), Math.ceil(4.8 * s), Math.max(1, Math.ceil(0.5 * s)));
+      // Tall Royal Crest Plume
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + 7.4 * s), Math.round(startY - 3.9 * s), Math.ceil(3.2 * s), Math.ceil(5.8 * s));
+      ctx.fillStyle = armTrim;
+      ctx.fillRect(Math.round(startX + 7.8 * s), Math.round(startY - 3.4 * s), Math.ceil(2.4 * s), Math.ceil(4.9 * s));
       ctx.fillStyle = '#fff9db';
-      ctx.fillRect(Math.round(startX + 8.3 * s), Math.round(startY - 2.5 * s), Math.ceil(0.8 * s), Math.ceil(2.4 * s));
+      ctx.fillRect(Math.round(startX + 8.3 * s), Math.round(startY - 3.0 * s), Math.ceil(0.85 * s), Math.ceil(2.8 * s));
+      // Luminous crown jewel on brow center
       ctx.fillStyle = armGlow;
-      ctx.fillRect(Math.round(startX + 5.0 * s), Math.round(startY + 2.0 * s), Math.ceil(8.0 * s), Math.ceil(0.85 * s));
+      ctx.fillRect(Math.round(startX + 8.2 * s), Math.round(startY + 0.5 * s), Math.ceil(1.6 * s), Math.ceil(1.6 * s));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(startX + 8.4 * s), Math.round(startY + 0.7 * s), Math.max(1, Math.ceil(0.55 * s)), Math.max(1, Math.ceil(0.55 * s)));
     }
     if (equippedHeroArmorPieces.pauldrons) {
       for (const side of [-1, 1]) {
-        const px = side < 0 ? startX - 0.2 * s : startX + 13.4 * s;
-        const py = startY + 7.2 * s;
-        // Outer angled pauldron silhouette + layered lames + shoulder spike
+        const px = side < 0 ? startX - 0.8 * s : startX + 13.3 * s;
+        const py = startY + 6.9 * s;
+        // Multi-tier Royal Lion Pauldrons with gold border, rivets & glowing shoulder blades
         ctx.fillStyle = outline;
-        ctx.fillRect(Math.round(px), Math.round(py), Math.ceil(4.8 * s), Math.ceil(4.4 * s));
+        ctx.fillRect(Math.round(px), Math.round(py), Math.ceil(5.5 * s), Math.ceil(4.9 * s));
         ctx.fillStyle = armDark;
-        ctx.fillRect(Math.round(px + 0.45 * s), Math.round(py + 0.45 * s), Math.ceil(3.9 * s), Math.ceil(3.5 * s));
+        ctx.fillRect(Math.round(px + 0.45 * s), Math.round(py + 0.45 * s), Math.ceil(4.6 * s), Math.ceil(4.0 * s));
         ctx.fillStyle = armMain;
-        ctx.fillRect(Math.round(px + 0.55 * s), Math.round(py + 0.55 * s), Math.ceil(3.6 * s), Math.ceil(2.1 * s));
+        ctx.fillRect(Math.round(px + 0.6 * s), Math.round(py + 0.6 * s), Math.ceil(4.3 * s), Math.ceil(2.3 * s));
         ctx.fillStyle = armTrim;
-        ctx.fillRect(Math.round(px + 0.65 * s), Math.round(py + 0.6 * s), Math.ceil(3.3 * s), Math.ceil(0.95 * s));
-        // Pauldron metallic bevel glint & rivet pin
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(px + (side < 0 ? 1.0 : 2.6) * s), Math.round(py + 0.7 * s), Math.max(1, Math.ceil(0.65 * s)), Math.max(1, Math.ceil(0.55 * s)));
-        // Angled outer shoulder spike
+        ctx.fillRect(Math.round(px + 0.6 * s), Math.round(py + 0.5 * s), Math.ceil(4.3 * s), Math.ceil(1.0 * s));
+        ctx.fillRect(Math.round(px + 0.6 * s), Math.round(py + 3.2 * s), Math.ceil(4.3 * s), Math.max(1, Math.ceil(0.7 * s)));
+        // Triple gold rivets & crisp metallic specular streak
+        ctx.fillStyle = '#fff9db';
+        ctx.fillRect(Math.round(px + 1.1 * s), Math.round(py + 0.75 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.55 * s)));
+        ctx.fillRect(Math.round(px + 2.4 * s), Math.round(py + 0.75 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.55 * s)));
+        ctx.fillRect(Math.round(px + 3.7 * s), Math.round(py + 0.75 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.55 * s)));
+        // Twin angled shoulder crest blades
         ctx.fillStyle = outline;
-        ctx.fillRect(Math.round(px + (side < 0 ? -0.9 * s : 3.9 * s)), Math.round(py - 1.6 * s), Math.ceil(1.8 * s), Math.ceil(2.4 * s));
+        ctx.fillRect(Math.round(px + (side < 0 ? -1.1 * s : 4.6 * s)), Math.round(py - 2.0 * s), Math.ceil(2.0 * s), Math.ceil(3.0 * s));
         ctx.fillStyle = armGlow;
-        ctx.fillRect(Math.round(px + (side < 0 ? -0.5 * s : 4.2 * s)), Math.round(py - 1.2 * s), Math.ceil(1.1 * s), Math.ceil(1.7 * s));
+        ctx.fillRect(Math.round(px + (side < 0 ? -0.65 * s : 4.95 * s)), Math.round(py - 1.5 * s), Math.ceil(1.2 * s), Math.ceil(2.1 * s));
       }
     }
     if (equippedHeroArmorPieces.chest) {
-      // Multi-layered pectoral cuirass + central reactor gem + oblique guard slats
+      // Prestigious Sculpted Cuirass with Engraved Royal Emblem, Pectoral Plates & Pulsing Star Core
       ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(startX + 4.1 * s), Math.round(startY + 8.7 * s), Math.ceil(9.8 * s), Math.ceil(6.2 * s));
+      ctx.fillRect(Math.round(startX + 3.9 * s), Math.round(startY + 8.6 * s), Math.ceil(10.2 * s), Math.ceil(6.5 * s));
       ctx.fillStyle = armDark;
-      ctx.fillRect(Math.round(startX + 4.7 * s), Math.round(startY + 9.2 * s), Math.ceil(8.6 * s), Math.ceil(5.2 * s));
+      ctx.fillRect(Math.round(startX + 4.5 * s), Math.round(startY + 9.1 * s), Math.ceil(9.0 * s), Math.ceil(5.5 * s));
       ctx.fillStyle = armMain;
-      ctx.fillRect(Math.round(startX + 5.3 * s), Math.round(startY + 9.6 * s), Math.ceil(7.4 * s), Math.ceil(3.3 * s));
-      // Pectoral ridge highlights + oblique rib slats
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 5.6 * s), Math.round(startY + 9.7 * s), Math.ceil(2.4 * s), Math.max(1, Math.ceil(0.45 * s)));
-      ctx.fillRect(Math.round(startX + 10.0 * s), Math.round(startY + 9.7 * s), Math.ceil(2.4 * s), Math.max(1, Math.ceil(0.45 * s)));
+      ctx.fillRect(Math.round(startX + 5.1 * s), Math.round(startY + 9.5 * s), Math.ceil(7.8 * s), Math.ceil(3.5 * s));
+      // Engraved royal chevron trim & specular pectoral highlights
       ctx.fillStyle = armTrim;
-      ctx.fillRect(Math.round(startX + 4.9 * s), Math.round(startY + 13.0 * s), Math.ceil(8.2 * s), Math.ceil(1.1 * s));
-      // Central core emblem diamond
-      ctx.fillStyle = outline;
-      ctx.fillRect(Math.round(startX + 7.7 * s), Math.round(startY + 10.1 * s), Math.ceil(2.6 * s), Math.ceil(2.5 * s));
-      ctx.fillStyle = armGlow;
-      ctx.fillRect(Math.round(startX + 8.1 * s), Math.round(startY + 10.5 * s), Math.ceil(1.8 * s), Math.ceil(1.7 * s));
+      ctx.fillRect(Math.round(startX + 4.6 * s), Math.round(startY + 9.1 * s), Math.ceil(8.8 * s), Math.max(1, Math.ceil(0.65 * s)));
+      ctx.fillRect(Math.round(startX + 4.6 * s), Math.round(startY + 13.0 * s), Math.ceil(8.8 * s), Math.ceil(1.25 * s));
+      // Diagonal pixel emblem bars ("V" royal sigil across chest!)
+      ctx.fillStyle = armTrim;
+      ctx.fillRect(Math.round(startX + 5.5 * s), Math.round(startY + 10.6 * s), Math.ceil(1.6 * s), Math.max(1, Math.ceil(0.6 * s)));
+      ctx.fillRect(Math.round(startX + 10.9 * s), Math.round(startY + 10.6 * s), Math.ceil(1.6 * s), Math.max(1, Math.ceil(0.6 * s)));
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(Math.round(startX + 8.3 * s), Math.round(startY + 10.7 * s), Math.max(1, Math.ceil(0.65 * s)), Math.max(1, Math.ceil(0.65 * s)));
+      ctx.fillRect(Math.round(startX + 5.4 * s), Math.round(startY + 9.7 * s), Math.ceil(2.5 * s), Math.max(1, Math.ceil(0.48 * s)));
+      ctx.fillRect(Math.round(startX + 10.1 * s), Math.round(startY + 9.7 * s), Math.ceil(2.5 * s), Math.max(1, Math.ceil(0.48 * s)));
+      // Central Sovereign Diamond Reactor Core (pulses with light!)
+      ctx.fillStyle = outline;
+      ctx.fillRect(Math.round(startX + 7.4 * s), Math.round(startY + 9.9 * s), Math.ceil(3.2 * s), Math.ceil(3.0 * s));
+      ctx.fillStyle = armTrim;
+      ctx.fillRect(Math.round(startX + 7.75 * s), Math.round(startY + 10.25 * s), Math.ceil(2.5 * s), Math.ceil(2.3 * s));
+      ctx.fillStyle = armGlow;
+      ctx.fillRect(Math.round(startX + 8.1 * s), Math.round(startY + 10.6 * s), Math.ceil(1.8 * s), Math.ceil(1.6 * s));
+      ctx.fillStyle = Math.sin(animTime * 6) > 0 ? '#ffffff' : '#fff3bf';
+      ctx.fillRect(Math.round(startX + 8.45 * s), Math.round(startY + 10.85 * s), Math.max(1, Math.ceil(0.75 * s)), Math.max(1, Math.ceil(0.75 * s)));
     }
     if (equippedHeroArmorPieces.gauntlets) {
       for (const side of [-1, 1]) {
-        const gx = side < 0 ? startX + 0.2 * s : startX + 14.5 * s;
-        const gy = startY + 11.2 * s;
+        const gx = side < 0 ? startX + 0.0 * s : startX + 14.3 * s;
+        const gy = startY + 11.0 * s;
         ctx.fillStyle = outline;
-        ctx.fillRect(Math.round(gx), Math.round(gy), Math.ceil(3.3 * s), Math.ceil(3.7 * s));
+        ctx.fillRect(Math.round(gx), Math.round(gy), Math.ceil(3.7 * s), Math.ceil(4.0 * s));
         ctx.fillStyle = armDark;
-        ctx.fillRect(Math.round(gx + 0.4 * s), Math.round(gy + 0.4 * s), Math.ceil(2.5 * s), Math.ceil(2.9 * s));
+        ctx.fillRect(Math.round(gx + 0.4 * s), Math.round(gy + 0.4 * s), Math.ceil(2.9 * s), Math.ceil(3.2 * s));
         ctx.fillStyle = armMain;
-        ctx.fillRect(Math.round(gx + 0.5 * s), Math.round(gy + 0.5 * s), Math.ceil(2.3 * s), Math.ceil(1.8 * s));
+        ctx.fillRect(Math.round(gx + 0.55 * s), Math.round(gy + 0.55 * s), Math.ceil(2.6 * s), Math.ceil(1.9 * s));
         ctx.fillStyle = armTrim;
-        ctx.fillRect(Math.round(gx + 0.4 * s), Math.round(gy + 0.4 * s), Math.ceil(2.5 * s), Math.ceil(0.75 * s));
-        // Knuckle spike stud + steel highlight
+        ctx.fillRect(Math.round(gx + 0.4 * s), Math.round(gy + 0.4 * s), Math.ceil(2.9 * s), Math.ceil(0.8 * s));
+        // Knuckle spikes & glowing rune stud
+        ctx.fillStyle = armGlow;
+        ctx.fillRect(Math.round(gx + 1.35 * s), Math.round(gy + 1.3 * s), Math.max(1, Math.ceil(0.95 * s)), Math.max(1, Math.ceil(0.95 * s)));
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(gx + 0.8 * s), Math.round(gy + 2.3 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.55 * s)));
-        ctx.fillRect(Math.round(gx + 1.8 * s), Math.round(gy + 2.3 * s), Math.max(1, Math.ceil(0.6 * s)), Math.max(1, Math.ceil(0.55 * s)));
+        ctx.fillRect(Math.round(gx + 0.75 * s), Math.round(gy + 2.55 * s), Math.max(1, Math.ceil(0.65 * s)), Math.max(1, Math.ceil(0.55 * s)));
+        ctx.fillRect(Math.round(gx + 2.05 * s), Math.round(gy + 2.55 * s), Math.max(1, Math.ceil(0.65 * s)), Math.max(1, Math.ceil(0.55 * s)));
       }
     }
     if (equippedHeroArmorPieces.greaves && !inVehicle) {
-      for (const lx of [startX + 3.3 * s, startX + 10.1 * s]) {
+      for (const lx of [startX + 3.1 * s, startX + 10.0 * s]) {
         ctx.fillStyle = outline;
-        ctx.fillRect(Math.round(lx), Math.round(startY + 16.8 * s), Math.ceil(4.6 * s), Math.ceil(4.8 * s));
+        ctx.fillRect(Math.round(lx), Math.round(startY + 16.6 * s), Math.ceil(4.9 * s), Math.ceil(5.1 * s));
         ctx.fillStyle = armDark;
-        ctx.fillRect(Math.round(lx + 0.45 * s), Math.round(startY + 17.2 * s), Math.ceil(3.7 * s), Math.ceil(4.0 * s));
-        // Sculpted knee-cop plate & shin specular ridge
+        ctx.fillRect(Math.round(lx + 0.45 * s), Math.round(startY + 17.0 * s), Math.ceil(4.0 * s), Math.ceil(4.3 * s));
+        // Sculpted lion knee-cop plate & gold-trimmed shin guard
         ctx.fillStyle = armMain;
-        ctx.fillRect(Math.round(lx + 0.7 * s), Math.round(startY + 17.5 * s), Math.ceil(3.2 * s), Math.ceil(1.8 * s));
+        ctx.fillRect(Math.round(lx + 0.65 * s), Math.round(startY + 17.3 * s), Math.ceil(3.6 * s), Math.ceil(2.0 * s));
         ctx.fillStyle = armTrim;
-        ctx.fillRect(Math.round(lx + 0.6 * s), Math.round(startY + 18.4 * s), Math.ceil(3.4 * s), Math.ceil(0.85 * s));
+        ctx.fillRect(Math.round(lx + 0.55 * s), Math.round(startY + 18.4 * s), Math.ceil(3.8 * s), Math.ceil(0.95 * s));
+        ctx.fillRect(Math.round(lx + 0.55 * s), Math.round(startY + 20.4 * s), Math.ceil(3.8 * s), Math.max(1, Math.ceil(0.65 * s)));
+        // Knee crystal & bright specular steel streak
+        ctx.fillStyle = armGlow;
+        ctx.fillRect(Math.round(lx + 1.9 * s), Math.round(startY + 17.2 * s), Math.ceil(1.1 * s), Math.ceil(1.0 * s));
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(lx + 1.3 * s), Math.round(startY + 17.6 * s), Math.ceil(1.4 * s), Math.max(1, Math.ceil(0.55 * s)));
+        ctx.fillRect(Math.round(lx + 1.2 * s), Math.round(startY + 17.45 * s), Math.ceil(1.6 * s), Math.max(1, Math.ceil(0.55 * s)));
       }
     }
   }
@@ -6938,9 +7612,9 @@ export function drawShieldSprite(
   const shieldPal = buildHiResPalette(basePalette, outline);
   const bw = rows[0].length;
   const bh = rows.length;
-  const ps = s * 0.232;
-  const startX = -Math.floor((bw * 5 * ps) / 2);
-  const startY = -Math.floor((bh * 5 * ps) / 2);
+  const ps = (s * 1.16) / GEAR_RES_SCALE;
+  const startX = -Math.floor((bw * GEAR_RES_SCALE * ps) / 2);
+  const startY = -Math.floor((bh * GEAR_RES_SCALE * ps) / 2);
 
   ctx.save();
   ctx.translate(Math.round(cx), Math.round(cy));
@@ -7440,6 +8114,22 @@ const BIOME_OUTFIT_PALETTES: Record<BiomeId, Record<string, string>> = {
     Y: '#ffd43b',
     F: '#ff5722',
   },
+  forest: {
+    D: '#14311c',
+    d: '#0b1e10',
+    S: '#1d4628',
+    T: '#23532f',
+    P: '#2b8a3e',
+    M: '#40c057',
+    G: '#37b24d',
+    R: '#69db7c',
+    v: '#51cf66',
+    C: '#b2f2bb',
+    L: '#8ce99a',
+    O: '#74b816',
+    Y: '#ffe066',
+    F: '#2f9e44',
+  },
   ice: {
     D: '#143452',
     d: '#0b1f33',
@@ -7513,7 +8203,7 @@ function compileHiResEnemyGrid(rows: string[]): CompiledHiResSprite {
 
   const bh = rows.length;
   const bw = rows[0].length;
-  const scale = 4; // 4x Quad-Res Monsters!
+  const scale = 7; // 7x Hepta-Res Ultra-Detailed Monsters!
   const hw = bw * scale;
   const hh = bh * scale;
   const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
@@ -7543,25 +8233,25 @@ function compileHiResEnemyGrid(rows: string[]): CompiledHiResSprite {
           grid[rr + 1][cc] = '.';
         }
         if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
-          grid[rr][cc + 3] = '.';
-          grid[rr][cc + 2] = '.';
-          grid[rr + 1][cc + 3] = '.';
+          grid[rr][cc + scale - 1] = '.';
+          grid[rr][cc + scale - 2] = '.';
+          grid[rr + 1][cc + scale - 1] = '.';
         }
         if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
-          grid[rr + 3][cc] = '.';
-          grid[rr + 3][cc + 1] = '.';
-          grid[rr + 2][cc] = '.';
+          grid[rr + scale - 1][cc] = '.';
+          grid[rr + scale - 1][cc + 1] = '.';
+          grid[rr + scale - 2][cc] = '.';
         }
         if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
-          grid[rr + 3][cc + 3] = '.';
-          grid[rr + 3][cc + 2] = '.';
-          grid[rr + 2][cc + 3] = '.';
+          grid[rr + scale - 1][cc + scale - 1] = '.';
+          grid[rr + scale - 1][cc + scale - 2] = '.';
+          grid[rr + scale - 2][cc + scale - 1] = '.';
         }
       } else {
         if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
-        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + 3] = 'B';
-        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + 3][cc] = 'B';
-        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + 3][cc + 3] = 'B';
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + scale - 1] = 'B';
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + scale - 1][cc] = 'B';
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + scale - 1][cc + scale - 1] = 'B';
       }
     }
   }
@@ -7631,9 +8321,9 @@ function drawPixelGrid(
   const h = rows.length;
   const w = rows[0].length;
   const compiled = compileHiResEnemyGrid(rows);
-  const ps = s / 4;
-  const startX = -Math.floor((w * 4 * ps) / 2);
-  const startY = -Math.floor((h * 4 * ps) / 2);
+  const ps = s / 7;
+  const startX = -Math.floor((w * 7 * ps) / 2);
+  const startY = -Math.floor((h * 7 * ps) / 2);
   const biomeTheme = biomeId ? BIOME_OUTFIT_PALETTES[biomeId] : null;
   const mergedMap: Record<string, string> = biomeTheme ? { ...colorMap, ...biomeTheme } : colorMap;
   const outline = mergedMap.B || '#0b0d0c';
@@ -7710,7 +8400,70 @@ export function drawEnemySprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, e
   ctx.translate(Math.round(e.x), Math.round(e.y + bob));
   if (e.facingX < 0) ctx.scale(-1, 1);
 
-  if (e.archetype === 'zombie') {
+  if (e.archetype === 'forest_treant') {
+    const rows = [
+      '..BBGGLLLLGGBB..',
+      '.BGGGGLLLLGGGGB.',
+      '..BBWWBBBBWWBB..',
+      '..BWWKWWKKWWWB..',
+      '.BBWWWWWWWWWWBB.',
+      'BGGWWWEWWWEWWGGB',
+      '..BWWWWWWWWWWB..',
+      '..BWWDDDDDDWWB..',
+      frameB ? '.BWW.BWWWWB.WWB.' : '..B..BWWWWB..B..',
+      '..B..BWWWWB..B..',
+      frameB ? '.BWWB..BB..BWWB.' : '..BWWBBBBWWB....',
+    ];
+    pxGrid(ctx, rows, { B: '#0b0d0c', G: '#2b8a3e', L: '#69db7c', W: '#5c3a21', D: '#3d2412', E: '#ffe066', K: '#1b4332' }, s * 1.12, flash, frosted);
+  } else if (e.archetype === 'moss_goblin') {
+    const rows = [
+      '...BBBB..BBBB...',
+      '..BGGGGGGGGGB...',
+      '.BGGEEGGGGEEGB..',
+      '..BGGGGWWWWGB...',
+      '...BDDDDDDDDB...',
+      '..BGGDDDDDDGGB..',
+      frameB ? '.BGG.BDDDDDB.GB.' : '..B..BDDDDDB..B.',
+      '.....BKKBBKKB...',
+      frameB ? '....BKKB..BKKB..' : '.....BBB..BBB...',
+    ];
+    pxGrid(ctx, rows, { B: '#0b0d0c', G: '#40c057', E: '#ff6b6b', W: '#f8f9fa', D: '#2b8a3e', K: '#4a2c16' }, s * 0.96, flash, frosted);
+  } else if (e.archetype === 'thorn_spider') {
+    const rows = [
+      'B..BBBBBBBBBB..B',
+      '.BBPPPPPPPPPPBB.',
+      '..BPPPEEEEPPPB..',
+      'BBBPGGGGGGGGPBBB',
+      frameB ? 'B..BPPPPPPPPB..B' : '.B.BPPPPPPPPB.B.',
+      'B...B..BB..B...B',
+    ];
+    pxGrid(ctx, rows, { B: '#0b0d0c', P: '#1b4332', G: '#74c69d', E: '#ff2a4b' }, s * 1.05, flash, frosted);
+  } else if (e.archetype === 'bark_archer') {
+    const rows = [
+      '....BGGGGGGGB...',
+      '...BGGWWWWWGGB..',
+      '...BWEEWWEEWBB..',
+      '...BWWWWWWWWB...',
+      '..BBGGGGGGGGGBB.',
+      '.BWGGDDGGDDGGWWB',
+      '...BDDDDDDDDB...',
+      frameB ? '..BKKB....BKKB..' : '...BKKBBBBKKB...',
+    ];
+    pxGrid(ctx, rows, { B: '#0b0d0c', G: '#2f9e44', W: '#6c4223', E: '#a9e34b', D: '#1b4332', K: '#3d2412' }, s * 1.02, flash, frosted);
+  } else if (e.archetype === 'spore_mushroom') {
+    const rows = [
+      '..BBBBBBBBBBBB..',
+      '.BRRWWWRRWWWRRB.',
+      'BRRRRRRRRRRRRRRB',
+      'BRRWRRRRRRRRWRRB',
+      '.BBBBBBBBBBBBBB.',
+      '...BYYYYYYYYB...',
+      '...BYEEYYEEYB...',
+      '...BYYYYYYYYB...',
+      frameB ? '..BYYB....BYYB..' : '...BYYBBBBYYB...',
+    ];
+    pxGrid(ctx, rows, { B: '#0b0d0c', R: '#862e9c', W: '#e599f7', Y: '#d8f5a2', E: '#ff2a4b' }, s * 1.02, flash, frosted);
+  } else if (e.archetype === 'zombie') {
     const rows = [
       '.....BBBBBB.....',
       '....BPPvvPPB....',
@@ -8524,11 +9277,11 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     const compiled = compileHiResGearGrid(key, rows, 'boss', variant);
     const outline = colorMap.B || '#0b0d0c';
     const pal = buildHiResPalette(colorMap, outline);
-    const ps = bossScale * 0.2;
+    const ps = bossScale / GEAR_RES_SCALE;
     const bw = rows[0].length;
     const bh = rows.length;
-    const startX = -Math.floor((bw * 5 * ps) / 2);
-    const startY = -Math.floor((bh * 5 * ps) / 2);
+    const startX = -Math.floor((bw * GEAR_RES_SCALE * ps) / 2);
+    const startY = -Math.floor((bh * GEAR_RES_SCALE * ps) / 2);
 
     if (flash) {
       drawHiResWhiteFlash(ctx, compiled, startX, startY, ps);
@@ -8563,6 +9316,11 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     mech_annihilator: 'rgba(255, 146, 43, 0.64)',
     fallen_celestial: 'rgba(229, 153, 247, 0.68)',
     chronos_reaper: 'rgba(56, 217, 169, 0.68)',
+    forest_ancient_king: 'rgba(64, 192, 87, 0.72)',
+    iron_juggernaut: 'rgba(173, 181, 189, 0.72)',
+    solar_seraph: 'rgba(255, 212, 59, 0.78)',
+    plague_monarch: 'rgba(169, 227, 75, 0.72)',
+    void_leviathan: 'rgba(168, 85, 247, 0.76)',
   };
   const biomeAuraOverride: Record<BiomeId, string> = {
     inferno: 'rgba(255, 77, 0, 0.65)',
@@ -8570,6 +9328,7 @@ function drawBossSprite(ctx: CanvasRenderingContext2D, e: EnemyEntity, elapsed: 
     ocean: 'rgba(56, 217, 169, 0.65)',
     desert: 'rgba(255, 212, 59, 0.65)',
     abyss_sanctum: 'rgba(177, 92, 255, 0.72)',
+    forest: 'rgba(64, 192, 87, 0.68)',
   };
 
   ctx.save();
@@ -10541,10 +11300,16 @@ export function drawVehicleArmorPlatesOverlay(
   if (!isVert && facingX < 0) ctx.scale(-1, 1);
 
   const drawRivets = (x: number, y: number, w: number, h: number, count: number) => {
-    ctx.fillStyle = '#fff9db';
+    const rSz = Math.max(2, Math.round(s * 0.44));
     for (let i = 0; i < count; i++) {
-      const rx = x + ((i + 0.5) / count) * w;
-      ctx.fillRect(Math.round(rx - 1), Math.round(y + h * 0.5 - 1), Math.max(2, Math.round(s * 0.4)), Math.max(2, Math.round(s * 0.4)));
+      const rx = Math.round(x + ((i + 0.5) / count) * w);
+      const ry = Math.round(y + h * 0.5 - rSz * 0.5);
+      ctx.fillStyle = outline;
+      ctx.fillRect(rx - 1, ry - 1, rSz + 2, rSz + 2);
+      ctx.fillStyle = '#adb5bd';
+      ctx.fillRect(rx, ry, rSz, rSz);
+      ctx.fillStyle = '#fff9db';
+      ctx.fillRect(rx, ry, Math.max(1, Math.floor(rSz * 0.55)), Math.max(1, Math.floor(rSz * 0.55)));
     }
   };
 

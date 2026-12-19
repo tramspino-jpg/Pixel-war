@@ -151,13 +151,13 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 1,
     chapterLabel: 'Hồi I · Bình Minh Cuối Trước Cơn Bão',
     title: 'Lời Thề Dưới Năm Thánh Ấn',
-    subtitle: 'Ngày mà hòa bình tưởng chừng kéo dài mãi mãi... cho tới khoảnh khắc đồng hồ ngừng quay',
+    subtitle: 'Ngày mà hòa bình tưởng chừng kéo dài mãi mãi — cho tới đêm bầu trời nứt vỡ',
     layout: 'manga-quad',
     accentColor: '#ffd43b',
     cueSound: 'divine',
     secretNote: {
-      title: 'Bút Ký Cổ Đại · Năm Thứ 0',
-      detail: 'Năm Thánh Ấn được rèn từ năm giọt máu của các vị thần khai thiên — mỗi ấn giam giữ một tầng sâu Địa Ngục. Không ai ngờ thứ đầu tiên làm rạn ấn lại là bàn tay của chính người bảo vệ.',
+      title: 'Ghi Chép Cổ · Năm Thứ 0',
+      detail: 'Năm Thánh Ấn được tạo ra để khóa chặt năm tầng sâu Địa Ngục. Không ai ngờ thứ đầu tiên làm nứt ấn lại chính là bàn tay của người bảo vệ.',
     },
     panels: [
       {
@@ -170,7 +170,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
         bubbles: [
           {
             speaker: 'Paladin (Lính Gác Trẻ)',
-            text: 'Chà, ca trực thứ 400 không có nổi một con slime! Chắc kiếp này bọn mình thất nghiệp mất.',
+            text: 'Bốn trăm ca trực trôi qua trong tĩnh lặng. Cầu mong Năm Thánh Ấn mãi vững bền để kinh đô không bao giờ chứng kiến chiến tranh.',
             position: 'top-left',
             tone: 'hero',
           },
@@ -188,24 +188,24 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p1_2',
-        sceneTag: 'SÂN TẬP HOÀNG GIA · SỰ CỐ NHO NHỎ',
-        caption: 'Để chứng minh "phép thuật cổ đại vẫn bén lắm", chàng pháp sư tập sự Wizard vung trượng... đốt trụi luôn nồi cháo sáng của Warrior.',
-        sfx: 'PHỤT! XÈO!',
+        sceneTag: 'SÂN TẬP HOÀNG GIA · CỘNG HƯỞNG BẤT THƯỜNG',
+        caption: 'Trong buổi diễn tập trấn giữ kinh thành, pháp sư trẻ Wizard bất ngờ cảm nhận dòng ma lực cổ đại dao động dữ dội — ngọn lửa lam bùng lên nứt toác mặt đá cẩm thạch.',
+        sfx: 'VÚTTT! ĐOÀNG!',
         sfxColor: '#ff922b',
         sfxSound: 'explosion',
         tilt: 'right',
         bubbles: [
           {
             speaker: 'Warrior',
-            text: 'Ê WIZARD! Bữa sáng của ta mới hầm 3 tiếng đó!!',
+            text: 'Wizard! Dừng lại ngay — trận pháp hộ thành đang mất kiểm soát!',
             position: 'top-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
           {
             speaker: 'Wizard',
-            text: 'Khụ... tại gió thổi lệch tọa độ phép thuật thôi mà!',
+            text: 'Không phải do ta... có thứ gì đó bên dưới lòng đất đang hút cạn ma lực!',
             position: 'bottom-left',
-            tone: 'comedy',
+            tone: 'mystery',
           },
         ],
         scene: {
@@ -221,14 +221,14 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p1_3',
         sceneTag: 'TẦNG SÂU THE NETHER CORE',
-        caption: 'Họ không biết rằng, mười vạn dặm dưới chân họ, Ma Vương Overlord vừa mở trừng đôi mắt đỏ rực sau một thiên niên kỷ im lìm.',
+        caption: 'Họ không biết rằng ngay dưới chân mình, Ma Vương Overlord đã mở đôi mắt đỏ rực sau hàng nghìn năm ngủ yên.',
         sfx: 'THÌNH THỊCH...',
         sfxColor: '#ff2a4b',
         sfxSound: 'roar',
         bubbles: [
           {
             speaker: 'Ma Vương Overlord',
-            text: 'Cứ cười nốt hôm nay đi lũ phàm nhân... Chỉ còn 3 giây nữa thôi.',
+            text: 'Tận hưởng chút ánh sáng cuối cùng đi, lũ phàm nhân... Giờ phán xét đã điểm.',
             position: 'bottom-right',
             tone: 'dark',
           },
@@ -288,7 +288,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
         bubbles: [
           {
             speaker: 'Hoàng Đế Hư Không',
-            text: 'Hít hà đi lũ sâu bọ... Đây là mùi vị của sự tuyệt chủng!',
+            text: 'Bầu trời của các ngươi đã vỡ rồi... Từ giờ vùng đất này sẽ thuộc về bóng tối!',
             position: 'top-right',
             tone: 'dark',
           },
@@ -347,7 +347,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p2_4',
         sceneTag: 'TÀN TÍCH HOÀNG THÀNH',
-        caption: 'Nồi cháo sáng nay vừa đổ, chỉ vài giờ sau cả quảng trường đã biến thành nghĩa địa. Warrior nhặt thanh kiếm gãy lên giữa màn mưa tro.',
+        caption: 'Chỉ vài giờ sau đêm định mệnh, cả quảng trường hoàng gia chìm trong biển tro tàn. Warrior siết chặt thanh kiếm gãy giữa màn mưa đen.',
         sfx: 'TÍCH... TÍCH...',
         sfxColor: '#94a3b8',
         scene: {
@@ -389,7 +389,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 3,
     chapterLabel: 'Hồi I · Bình Minh Cuối Trước Cơn Bão',
     title: 'Thủy Triều Mười Hai Chủng Tộc Quỷ',
-    subtitle: 'Trận càn quét đầu tiên ngoài ngoại ô — vừa kinh hoàng vừa... rối loạn đội hình',
+    subtitle: 'Cuộc càn quét đầu tiên ngoài ngoại ô — khi bóng tối tràn ngập mọi ngả đường',
     layout: 'story-five',
     accentColor: '#a9e34b',
     cueSound: 'roar',
@@ -414,23 +414,23 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p3_2',
-        sceneTag: 'TAI NẠN NGHỀ NGHIỆP CỦA LŨ QUÁI',
-        caption: 'Trong lúc bầy quái gầm rú đầy uy nghiêm, tên Goblin Bomber mắt cận lại ném nhầm thùng thuốc nổ trúng ngay đầu... đội bạn Khô Lâu.',
-        sfx: 'BỤP!! Á Á Á!!',
+        sceneTag: 'MƯA BOM & ĐỢT CÔNG PHÁ ĐẦU TIÊN',
+        caption: 'Giữa tiếng gầm xé đêm, bầy Goblin Bomber điên cuồng ném hàng loạt thùng thuốc nổ mở đường, ép đội tiên phong của lũ Khô Lâu lao xuyên qua làn lửa tiến thẳng về đoàn xe!',
+        sfx: 'ĐÙNGGG!!',
         sfxColor: '#ffd43b',
         sfxSound: 'explosion',
         bubbles: [
           {
             speaker: 'Skeleton Knight',
-            text: 'ĐỒ MÙ MẮT! Xe người ta ở bên TRÁI cơ mà!!',
+            text: 'Khóa chặt tuyến rút lui của chúng! Không để kẻ nào thoát khỏi vòng vây!',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'dark',
           },
           {
             speaker: 'Goblin Bomber',
-            text: 'Ớ... xin lỗi đại ca, thùng này trơn quá!!',
+            text: 'Tiêu diệt hết đội xe hộ tống! Nổ tung cánh cổng phía trước!',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'dark',
           },
         ],
         scene: {
@@ -446,7 +446,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p3_3',
         sceneTag: 'HIỂM HỌA THỰC SỰ XUẤT HIỆN',
-        caption: 'Tiếng cười tắt ngấm ngay tức khắc khi Cự Thần Đá và Băng Hồn Lãnh Nguyệt bước ra khỏi sương mù, ném tảng đá nghiền nát chiếc xe hộ tống số 2!',
+        caption: 'Bóng đêm càng trở nên đặc quánh khi Cự Thần Đá và Băng Hồn Lãnh Nguyệt bước ra khỏi sương mù, ném tảng đá nghiền nát chiếc xe hộ tống số 2!',
         sfx: 'RẦMMMMMM!!',
         sfxColor: '#74c0fc',
         sfxSound: 'thunder',
@@ -466,16 +466,18 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
         id: 'p3_4',
         sceneTag: 'PHÁO ĐÀI BẮC · ĐOÀN TỊ NẠN',
         caption: 'Dòng người tị nạn kẹt cứng trước cổng Pháo Đài Bắc. Nếu không có ai đứng lại chặn đường mười phút, toàn bộ trẻ em và người già sẽ bị xé xác.',
-        sfx: 'HÃY CHẠY ĐI!!',
+        sfx: 'CHẶN LẠI!!',
         sfxColor: '#ff6b6b',
+        sfxSound: 'roar',
         scene: {
           backdrop: 'citadel',
           accentColor: '#ff6b6b',
           rain: true,
           ashSnow: true,
+          heroes: [{ id: 'warrior', xPct: 0.46, yPct: 0.64, dir: 'right', scale: 2.7 }],
           enemies: [
-            { archetype: 'brute', xPct: 0.74, yPct: 0.64, facingX: -1 },
-            { archetype: 'necromancer_mob', xPct: 0.28, yPct: 0.56, facingX: 1 },
+            { archetype: 'brute', xPct: 0.78, yPct: 0.64, facingX: -1 },
+            { archetype: 'necromancer_mob', xPct: 0.22, yPct: 0.56, facingX: 1 },
           ],
         },
       },
@@ -504,9 +506,9 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 04 ===
   {
     pageNumber: 4,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Warrior · Bảy Ngày Đêm Ở Cổng Bắc',
-    subtitle: 'Người đàn ông cười khi áo giáp nứt toác — và khóc lần duy nhất khi cánh cổng sập xuống',
+    subtitle: 'Người chiến binh đứng vững khi áo giáp nứt toác — và thề không bao giờ để đồng đội ngã xuống vô ích',
     layout: 'manga-quad',
     accentColor: '#ff922b',
     cueSound: 'slash',
@@ -514,16 +516,16 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p4_1',
         sceneTag: 'NGÀY THỨ 4 · DƯỚI MƯA TÊN',
-        caption: '10 phút kéo dài thành 7 ngày đêm. Khi bầy quái vây kín chân tường, Warrior vẫn cố pha trò để đám lính trẻ khỏi run sợ.',
+        caption: '10 phút kéo dài thành 7 ngày đêm sinh tử. Khi bầy quái vây kín chân tường, Warrior vẫn đứng mũi chịu sào để giữ vững tinh thần cho toàn bộ hàng phòng thủ.',
         sfx: 'KENGGGG!!',
         sfxColor: '#ffd43b',
         sfxSound: 'slash',
         bubbles: [
           {
             speaker: 'Warrior',
-            text: 'Này lũ quỷ! Đánh nhẹ tay thôi — tiền sửa bộ giáp này đắt hơn lương cả năm của ta đó!',
+            text: 'Bước qua xác ta trước khi dám chạm vào một người dân nào sau cánh cổng này!',
             position: 'top-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -538,13 +540,14 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p4_2',
         sceneTag: 'NGÀY THỨ 7 · KHI KHIÊN VỠ VỤN',
-        caption: 'Đến đêm thứ 7, cánh tay trái của Warrior tê dại, thanh kiếm sứt mẻ. Đội Phó Kael bất ngờ lao ngược từ cổng thành ra giữa vòng vây!',
+        caption: 'Đến đêm thứ 7, tay trái Warrior tê dại và kiếm đã sứt mẻ. Đội phó Kael lao ra chắn ngay trước mặt anh trước đợt tấn công của quái khổng lồ!',
         sfx: 'CHẮN!!',
         sfxColor: '#74c0fc',
+        sfxSound: 'slash',
         bubbles: [
           {
             speaker: 'Đội Phó Kael',
-            text: 'Đồ ngốc! Cậu tưởng cậu có quyền làm anh hùng một mình sao?!',
+            text: 'Ta không để cậu đứng một mình đâu! Cùng giữ lấy cánh cổng này!',
             position: 'top-left',
             tone: 'hero',
           },
@@ -553,21 +556,22 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'citadel',
           accentColor: '#74c0fc',
           embers: true,
-          heroes: [{ id: 'warrior', xPct: 0.48, yPct: 0.64, dir: 'left', scale: 3.0, stars: 4 }],
-          shields: [{ id: 'steel_tower', xPct: 0.72, yPct: 0.62, scale: 2.3 }],
+          heroes: [{ id: 'warrior', xPct: 0.34, yPct: 0.64, dir: 'right', scale: 2.9, stars: 4 }],
+          shields: [{ id: 'steel_tower', xPct: 0.56, yPct: 0.62, scale: 2.2 }],
+          enemies: [{ archetype: 'brute', xPct: 0.8, yPct: 0.64, facingX: -1, scale: 0.95 }],
         },
       },
       {
         id: 'p4_3',
         sceneTag: 'KHOẢNH KHẮC VĨNH BIỆT',
-        caption: 'Trước khi quả cầu lửa của Overlord kịp nổ, Kael đẩy mạnh Warrior lùi vào bên trong khe cửa sắt — rồi tự tay giật đứt cần gạt khóa cổng từ BÊN NGOÀI.',
+        caption: 'Ngay trước khi quả cầu lửa của Overlord nổ tung, Kael đẩy Warrior vào sau cánh cửa sắt rồi khóa cổng từ bên ngoài để cứu bạn mình.',
         sfx: 'RẦMMMM... CẠCH!',
         sfxColor: '#ff4d6d',
         sfxSound: 'explosion',
         bubbles: [
           {
-            speaker: 'Đội Phó Kael (Mỉm Cười)',
-            text: 'Bữa cháo sáng... nợ cậu lần sau nhé, chiến hữu. Sống tiếp thay phần tớ...',
+            speaker: 'Đội Phó Kael (Kiêu Hãnh)',
+            text: 'Cánh cổng này ta giữ... Cậu phải sống tiếp để bảo vệ tất cả mọi người, chiến hữu.',
             position: 'bottom-left',
             tone: 'dark',
           },
@@ -578,20 +582,22 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           rain: true,
           embers: true,
           ashSnow: true,
-          heroes: [{ id: 'warrior', xPct: 0.28, yPct: 0.66, dir: 'right', scale: 2.7 }],
+          energyBeam: true,
+          heroes: [{ id: 'warrior', xPct: 0.24, yPct: 0.66, dir: 'right', scale: 2.7 }],
+          enemies: [{ archetype: 'boss', bossVariant: 'overlord', xPct: 0.74, yPct: 0.56, facingX: -1, scale: 0.78 }],
         },
       },
       {
         id: 'p4_4',
         sceneTag: 'CUỒNG NỘ TRẢM [Q] THỨC TỈNH',
-        caption: 'Tiếng gầm xé trời của Warrior đánh thức huyết mạch Cuồng Nộ Trảm. Anh lao qua bức tường, một nhát kiếm chẻ đôi cả sư đoàn quái trước cổng!',
+        caption: 'Tiếng hét đau đớn của Warrior đánh thức chiêu Cuồng Nộ Trảm. Anh lao vút ra, một nhát kiếm chẻ đôi cả bầy quái đang chặn trước cổng!',
         sfx: 'XOẸTTTTTTTT!!',
         sfxColor: '#ffd43b',
         sfxSound: 'slash',
         bubbles: [
           {
             speaker: 'Warrior',
-            text: 'KHÔNG MỘT AI ĐƯỢC PHÉP CHẾT TRƯỚC MẶT TA NỮA!!',
+            text: 'KHÔNG MỘT AI ĐƯỢC PHÉP NGÃ XUỐNG TRƯỚC MẶT TA NỮA!!',
             position: 'top-left',
             tone: 'hero',
           },
@@ -601,8 +607,11 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#ffd43b',
           slashArcs: true,
           speedLines: true,
-          heroes: [{ id: 'warrior', xPct: 0.45, yPct: 0.62, dir: 'right', scale: 3.4, stars: 5 }],
-          guns: [{ id: 'pistol_silver', xPct: 0.78, yPct: 0.6, scale: 2.2 }],
+          heroes: [{ id: 'warrior', xPct: 0.36, yPct: 0.62, dir: 'right', scale: 3.2, stars: 5 }],
+          enemies: [
+            { archetype: 'skeleton_knight', xPct: 0.66, yPct: 0.62, facingX: -1 },
+            { archetype: 'zombie', xPct: 0.84, yPct: 0.66, facingX: -1 },
+          ],
         },
       },
     ],
@@ -611,7 +620,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 05 ===
   {
     pageNumber: 5,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Ranger · Mầm Xanh Giữa Rừng Tro Tàn',
     subtitle: 'Từ đống tro tàn quê hương, mũi tên phong linh tìm thấy người đồng hành đầu tiên',
     layout: 'story-five',
@@ -621,7 +630,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p5_1',
         sceneTag: 'TÀN TÍCH RỪNG EMERALD',
-        caption: 'Rời Pháo Đài Bắc đi tìm viện binh, Warrior bước vào khu rừng Emerald cháy đen — nơi Ranger đang quỳ lặng lẽ bên chiếc khăn choàng rách của em gái.',
+        caption: 'Rời Pháo Đài Bắc để tìm thêm người giúp, Warrior đi vào khu rừng Emerald cháy đen — nơi Ranger đang quỳ bên chiếc khăn cũ của em gái.',
         sfx: 'XÀO XẠC...',
         sfxColor: '#8ce99a',
         scene: {
@@ -629,20 +638,23 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#51cf66',
           rain: true,
           ashSnow: true,
-          heroes: [{ id: 'ranger', xPct: 0.5, yPct: 0.66, dir: 'down', scale: 3.0 }],
+          heroes: [
+            { id: 'warrior', xPct: 0.28, yPct: 0.64, dir: 'right', scale: 2.7 },
+            { id: 'ranger', xPct: 0.64, yPct: 0.66, dir: 'down', scale: 2.9 },
+          ],
         },
       },
       {
         id: 'p5_2',
         sceneTag: 'MẦM NON CUỐI CÙNG',
-        caption: 'Giữa lớp tro lạnh, cả hai chợt thấy một chồi non xanh biếc đang đâm lên xuyên qua khe nứt của một chiếc Rương Rêu cổ đang... rung nhẹ.',
+        caption: 'Giữa lớp tro lạnh, cả hai thấy một chồi cây xanh đang mọc lên xuyên qua khe nứt của chiếc Rương Rêu cổ đang rung nhẹ.',
         sfx: 'LẤP LÁNH...',
         sfxColor: '#69db7c',
         sfxSound: 'mystery',
         bubbles: [
           {
             speaker: 'Ranger',
-            text: 'Chừng nào còn một mầm xanh... rừng này chưa chết. Và ta cũng vậy.',
+            text: 'Chừng nào còn một mầm xanh... khu rừng này chưa chết. Và ta cũng vậy.',
             position: 'top-left',
             tone: 'hero',
           },
@@ -652,28 +664,31 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           biomeId: 'ocean',
           accentColor: '#69db7c',
           magicRunes: true,
-          heroes: [{ id: 'ranger', xPct: 0.24, yPct: 0.66, dir: 'right', scale: 2.6 }],
+          heroes: [
+            { id: 'warrior', xPct: 0.16, yPct: 0.66, dir: 'right', scale: 2.4 },
+            { id: 'ranger', xPct: 0.3, yPct: 0.66, dir: 'right', scale: 2.6 },
+          ],
         },
       },
       {
         id: 'p5_3',
-        sceneTag: 'CUỘC GẶP GỠ KHÔNG CẦN BẮT TAY',
-        caption: 'Warrior định nói lời chia buồn đầy trang trọng — bỗng một con Blood Bat lao tới sau lưng anh. PHẬP! Mũi tên của Ranger ghim nó vào gốc cây cách tai Warrior 1cm.',
+        sceneTag: 'MŨI TÊN TRONG BÓNG TỐI',
+        caption: 'Warrior chưa kịp lên tiếng thì một con Blood Bat lao thẳng từ sau lưng anh. VÚT! Mũi tên ngọc của Ranger xuyên thủng nó cách vai Warrior chỉ một gang tay.',
         sfx: 'PHẬPPP!!',
         sfxColor: '#51cf66',
         sfxSound: 'slash',
         bubbles: [
           {
-            speaker: 'Ranger (Mặt Lạnh Tanh)',
-            text: 'Áo giáp anh nặng 40 cân mà phản xạ chậm như rùa thế à?',
+            speaker: 'Ranger (Ánh Mắt Sắc Lạnh)',
+            text: 'Trong khu rừng này, mất tập trung một giây là đổi bằng cả mạng sống.',
             position: 'top-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
           {
-            speaker: 'Warrior (Nuốt Nước Bọt)',
-            text: '...Ừ, rất vui được làm quen với cậu, Xạ Thủ.',
+            speaker: 'Warrior (Gật Đầu Kính Trọng)',
+            text: 'Cảm ơn cậu, Xạ Thủ. Chúng ta cùng đi tiếp thôi.',
             position: 'bottom-left',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -689,17 +704,20 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p5_4',
         sceneTag: 'BÃO TÊN XUYÊN PHÁ [Q]',
-        caption: 'Với 24% tỉ lệ chí mạng bẩm sinh và 18 mũi tên ngọc xuyên giáp, Ranger dọn sạch phục kích trên đường tiến vào Hẻm Chợ Ngầm Twilight.',
-        sfx: 'CHÍU! CHÍU! CHÍU!',
+        caption: 'Với đôi mắt tinh tường bách phát bách trúng, Ranger bắn ra cơn mưa tên ngọc xanh dọn sạch bầy quái phục kích trên đường tới Hẻm Twilight.',
+        sfx: 'VÚT! VÚT! VÚT!',
         sfxColor: '#8ce99a',
-        sfxSound: 'gunfire',
+        sfxSound: 'slash',
         scene: {
           backdrop: 'emerald_forest',
           accentColor: '#40c057',
           speedLines: true,
           energyBeam: true,
-          heroes: [{ id: 'ranger', xPct: 0.32, yPct: 0.64, dir: 'right', scale: 3.1, stars: 5 }],
-          guns: [{ id: 'laser_cannon_super', xPct: 0.72, yPct: 0.56, scale: 2.3 }],
+          heroes: [{ id: 'ranger', xPct: 0.28, yPct: 0.64, dir: 'right', scale: 3.0, stars: 5 }],
+          enemies: [
+            { archetype: 'blood_bat', xPct: 0.68, yPct: 0.36, facingX: -1 },
+            { archetype: 'thrower_kunai', xPct: 0.78, yPct: 0.64, facingX: -1 },
+          ],
         },
       },
       {
@@ -721,31 +739,31 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 06 ===
   {
     pageNumber: 6,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
-    title: 'Thief · Tên Trộm Nợ Một Lời Hứa',
-    subtitle: 'Ngoài miệng chỉ đòi Vàng với EXP — nhưng túi đồ luôn đầy bánh mì phát cho trẻ mồ côi',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
+    title: 'Thief · Lưỡi Dao Giữa Hẻm Tối',
+    subtitle: 'Ẩn mình dưới lớp sương tím là kẻ săn mồi thầm lặng bảo vệ những đứa trẻ mồ côi cuối cùng',
     layout: 'action-five',
     accentColor: '#da77f2',
     cueSound: 'slash',
     panels: [
       {
         id: 'p6_1',
-        sceneTag: 'HẺM ĐEN TWILIGHT · MẤT VÍ TRONG 0.2 GIÂY',
-        caption: 'Vừa bước vào hẻm tối, Warrior thấy thắt lưng mình nhẹ bẫng. Một bóng tím vắt vẻo trên ống khói đang nhai ngấu nghiến túi lương khô của anh!',
+        sceneTag: 'HẺM ĐEN TWILIGHT · BÓNG MA TRONG SƯƠNG',
+        caption: 'Vừa đặt chân vào hẻm tối, một lưỡi dao tím lạnh ngắt đã kề sát tầm mắt Warrior — bóng dáng Thief xuất hiện lặng lẽ trên ống khói đá.',
         sfx: 'VỤT!!',
         sfxColor: '#da77f2',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Chào hai ông chú nhà quê! Vé vào cửa Hẻm Twilight là 500 Xu... mà tui tự lấy rồi nhé!',
+            text: 'Đứng yên. Kẻ nào dám mang vũ khí vào Hẻm Twilight đều phải chứng minh mình không phải tay sai của lũ quỷ.',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'hero',
           },
           {
             speaker: 'Warrior',
-            text: 'TRẢ TÚI TIỀN LẠI ĐÂY THẰNG NHÃI KIA!!',
+            text: 'Hạ dao xuống — chúng ta tới tìm con đường lên Tháp Arcana để kết liễu ác mộng này!',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -760,7 +778,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p6_2',
         sceneTag: 'SÁT THỦ KUNAI TẬP KÍCH',
-        caption: 'Đúng lúc cả ba sắp choảng nhau, một toán Kunai Assassin từ mái nhà phóng xuống ám sát những đứa trẻ trốn trong tầng hầm!',
+        caption: 'Đúng lúc cả ba sắp giao chiến, một toán sát thủ phi tiêu từ mái nhà lao xuống tấn công những đứa trẻ đang trốn trong tầng hầm!',
         sfx: 'XOẸT! XOẸT!',
         sfxColor: '#ff4d6d',
         sfxSound: 'slash',
@@ -768,23 +786,24 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'twilight_alley',
           accentColor: '#ff4d6d',
           speedLines: true,
+          heroes: [{ id: 'thief', xPct: 0.5, yPct: 0.66, dir: 'right', scale: 2.6, stars: 4 }],
           enemies: [
-            { archetype: 'thrower_kunai', xPct: 0.32, yPct: 0.6, facingX: 1 },
-            { archetype: 'thrower_kunai', xPct: 0.68, yPct: 0.6, facingX: -1 },
+            { archetype: 'thrower_kunai', xPct: 0.24, yPct: 0.58, facingX: 1 },
+            { archetype: 'thrower_kunai', xPct: 0.76, yPct: 0.58, facingX: -1 },
           ],
         },
       },
       {
         id: 'p6_3',
         sceneTag: 'VŨ ĐIỆU ÁM ẢNH [Q]',
-        caption: 'Nụ cười cợt nhả trên mặt Thief vụt tắt. Với vận tốc 238 px/s và 32% chí mạng, gã tan thành làn khói tím tung 16 phi tiêu quét sạch cả đội sát thủ trong nháy mắt!',
-        sfx: 'BIẾN MẤT!!',
+        caption: 'Ánh mắt Thief lạnh đi tức khắc. Lao nhanh như chớp trong làn khói tím, anh tung hàng loạt phi tiêu hạ gục toàn bộ toán sát thủ chỉ trong nháy mắt!',
+        sfx: 'XOẸTTT!!',
         sfxColor: '#f783ac',
         sfxSound: 'slash',
         bubbles: [
           {
             speaker: 'Thief (Giọng Lạnh Băng)',
-            text: 'Chôm đồ của người lớn thì được... nhưng động vào lũ nhỏ trong hẻm này là ÁN TỬ.',
+            text: 'Chuyện của người lớn thì mặc kệ... nhưng động vào lũ nhỏ trong hẻm này là ÁN TỬ.',
             position: 'top-right',
             tone: 'hero',
           },
@@ -793,20 +812,23 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'twilight_alley',
           accentColor: '#f783ac',
           slashArcs: true,
-          heroes: [{ id: 'thief', xPct: 0.52, yPct: 0.62, dir: 'left', scale: 3.3, stars: 5 }],
-          guns: [{ id: 'smg_viper', xPct: 0.24, yPct: 0.6, scale: 2.2 }],
+          heroes: [{ id: 'thief', xPct: 0.34, yPct: 0.62, dir: 'right', scale: 3.1, stars: 5 }],
+          enemies: [
+            { archetype: 'thrower_kunai', xPct: 0.68, yPct: 0.58, facingX: -1 },
+            { archetype: 'thrower_kunai', xPct: 0.82, yPct: 0.66, facingX: -1 },
+          ],
         },
       },
       {
         id: 'p6_4',
-        sceneTag: 'TÚI TIỀN ĐƯỢC TRẢ LẠI... MỘT NỬA',
-        caption: 'Ranger nhìn thấy Thief lén nhét toàn bộ số vàng vừa lấy được vào hộp gỗ của bọn trẻ mồ côi trước khi quay ra cười nhăn nhở.',
+        sceneTag: 'LỜI THỀ DƯỚI MÁI HẦM',
+        caption: 'Ranger lặng lẽ chứng kiến Thief để lại toàn bộ số vàng kiếm được vào hộp gỗ cứu trợ những đứa trẻ mồ côi trước khi quay lại khoác áo choàng.',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Thôi được rồi! Coi như tui dẫn đường miễn phí lên Tháp Arcana... nhưng EXP dọc đường là của TUI!',
+            text: 'Ta sẽ dẫn hai người lên Tháp Arcana. Trận chiến này phải kết thúc để lũ nhỏ không còn phải trốn trong bóng tối nữa.',
             position: 'bottom-left',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -838,7 +860,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 07 ===
   {
     pageNumber: 7,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Wizard · Trang Giấy Xé Trong Cổ Thư',
     subtitle: 'Trận mưa thiên thạch cứu cả đội — và phát hiện khiến Đại Pháp Sư chết lặng',
     layout: 'story-five',
@@ -848,14 +870,14 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p7_1',
         sceneTag: 'CHÂN THÁP ARCANA BỊ BAO VÂY',
-        caption: 'Khi bộ ba tới nơi, hàng trăm Khô Lâu và Zombie đang phá nát cổng tháp. Trên đỉnh tháp, Wizard phá vỡ xiềng xích trên Cổ Thư Bị Cấm!',
+        caption: 'Khi bộ ba tới nơi, hàng trăm Khô Lâu và Zombie đang phá cổng tháp. Trên đỉnh tháp, Wizard phá vỡ khóa xích mở cuốn sách phép cổ!',
         sfx: 'ĐÙNGGGGGG!!',
         sfxColor: '#74c0fc',
         sfxSound: 'thunder',
         bubbles: [
           {
             speaker: 'Wizard',
-            text: 'Lũ ngu xuẩn! Để xem đầu chúng mày cứng hơn hay Thiên Thạch của ta cứng hơn!!',
+            text: 'Lũ quái kia! Hãy xem sức mạnh thật sự của trận mưa thiên thạch này đi!',
             position: 'bottom-left',
             tone: 'hero',
           },
@@ -865,22 +887,26 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#9775fa',
           lightning: true,
           magicRunes: true,
-          heroes: [{ id: 'wizard', xPct: 0.5, yPct: 0.62, dir: 'down', scale: 3.3, stars: 4 }],
+          heroes: [{ id: 'wizard', xPct: 0.5, yPct: 0.44, dir: 'down', scale: 3.0, stars: 4 }],
+          enemies: [
+            { archetype: 'skeleton_knight', xPct: 0.22, yPct: 0.72, facingX: 1 },
+            { archetype: 'zombie', xPct: 0.78, yPct: 0.72, facingX: -1 },
+          ],
         },
       },
       {
         id: 'p7_2',
-        sceneTag: 'THIÊN THẠCH CỔ ĐẠI [Q] · HƠI QUÁ TAY',
-        caption: 'Năm khối thiên thạch tím kèm sét chuỗi giáng thẳng xuống thổi bay toàn bộ bầy quái — tiện thể làm bay luôn đống rương báu trước mắt Thief.',
+        sceneTag: 'THIÊN THẠCH CỔ ĐẠI [Q] · TRẬN MƯA HỦY DIỆT',
+        caption: 'Năm khối thiên thạch tím cùng tia sét lớn giáng thẳng từ mây đen, thiêu rụi toàn bộ bầy Khô Lâu và Zombie dưới chân tháp.',
         sfx: 'ZAPPPPP!! BÙM!!',
         sfxColor: '#b197fc',
-        sfxSound: 'magic',
+        sfxSound: 'explosion',
         bubbles: [
           {
-            speaker: 'Thief (Kêu Trời)',
-            text: 'ÔNG GIÀ KIA!! CHÁY HẾT ĐỐNG VÀNG CỦA TUI RỒI!!',
+            speaker: 'Thief (Kinh Ngạc)',
+            text: 'Sức tàn phá thật đáng sợ... toàn bộ vòng vây đã hóa thành tro bụi!',
             position: 'top-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -888,16 +914,17 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#b197fc',
           lightning: true,
           embers: true,
+          heroes: [{ id: 'wizard', xPct: 0.5, yPct: 0.38, dir: 'down', scale: 2.5, stars: 4 }],
           enemies: [
-            { archetype: 'skeleton_knight', xPct: 0.34, yPct: 0.64, facingX: 1 },
-            { archetype: 'zombie', xPct: 0.68, yPct: 0.66, facingX: -1 },
+            { archetype: 'skeleton_knight', xPct: 0.28, yPct: 0.68, facingX: 1 },
+            { archetype: 'zombie', xPct: 0.72, yPct: 0.68, facingX: -1 },
           ],
         },
       },
       {
         id: 'p7_3',
         sceneTag: 'TẦNG THƯỢNG · CỔ THƯ RƠI XUỐNG',
-        caption: 'Cơn thịnh nộ lắng xuống. Gió thổi lật trang cuối cùng của quyển Cổ Thư — nụ cười tự đắc của Wizard bỗng đông cứng hoàn toàn.',
+        caption: 'Cơn thịnh nộ lắng xuống. Gió thổi lật trang cuối cùng của quyển Cổ Thư — sắc mặt Wizard bỗng tái nhợt hoàn toàn.',
         sfx: 'LẬT... XOẠT...',
         sfxColor: '#ffd43b',
         sfxSound: 'mystery',
@@ -948,7 +975,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 08 ===
   {
     pageNumber: 8,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Paladin · Trái Tim Phàm Nhân Dưới Giáp Thép',
     subtitle: 'Không bất tử, đầy vết sẹo — nhưng không một cơn mưa đạn nào xuyên qua được tấm khiên anh giơ',
     layout: 'manga-quad',
@@ -958,36 +985,39 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p8_1',
         sceneTag: 'ĐẠI THÁNH ĐIỆN ĐỔ NÁT',
-        caption: 'Bên trong giáo đường thủng mái, cả đội bắt gặp Paladin đang ngồi bình thản... húp nốt bát súp nguội giữa vòng vây của lũ quái.',
-        sfx: 'XÌ XỤP...',
+        caption: 'Bên trong giáo đường thủng mái, cả đội bắt gặp Paladin đang cắm thanh búa xuống nền đá nứt, lặng lẽ đứng gác trước cánh cửa hầm trú ẩn của dân thường.',
+        sfx: 'VỮNG CHÃI...',
         sfxColor: '#60a5fa',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Này hiệp sĩ! Đánh nhau tới nơi rồi mà anh còn ngồi ăn súp à?!',
+            text: 'Hiệp sĩ! Một mình anh định cản cả quân đoàn quỷ ngoài kia sao?',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'hero',
           },
           {
             speaker: 'Paladin',
-            text: 'Đói bụng sao vác nổi chiếc khiên 80 cân này! Còn chạm vào bánh mì của ta là ăn búa đó!',
+            text: 'Sau lưng ta là những sinh mạng cuối cùng của thánh điện. Dù chỉ còn một hơi thở, ta cũng không lùi bước.',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'divine',
           },
         ],
         scene: {
           backdrop: 'holy_cathedral',
           accentColor: '#3b82f6',
           heroes: [
-            { id: 'paladin', xPct: 0.42, yPct: 0.64, dir: 'right', scale: 3.1, stars: 4 },
-            { id: 'thief', xPct: 0.72, yPct: 0.66, dir: 'left', scale: 2.7 },
+            { id: 'paladin', xPct: 0.24, yPct: 0.64, dir: 'right', scale: 2.9, stars: 4 },
+            { id: 'warrior', xPct: 0.5, yPct: 0.66, dir: 'left', scale: 2.4 },
+            { id: 'ranger', xPct: 0.64, yPct: 0.66, dir: 'left', scale: 2.35 },
+            { id: 'thief', xPct: 0.77, yPct: 0.66, dir: 'left', scale: 2.35 },
+            { id: 'wizard', xPct: 0.89, yPct: 0.66, dir: 'left', scale: 2.35 },
           ],
         },
       },
       {
         id: 'p8_2',
         sceneTag: 'CHỐNG ĐỠ THAY ĐỒNG ĐỘI',
-        caption: 'Khi lũ Goblin Bomber ném cả chục quả bom vào nhóm người dân vừa chạy vào giáo đường, Paladin không né — anh quỳ rạp xuống lấy thân và Khiên Tháp che kín tất cả!',
+        caption: 'Khi lũ quái ném cả chục quả bom về phía nhóm người dân đang chạy vào thánh điện, Paladin không né — anh quỳ xuống giơ Khiên Tháp che kín tất cả!',
         sfx: 'BOOOOOOM!!',
         sfxColor: '#ff922b',
         sfxSound: 'explosion',
@@ -1003,15 +1033,19 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'holy_cathedral',
           accentColor: '#ff922b',
           embers: true,
-          heroes: [{ id: 'paladin', xPct: 0.46, yPct: 0.64, dir: 'right', scale: 3.2, stars: 4 }],
-          shields: [{ id: 'steel_tower', xPct: 0.74, yPct: 0.62, scale: 2.6 }],
+          heroes: [{ id: 'paladin', xPct: 0.3, yPct: 0.64, dir: 'right', scale: 3.0, stars: 4 }],
+          shields: [{ id: 'steel_tower', xPct: 0.52, yPct: 0.62, scale: 2.4 }],
+          enemies: [
+            { archetype: 'bomber_mob', xPct: 0.78, yPct: 0.6, facingX: -1 },
+            { archetype: 'bomber_mob', xPct: 0.86, yPct: 0.7, facingX: -1 },
+          ],
         },
       },
       {
         id: 'p8_3',
         sceneTag: 'THÁNH QUANG PHÁN QUYẾT [Q]',
-        caption: 'Chiếc mũ trụ lam nứt toác lộ ra vầng trán đầy máu. Paladin vung búa gọi Thánh Quang: toàn bộ đạn quái tan biến, hồi ngay 32% HP cho cả năm chiến hữu!',
-        sfx: 'OÀAAAAAAA!!',
+        caption: 'Chiếc mũ sắt nứt vỡ nhưng Paladin vẫn vung búa gọi ánh sáng thánh: đánh bay đạn địch và hồi máu ngay cho cả đội!',
+        sfx: 'CHÓI LÒA!!',
         sfxColor: '#ffd43b',
         sfxSound: 'divine',
         scene: {
@@ -1019,8 +1053,14 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#ffd43b',
           energyBeam: true,
           magicRunes: true,
-          heroes: [{ id: 'paladin', xPct: 0.34, yPct: 0.64, dir: 'right', scale: 3.1, stars: 5 }],
-          vehicles: [{ id: 'tank_iron_bastion', xPct: 0.7, yPct: 0.66, scale: 2.4, dir: 'right' }],
+          heroes: [
+            { id: 'warrior', xPct: 0.18, yPct: 0.66, dir: 'right', scale: 2.4 },
+            { id: 'paladin', xPct: 0.38, yPct: 0.64, dir: 'right', scale: 3.0, stars: 5 },
+          ],
+          enemies: [
+            { archetype: 'bomber_mob', xPct: 0.72, yPct: 0.62, facingX: -1 },
+            { archetype: 'skeleton_knight', xPct: 0.86, yPct: 0.66, facingX: -1 },
+          ],
         },
       },
       {
@@ -1046,9 +1086,9 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 09 ===
   {
     pageNumber: 9,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Celestial God · Vị Thần Bước Xuống Từ Mặt Trời',
-    subtitle: 'Uy nghiêm tối thượng của Thần Vương — nhưng lại cực kỳ bỡ ngỡ trước xe tăng của phàm nhân',
+    subtitle: 'Uy nghiêm tối thượng của Thần Vương Thái Dương giữa khoảnh khắc tuyệt vọng nhất',
     layout: 'story-five',
     accentColor: '#38bdf8',
     cueSound: 'divine',
@@ -1078,56 +1118,60 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p9_2',
-        sceneTag: 'KHOẢNH KHẮC KHÓ ĐỠ CỦA THẦN LINH',
-        caption: 'Trong khi Paladin quỳ xuống kính cẩn thì vị Thần Vương lại nheo mắt nhìn chằm chằm vào chiếc xe tuần tra nhả khói đen xì của Warrior.',
+        sceneTag: 'SỨC MẠNH Ý CHÍ PHÀM NHÂN',
+        caption: 'Nhìn cỗ chiến xa bằng thép nứt nẻ vẫn hiên ngang đứng vững giữa biển lửa, ánh mắt Thần Vương thoáng vẻ khâm phục sâu sắc.',
         bubbles: [
           {
             speaker: 'Celestial God',
-            text: 'Cái hộp sắt phun khói hôi rình này... là chiến mã của các ngươi sao?',
+            text: 'Bằng sắt thép phàm trần mà các ngươi vẫn dám nghênh chiến với đội quân Địa Ngục... ý chí đó xứng đáng nhận thánh ân.',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'divine',
           },
           {
             speaker: 'Thief',
-            text: 'Ồ, ngồi thử đi Thần Vương! Chạy nhanh hơn cưỡi mây luôn đó!',
+            text: 'Hãy ban sức mạnh cho cỗ xe này đi Thần Vương — chúng tôi sẽ mở đường máu xé toạc phòng tuyến địch!',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
           backdrop: 'celestial_sun',
           accentColor: '#ffd43b',
           heroes: [
-            { id: 'celestial_god', xPct: 0.34, yPct: 0.62, dir: 'right', scale: 2.9, stars: 5 },
-            { id: 'thief', xPct: 0.72, yPct: 0.66, dir: 'left', scale: 2.7 },
+            { id: 'celestial_god', xPct: 0.24, yPct: 0.62, dir: 'right', scale: 2.8, stars: 5 },
+            { id: 'warrior', xPct: 0.8, yPct: 0.66, dir: 'left', scale: 2.5 },
           ],
-          vehicles: [{ id: 'cyber_racer', xPct: 0.54, yPct: 0.72, scale: 2.0, dir: 'right' }],
+          vehicles: [{ id: 'tank_iron_bastion', xPct: 0.54, yPct: 0.7, scale: 2.1, dir: 'right' }],
         },
       },
       {
         id: 'p9_3',
-        sceneTag: 'KIẾM TRẬN THÁI DƯƠNG · 560 HP',
-        caption: 'Một cái vung tay của Celestial God triệu hồi hàng chục Thánh Kiếm bay xoay quanh đội hình, quét sạch cả đợt quái tiếp viện trong 2 giây.',
-        sfx: 'OẠCHHHHH!!',
+        sceneTag: 'KIẾM TRẬN THÁI DƯƠNG · QUÉT SẠCH QUÁI',
+        caption: 'Một cái vung tay của Celestial God triệu hồi hàng chục thanh kiếm ánh sáng bay quanh đội hình, quét sạch cả đợt quái tiếp viện trong chớp mắt.',
+        sfx: 'XOẸT! BÙM!!',
         sfxColor: '#38bdf8',
-        sfxSound: 'explosion',
+        sfxSound: 'slash',
         scene: {
           backdrop: 'celestial_sun',
           accentColor: '#38bdf8',
           energyBeam: true,
           slashArcs: true,
-          heroes: [{ id: 'celestial_god', xPct: 0.34, yPct: 0.62, dir: 'right', scale: 3.1, stars: 5 }],
-          guns: [{ id: 'railgun_hyper', xPct: 0.72, yPct: 0.56, scale: 2.3 }],
+          heroes: [{ id: 'celestial_god', xPct: 0.28, yPct: 0.6, dir: 'right', scale: 3.0, stars: 5 }],
+          enemies: [
+            { archetype: 'brute', xPct: 0.68, yPct: 0.64, facingX: -1 },
+            { archetype: 'blood_bat', xPct: 0.78, yPct: 0.36, facingX: -1 },
+            { archetype: 'zombie', xPct: 0.86, yPct: 0.68, facingX: -1 },
+          ],
         },
       },
       {
         id: 'p9_4',
-        sceneTag: 'ÁNH MẮT BUỒN HƯỚNG VỀ VỰC THẲM',
-        caption: 'Nhưng khi nhìn xuống hẻm núi đen thẳm phía trước, nụ cười trên môi Thần Vương bỗng tắt lịm. Ngài thì thầm một cái tên đã bị xóa khỏi sử sách.',
+        sceneTag: 'ÁNH MẮT CẢNH GIÁC HƯỚNG VỀ VỰC THẲM',
+        caption: 'Nhưng khi nhìn xuống hẻm núi đen phía trước, ánh mắt Thần Vương bỗng nghiêm lại. Ngài cảm thấy một nguồn sức mạnh hắc ám rất lạ không thuộc về Thiên Giới.',
         bubbles: [
           {
-            speaker: 'Celestial God (Khẽ Thở Dài)',
-            text: '...Thì ra đệ vẫn luôn ở dưới đó một mình suốt ngàn năm qua sao?',
+            speaker: 'Celestial God (Cảnh Giác)',
+            text: '...Nguồn sức mạnh hắc ám đó không phải của Demon King. Ai đang thống trị dưới đáy vực vậy?',
             position: 'top-right',
             tone: 'mystery',
           },
@@ -1142,7 +1186,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p9_5',
         sceneTag: 'TIẾNG GẦM TỪ NGAI VÀNG BÓNG TỐI',
-        caption: 'Ngay dưới đáy hẻm núi trước mặt, hàng trăm con quỷ tinh nhuệ bỗng đồng loạt bay đầu lên trời... bởi có ai đó đang tàn sát CHÍNH ĐỒNG LOẠI của chúng!',
+        caption: 'Ngay dưới đáy hẻm núi trước mặt, hàng loạt con quỷ mạnh bỗng gục ngã — bởi có kẻ đang thẳng tay tiêu diệt cả đồng loại của chúng!',
         sfx: 'XOẸT!! RẦM!!',
         sfxColor: '#ff1e3c',
         sfxSound: 'roar',
@@ -1151,6 +1195,11 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#ff1e3c',
           embers: true,
           lightning: true,
+          heroes: [{ id: 'abyss_sovereign', xPct: 0.42, yPct: 0.58, dir: 'right', scale: 2.7, darkWings: true, darkAura: true }],
+          enemies: [
+            { archetype: 'brute', xPct: 0.72, yPct: 0.64, facingX: -1 },
+            { archetype: 'skeleton_knight', xPct: 0.84, yPct: 0.68, facingX: -1 },
+          ],
         },
       },
     ],
@@ -1159,9 +1208,9 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   // === TRANG 10 ===
   {
     pageNumber: 10,
-    chapterLabel: 'Hồi II · Nước Mắt & Tiếng Cười Của Bảy Chiến Thần',
+    chapterLabel: 'Hồi II · Nước Mắt & Lời Thề Của Bảy Chiến Thần',
     title: 'Abyss Sovereign · Kẻ Độc Hành Trong Bóng Đêm',
-    subtitle: '2,000 HP, đôi cánh đỏ-đen đáng sợ nhất Địa Ngục — nhưng lại quay lưng che chở một món đồ chơi gỗ',
+    subtitle: 'Sở hữu bộ giáp đá đen đáng sợ nhất vực sâu — nhưng lại lặng lẽ bảo vệ những người vô tội',
     layout: 'action-five',
     accentColor: '#ff1e3c',
     cueSound: 'roar',
@@ -1186,15 +1235,20 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#ff1e3c',
           embers: true,
           lightning: true,
+          slashArcs: true,
           heroes: [
-            { id: 'abyss_sovereign', xPct: 0.5, yPct: 0.58, dir: 'down', scale: 3.4, stars: 5, darkWings: true, darkAura: true },
+            { id: 'abyss_sovereign', xPct: 0.48, yPct: 0.58, dir: 'down', scale: 3.1, stars: 5, darkWings: true, darkAura: true },
+          ],
+          enemies: [
+            { archetype: 'brute', xPct: 0.2, yPct: 0.66, facingX: 1, scale: 0.85 },
+            { archetype: 'brute', xPct: 0.8, yPct: 0.66, facingX: -1, scale: 0.85 },
           ],
         },
       },
       {
         id: 'p10_2',
         sceneTag: 'HỐ ĐEN TẬN THẾ [Q]',
-        caption: 'Với 2,000 HP và 20 tuyệt kỹ Chúa Tể, Ngài mở Hố Đen nghiền nát cả đoàn quân quỷ chỉ để thu thập Đầu Lâu đổi Tiền Bóng Tối.',
+        caption: 'Ngài mở một Hố Đen khổng lồ hút chặt và nghiền nát cả đoàn quân quỷ xung quanh để thu thập Đầu Lâu đổi vũ khí bóng tối.',
         sfx: 'HÚTTTTTTTT!!',
         sfxColor: '#a855f7',
         sfxSound: 'magic',
@@ -1204,28 +1258,34 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           speedLines: true,
           magicRunes: true,
           heroes: [
-            { id: 'abyss_sovereign', xPct: 0.34, yPct: 0.6, dir: 'right', scale: 3.1, stars: 5, darkWings: true, darkAura: true },
+            { id: 'abyss_sovereign', xPct: 0.3, yPct: 0.6, dir: 'right', scale: 2.9, stars: 5, darkWings: true, darkAura: true },
           ],
-          shields: [{ id: 'ass_dark', xPct: 0.72, yPct: 0.58, scale: 2.5 }],
+          enemies: [
+            { archetype: 'skeleton_knight', xPct: 0.66, yPct: 0.62, facingX: -1 },
+            { archetype: 'zombie', xPct: 0.82, yPct: 0.68, facingX: -1 },
+          ],
         },
       },
       {
         id: 'p10_3',
         sceneTag: 'TRẬN ĐỐI ĐẦU KHÔNG NGỜ',
-        caption: 'Warrior rút kiếm định lao vào liều mạng — nhưng thấy một bé gái lạc đường run rẩy làm rơi con ngựa gỗ ngay dưới chân Chúa Tể Hắc Ám...',
-        sfx: 'LỌC CỌC...',
+        caption: 'Warrior rút kiếm định lao vào đối đầu — nhưng bất ngờ thấy Chúa Tể Hắc Ám đứng lặng giữa mưa, che chở cho một bé gái lạc đường.',
+        sfx: 'LẶNG YÊN...',
         sfxColor: '#94a3b8',
         scene: {
           backdrop: 'blight_wasteland',
           accentColor: '#ff4d6d',
           rain: true,
-          heroes: [{ id: 'abyss_sovereign', xPct: 0.54, yPct: 0.6, dir: 'left', scale: 3.0, darkWings: true }],
+          heroes: [
+            { id: 'warrior', xPct: 0.28, yPct: 0.64, dir: 'right', scale: 2.7 },
+            { id: 'abyss_sovereign', xPct: 0.66, yPct: 0.6, dir: 'left', scale: 2.9, darkWings: true },
+          ],
         },
       },
       {
         id: 'p10_4',
         sceneTag: 'MỘT CỬ CHỈ THẦM LẶNG',
-        caption: 'Ác thần khát máu không ra tay. Ngài lặng lẽ dùng mũi lưỡi hái gạt món đồ chơi về lại tay cô bé rồi quay lưng về phía nhóm Warrior.',
+        caption: 'Ác thần không ra tay với người vô tội. Ngài quay lưng về phía nhóm Warrior và đồng ý cùng tiến đánh kẻ thù chung.',
         bubbles: [
           {
             speaker: 'Abyss Sovereign',
@@ -1246,14 +1306,17 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p10_5',
         sceneTag: 'BẢY CHIẾN THẦN HỘI TỤ',
-        caption: 'Lần đầu tiên trong lịch sử, Bảy Chiến Thần Ánh Sáng và Bóng Tối cùng bước vào Căn Cứ Garage Thép để nâng cấp hỏa lực tổng lực!',
+        caption: 'Lần đầu tiên, cả đội Ánh Sáng lẫn Bóng Tối cùng bước vào xưởng chiến xa để trang bị vũ khí mạnh nhất chuẩn bị tổng tấn công!',
         scene: {
           backdrop: 'garage_arsenal',
           accentColor: '#339af0',
           heroes: [
-            { id: 'warrior', xPct: 0.22, yPct: 0.64, dir: 'right', scale: 2.5 },
-            { id: 'paladin', xPct: 0.48, yPct: 0.64, dir: 'right', scale: 2.5 },
-            { id: 'celestial_god', xPct: 0.76, yPct: 0.64, dir: 'left', scale: 2.5 },
+            { id: 'warrior', xPct: 0.14, yPct: 0.66, dir: 'right', scale: 2.15 },
+            { id: 'ranger', xPct: 0.29, yPct: 0.66, dir: 'right', scale: 2.15 },
+            { id: 'thief', xPct: 0.44, yPct: 0.66, dir: 'right', scale: 2.15 },
+            { id: 'wizard', xPct: 0.58, yPct: 0.66, dir: 'right', scale: 2.15 },
+            { id: 'paladin', xPct: 0.72, yPct: 0.64, dir: 'left', scale: 2.2 },
+            { id: 'celestial_god', xPct: 0.86, yPct: 0.62, dir: 'left', scale: 2.15 },
           ],
         },
       },
@@ -1264,8 +1327,8 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   {
     pageNumber: 11,
     chapterLabel: 'Hồi III · Cơ Khí Điên Cuồng & Lò Rèn Hủy Diệt',
-    title: 'Binh Xưởng Chiến Xa · Khi Cưa Gai Lên Ngôi',
-    subtitle: 'Không có chiến xa nào là "quá lố" — chỉ có chiến xa chưa gắn đủ nòng súng',
+    title: 'Binh Xưởng Chiến Xa · Lò Thép Kháng Chiến',
+    subtitle: 'Mỗi tấm thép và mỗi nòng súng đều được đúc để xuyên thủng phòng tuyến Địa Ngục',
     layout: 'story-five',
     accentColor: '#339af0',
     cueSound: 'gunfire',
@@ -1289,23 +1352,23 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p11_2',
-        sceneTag: 'ĐỘ XE KIỂU THIEF & KỸ SƯ',
-        caption: 'Thief đòi gắn CẢ HAI khẩu Gatling Vulcan cùng lúc lên nóc xe tăng, cộng thêm Tên Lửa Dẫn Đường và Shotgun Bão Tố ở hai bên sườn!',
+        sceneTag: 'VŨ TRANG TỐI ĐA · HỎA LỰC TỔNG LỰC',
+        caption: 'Đội kỹ sư lắp đặt đồng thời cặp Gatling Vulcan lên tháp pháo, bổ sung Tên Lửa Dẫn Đường và Shotgun Bão Tố hai bên sườn xe để xuyên phá đội hình dày đặc.',
         sfx: 'BRRRRRRRT!!',
         sfxColor: '#ffd43b',
         sfxSound: 'gunfire',
         bubbles: [
           {
             speaker: 'Ranger',
-            text: 'Lắp lắm thế xe có lật ngửa ra sau lúc bắn không vậy?!',
+            text: 'Lực giật của cả ba cụm hỏa lực này cực lớn — khung gầm phải được gia cố tuyệt đối.',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'hero',
           },
           {
             speaker: 'Thief',
-            text: 'Lật thì lấy làm máy bay! Súng càng to càng đẹp trai!!',
+            text: 'Cứ để ta lo cân bằng. Trước phòng tuyến của Ma Vương, chỉ có hỏa lực áp đảo mới mở được lối sống!',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -1401,7 +1464,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p12_2',
         sceneTag: 'MỘT KỶ VẬT TRÊN ĐE SẮT',
-        caption: 'Giữa lúc lò lửa sắp tắt vì thiếu tinh chất liên kết, Warrior lặng lẽ rút từ túi áo ngực ra chiếc huy hiệu nứt đôi nhuốm máu của Đội Phó Kael — đặt lên đe rèn.',
+        caption: 'Giữa lúc lò lửa sắp tắt vì thiếu mồi lửa cuối, Warrior đặt chiếc huy hiệu nứt đôi của người bạn Kael lên mặt đe để truyền ý chí vào bộ giáp.',
         sfx: 'TỊCH... MỊCH...',
         sfxColor: '#ffd43b',
         bubbles: [
@@ -1494,11 +1557,11 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p13_2',
         sceneTag: 'CẢ ĐỘI CHẾT LẶNG',
-        caption: 'Warrior siết chặt chuôi kiếm, Ranger kéo căng dây cung chĩa thẳng vào Wizard — không khí căng như dây đàn sắp đứt.',
+        caption: 'Warrior nắm chặt chuôi kiếm, Ranger kéo căng dây cung hướng thẳng về phía Wizard — không khí căng thẳng tới nghẹt thở.',
         bubbles: [
           {
             speaker: 'Warrior (Giọng Run Vì Giận)',
-            text: 'Nói đi... Kael chết vì vết nứt đó... Chuyện này là thật sao?!',
+            text: 'Nói đi... Kael đã mất vì vết nứt đó... Chuyện này là thật sao?!',
             position: 'top-left',
             tone: 'hero',
           },
@@ -1507,8 +1570,9 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'citadel',
           accentColor: '#ff4d6d',
           heroes: [
-            { id: 'warrior', xPct: 0.3, yPct: 0.64, dir: 'right', scale: 2.8 },
-            { id: 'wizard', xPct: 0.72, yPct: 0.64, dir: 'left', scale: 2.8 },
+            { id: 'ranger', xPct: 0.16, yPct: 0.64, dir: 'right', scale: 2.55 },
+            { id: 'warrior', xPct: 0.36, yPct: 0.64, dir: 'right', scale: 2.7 },
+            { id: 'wizard', xPct: 0.74, yPct: 0.64, dir: 'left', scale: 2.75 },
           ],
         },
       },
@@ -1564,7 +1628,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 14,
     chapterLabel: 'Hồi IV · Bóc Trần Năm Bí Ẩn Chấn Động',
     title: 'Bí Ẩn II: Nhịp Tim Bên Trong Chiếc Rương Rêu',
-    subtitle: 'Từ tiếng cười "chắc là quái giả trang!" tới khoảnh khắc nước mắt rơi ướt mặt rêu',
+    subtitle: 'Từ nỗi nghi ngờ trong khu rừng cổ tới khoảnh khắc lặng người trước ý chí bất diệt',
     layout: 'manga-quad',
     accentColor: '#69db7c',
     cueSound: 'mystery',
@@ -1577,16 +1641,16 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p14_1',
         sceneTag: 'HỒ SƠ MẬT #02 · TÀN TÍCH RỪNG CỔ',
-        caption: 'Áp tai vào chiếc Rương Rêu đang rung bần bật, Thief nhảy dựng lùi lại cả mét: "Trời ơi, cái rương này có TIM ĐẬP! Khéo nó cắn đứt tay đó!!"',
+        caption: 'Khi áp tai xuống bề mặt chiếc Rương Rêu phủ kín dấu thời gian, Thief sững người lùi lại: bên trong lớp gỗ cổ đang vang lên nhịp đập trầm ấm như một trái tim còn sống.',
         sfx: 'THÌNH... THỊCH...',
         sfxColor: '#69db7c',
         sfxSound: 'mystery',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Chắc chắn là Mimic ăn thịt người!! Warrior mở trước đi!',
+            text: 'Cẩn thận... thứ bên trong chiếc rương này không phải cạm bẫy thông thường. Nó có nhịp đập của sự sống.',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'mystery',
           },
         ],
         scene: {
@@ -1652,7 +1716,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 15,
     chapterLabel: 'Hồi IV · Bóc Trần Năm Bí Ẩn Chấn Động',
     title: 'Bí Ẩn III: Kẻ Lái Buôn Không Mặt Trong Shop Bóng Tối',
-    subtitle: 'Pha "móc túi hụt" kinh điển nhất cuộc đời Thief — và giao kèo đẫm máu của Thần Chết',
+    subtitle: 'Bí mật kinh hoàng sau tấm màn tím — và giao kèo đẫm máu của Thần Chết Cổ Đại',
     layout: 'story-five',
     accentColor: '#cc5de8',
     cueSound: 'mystery',
@@ -1678,22 +1742,22 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p15_2',
-        sceneTag: 'TẬT XẤU KHÓ BỎ CỦA THIEF',
-        caption: 'Không tin có thứ gì "chỉ bán cho Abyss", Thief rón rén vòng ra sau lưng định chôm xem dưới áo choàng có gì... và bị một bàn tay XƯƠNG LẠNH NGẮT tóm gọn cổ tay!',
+        sceneTag: 'RANH GIỚI CỦA KẺ BUÔN LINH HỒN',
+        caption: 'Thief định tiến lại do thám nguồn năng lượng dưới lớp áo choàng tím, nhưng một bàn tay xương lạnh lẽo lập tức khóa chặt cổ tay anh trong luồng hắc khí nghẹt thở.',
         sfx: 'TÓM!!',
         sfxColor: '#ff4d6d',
         bubbles: [
           {
             speaker: 'Chủ Shop Vô Diện',
-            text: 'Ngón tay của ngươi ấm quá nhỉ... Muốn để lại đây làm tiền cọc không?',
+            text: 'Chạm vào thứ vượt quá sức chịu đựng của phàm nhân... ngươi không sợ linh hồn mình tan vỡ sao?',
             position: 'top-left',
             tone: 'dark',
           },
           {
-            speaker: 'Thief (Hồn Bay Lên Mây)',
-            text: 'ỐI DỒI ÔI THA MẠNG!! TUI CHỈ HỎI GIÁ THÔI MÀ!!',
+            speaker: 'Thief (Lùi Bước Cảnh Giác)',
+            text: 'Một uy áp lạnh đến thấu xương... Kẻ này tuyệt đối không phải người phàm!',
             position: 'bottom-right',
-            tone: 'comedy',
+            tone: 'mystery',
           },
         ],
         scene: {
@@ -1705,7 +1769,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p15_3',
         sceneTag: 'CUỘC ĐỐI THOẠI CỦA NHỮNG BÓNG MA',
-        caption: 'Abyss Sovereign ném túi Đầu Lâu Quỷ lên quầy. Chủ Shop bật cười rợn gáy: chỉ Ngài mới thấy được lồng ngực trống rỗng không tim bên dưới lớp áo tím.',
+        caption: 'Abyss Sovereign đặt túi Đầu Lâu Quỷ lên bệ đá. Bầu không khí chợt đông đặc: chỉ Ngài mới nhìn thấu lồng ngực trống rỗng không tim ẩn dưới lớp áo choàng tím.',
         bubbles: [
           {
             speaker: 'Chủ Shop Bóng Tối',
@@ -1726,7 +1790,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p15_4',
         sceneTag: 'SỨC MẠNH MỚI ĐƯỢC GIẢI PHÓNG',
-        caption: 'Hào Quang Đỏ Đen và Sóng Xung Kích Khai Hỏa bùng lên quanh người Abyss Sovereign — nhưng ánh mắt Celestial God đứng ở cửa lại thoáng nét u sầu.',
+        caption: 'Hào Quang Đỏ Đen và Sóng Xung Kích Khai Hỏa bùng lên quanh người Abyss Sovereign — khiến Celestial God đứng ở cửa lập tức siết chặt thanh kiếm cảnh giác.',
         sfx: 'BÙNG NỔ!!',
         sfxColor: '#ff1e3c',
         sfxSound: 'roar',
@@ -1743,7 +1807,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p15_5',
         sceneTag: 'TẤM BIA ĐÁ VỠ ĐÔI DƯỚI ĐÁY VỰC',
-        caption: 'Trên bước đường ra khỏi chợ đen, cả đội chạm trán tấm bia đá cổ xưa nhất thế giới — nơi cất giữ Bí Ẩn #4 về hai vị thần của nhóm.',
+        caption: 'Trên bước đường ra khỏi chợ đen, cả đội chạm trán tấm bia đá cổ xưa nhất thế giới — nơi cất giữ Bí Ẩn #4 về hai thế lực đối lập trong nhóm.',
         scene: {
           backdrop: 'mystery_twins',
           accentColor: '#22d3ee',
@@ -1757,28 +1821,28 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
   {
     pageNumber: 16,
     chapterLabel: 'Hồi IV · Bóc Trần Năm Bí Ẩn Chấn Động',
-    title: 'Bí Ẩn IV: Lời Thề Đau Đớn Của Ngôi Sao Sinh Đôi',
-    subtitle: 'Vì sao Thần Vương Ánh Sáng và Chúa Tể Hắc Ám chưa từng nhìn thẳng vào mắt nhau?',
+    title: 'Bí Ẩn IV: Lời Thề Đình Chiến Của Hai Kẻ Xa Lạ Tối Thượng',
+    subtitle: 'Vì sao Thần Vương Ánh Sáng và Chúa Tể Hắc Ám — hai thế lực hoàn toàn không liên quan — lại cùng chiến đấu?',
     layout: 'manga-quad',
     accentColor: '#22d3ee',
     cueSound: 'mystery',
     isMysteryPage: 4,
     secretNote: {
-      title: 'Giải Mã Bí Ẩn #4 · Nhật Thực Song Sinh',
-      detail: 'Celestial God và Abyss Sovereign vốn là HAI ANH EM RUỘT sinh ra từ cùng một ngôi sao. Khi độc tố Bóng Tối tràn lên đe dọa nuốt chửng cả hai, người em đã lặng lẽ uống cạn toàn bộ chất độc đó để anh trai được thuần khiết.',
+      title: 'Giải Mã Bí Ẩn #4 · Giao Ước Ánh Sáng & Vực Thẳm',
+      detail: 'Celestial God và Abyss Sovereign là HAI THỰC THỂ ĐỘC LẬP từ hai cõi hoàn toàn khác nhau — không hề có huyết thống hay quan hệ họ hàng. Vì cả Thiên Giới lẫn Vực Thẳm đều bị Demon King xâm chiếm, họ buộc phải lập giao ước đình chiến tạm thời để cùng tiêu diệt kẻ thù chung.',
     },
     panels: [
       {
         id: 'p16_1',
         sceneTag: 'HỒ SƠ MẬT #04 · BIA ĐÁ THƯỢNG CỔ',
-        caption: 'Wizard lau lớp bụi ngàn năm trên tấm bia đôi: một nửa rực lam thái dương, nửa kia nhuốm đỏ vực thẳm. Cả hai nửa ghép lại thành MỘT ngôi sao duy nhất!',
+        caption: 'Wizard lau lớp bụi ngàn năm trên tấm bia cổ: một nửa khắc ấn Thái Dương của Thiên Giới, nửa kia khắc ấn Vực Thẳm Độc Lập. Hai thế giới riêng biệt đã từng ký kết đình chiến một lần duy nhất!',
         sfx: 'CHẤN ĐỘNG!!',
         sfxColor: '#22d3ee',
         sfxSound: 'thunder',
         bubbles: [
           {
             speaker: 'Ranger (Sửng Sốt)',
-            text: 'Khoan đã... Tức là Thần Vương và Chúa Tể Hắc Ám vốn là HAI ANH EM SONG SINH?!',
+            text: 'Khoan đã... Họ chẳng hề là người một nhà hay chung nguồn gốc — họ chỉ tạm đình chiến vì Demon King?!',
             position: 'top-left',
             tone: 'mystery',
           },
@@ -1792,12 +1856,12 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p16_2',
-        sceneTag: 'HỒI ỨC NGÀN NĂM TRƯỚC',
-        caption: 'Trong ký ức xa xưa, khi lời nguyền Bóng Đêm trỗi dậy, chỉ một người có thể giữ lại hình hài Ánh Sáng để bảo vệ thế gian. Người em đã không chút do dự đưa tay đón lấy bóng tối.',
+        sceneTag: 'HAI THẾ GIỚI KHÔNG CHUNG LỐI',
+        caption: 'Trong quá khứ xa xôi, Thần Vương cai quản bầu trời cao bằng Thánh Quang; còn Chúa Tể Hắc Ám thống lĩnh Vực Thẳm bằng Hắc Hỏa và sừng quỷ. Hai kẻ chưa từng chạm mặt trước ngày đại họa giáng xuống.',
         bubbles: [
           {
-            speaker: 'Celestial God (Trong Ký Ức)',
-            text: 'Đừng! Chia cho huynh một nửa đi — đệ sẽ mãi bị cả thế giới ghét bỏ đó!!',
+            speaker: 'Celestial God (Lạnh Lùng)',
+            text: 'Đừng hiểu lầm. Ta không tin ngươi — nhưng ta cần hỏa lực của ngươi để nghiền nát Demon King!',
             position: 'top-left',
             tone: 'divine',
           },
@@ -1815,12 +1879,12 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p16_3',
-        sceneTag: 'NỖI ĐAU CHÔN GIẤU NGÀN NĂM',
-        caption: 'Một ngàn năm qua, người anh đứng trên trời cao nghe lời ca tụng; người em lủi thủi dưới đáy vực gánh hết tiếng nguyền rủa... nhưng chưa một ngày ngừng bảo vệ nhau.',
+        sceneTag: 'QUY TẮC CỦA KẺ ĐỘC HÀNH',
+        caption: 'Ngàn năm độc hành giữa Vực Thẳm, Abyss Sovereign chẳng phục tùng ai — kẻ nào dám đặt chân vào lãnh địa của Ngài, kể cả quỷ dữ hay thần linh, đều phải trả giá.',
         bubbles: [
           {
             speaker: 'Abyss Sovereign (Khẽ Quay Đi)',
-            text: 'Ánh sáng là phần của huynh. Lũ sâu bọ dơ bẩn kia... cứ để đệ dọn sạch trong bóng tối.',
+            text: 'Ta không cần liên minh. Giết xong Demon King, ngươi đi đường ngươi — ta về lại ngai vàng của ta.',
             position: 'bottom-right',
             tone: 'dark',
           },
@@ -1836,8 +1900,8 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p16_4',
-        sceneTag: 'CỘNG HƯỞNG NHẬT THỰC SONG SINH',
-        caption: 'Ngay trước mắt cả đội, bàn tay Trắng-Lam và bàn tay Đỏ-Đen cùng vung lên: tia sáng Thái Dương và Hắc Hỏa hòa quyện thổi tung cánh cổng tiến tới phòng Gacha Lượng Tử!',
+        sceneTag: 'VA CHẠM THÁI DƯƠNG & HẮC HỎA',
+        caption: 'Ngay trước mắt cả đội, hai đối thủ không chung dòng máu cùng vung tay: tia sáng Thái Dương và Hắc Hỏa va chạm nổ tung cánh cổng tiến tới phòng Gacha Lượng Tử!',
         sfx: 'CỘNG HƯỞNG!!',
         sfxColor: '#ffd43b',
         sfxSound: 'divine',
@@ -1860,20 +1924,20 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 17,
     chapterLabel: 'Hồi IV · Bóc Trần Năm Bí Ẩn Chấn Động',
     title: 'Bí Ẩn V: Cỗ Máy Gacha & Cái Giá 1–2% Thời Không',
-    subtitle: 'Sau giây phút nghẹn ngào là màn tranh luận cười ra nước mắt quanh chiếc máy 3 Ô',
+    subtitle: 'Quy luật công bằng ẩn sâu bên trong cỗ máy 3 ô ánh sáng',
     layout: 'story-five',
     accentColor: '#ffd43b',
     cueSound: 'jackpot',
     isMysteryPage: 5,
     secretNote: {
-      title: 'Giải Mã Bí Ẩn #5 · Neo Tỷ Lệ Vũ Trụ',
-      detail: 'Cỗ Máy Gacha thu đúng 1–2% số Xu hiện có làm "mỏ neo lượng tử": dù Chỉ Huy mới khởi đầu hay đã là tỷ phú, cánh cổng vẫn luôn mở công bằng theo đúng trọng lượng vận mệnh của bạn.',
+      title: 'Giải Mã Bí Ẩn #5 · Cái Giá Công Bằng',
+      detail: 'Cỗ Máy Gacha thu đúng 1–2% số Xu hiện có: dù bạn mới bắt đầu hay đã có rất nhiều tiền, mọi người đều mở cánh cổng với cùng một mức công bằng.',
     },
     panels: [
       {
         id: 'p17_1',
-        sceneTag: 'HỒ SƠ MẬT #05 · ĐỒNG HỒ LƯỢNG TỬ',
-        caption: 'Giữa căn phòng đầy bánh răng vàng, chiếc Máy Gacha 3 Ô đang nhấp nháy rực rỡ — và Thief lập tức rút Chìa Khóa ra đòi quay thử ngay lập tức!',
+        sceneTag: 'HỒ SƠ MẬT #05 · ĐỒNG HỒ THỜI GIAN',
+        caption: 'Giữa căn phòng đầy bánh răng vàng, cỗ máy 3 ô đang tỏa sáng bí ẩn — mở ra cánh cửa gọi vũ khí mạnh từ những thế giới khác.',
         sfx: 'CẠCH... XOAY!!',
         sfxColor: '#ffd43b',
         sfxSound: 'forge',
@@ -1886,18 +1950,18 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       },
       {
         id: 'p17_2',
-        sceneTag: 'THẮC MẮC TRIẾT HỌC CỦA THIEF',
-        caption: 'Khi thấy bảng giá ghi "Tốn 1–2% Xu hiện có", Thief tròn mắt tính toán rồi gãi đầu quay sang chất vấn Kỹ Sư Trưởng.',
+        sceneTag: 'QUY LUẬT CÔNG BẰNG',
+        caption: 'Nhìn dòng chữ cổ khắc trên thân máy: "Trả đúng 1–2% số xu đang có", Thief trầm ngâm quay sang hỏi Wizard.',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Khoan!! Tức là người có 100 xu thì tốn 1 xu, còn đại gia 1 triệu xu lại tốn 20 ngàn xu để quay CÙNG MỘT CÁI MÁY À?!',
+            text: 'Tại sao cỗ máy này không đặt một mức giá cố định, mà lại thu theo từng người?',
             position: 'top-left',
-            tone: 'comedy',
+            tone: 'mystery',
           },
           {
-            speaker: 'Wizard (Đeo Kính Đọc Hồ Sơ)',
-            text: 'Bởi nó xé rách không-thời gian dựa trên khối lượng gia tài làm mỏ neo! Công bằng tuyệt đối!',
+            speaker: 'Wizard (Đọc Chữ Cổ)',
+            text: 'Vì nó mở cổng theo số tài sản mà mỗi người có. Dù ít hay nhiều, ai cũng có cơ hội như nhau.',
             position: 'bottom-right',
             tone: 'mystery',
           },
@@ -1923,18 +1987,19 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#3bc9db',
           speedLines: true,
           energyBeam: true,
+          heroes: [{ id: 'thief', xPct: 0.2, yPct: 0.66, dir: 'right', scale: 2.4 }],
         },
       },
       {
         id: 'p17_4',
         sceneTag: 'BÁU VẬT TỪ DÒNG THỜI GIAN KHÁC',
-        caption: 'Khẩu Abyss Reaper Cannon cùng chiến xa Tank Apocalypse King rơi thẳng xuống sàn! Toàn đội há hốc mồm không tin vào mắt mình.',
+        caption: 'Khẩu Abyss Reaper Cannon cùng chiến xa Tank Apocalypse King giáng xuống giữa luồng ánh sáng vàng rực! Cả đội sững sờ trước uy thế của bảo vật thời không.',
         bubbles: [
           {
             speaker: 'Warrior',
-            text: 'Quay một phát ra nguyên chiếc xe tăng hạng nặng luôn hả trời?!',
+            text: 'Sức mạnh của dòng thời gian khác... Với vũ khí này, chúng ta thực sự có cơ hội đánh bại Demon King!',
             position: 'top-right',
-            tone: 'comedy',
+            tone: 'hero',
           },
         ],
         scene: {
@@ -1970,7 +2035,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p18_1',
         sceneTag: 'CỬA ẢI I · ĐAO PHỦ & MA VƯƠNG',
-        caption: 'Overlord giăng mưa 12 cầu lửa bóng đêm, còn Shadow Blade lướt xuyên không gian chém đao khí tím — Warrior & Thief chia đôi cánh đánh thẳng vào trung tâm!',
+        caption: 'Overlord tung mưa cầu lửa đen, còn Shadow Blade chém lưỡi kiếm tím — Warrior và Thief chia hai hướng xông thẳng vào trận!',
         sfx: 'XOẸTTT!!',
         sfxColor: '#b197fc',
         sfxSound: 'slash',
@@ -1978,16 +2043,20 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           backdrop: 'boss_gate',
           accentColor: '#ff4d4f',
           slashArcs: true,
+          heroes: [
+            { id: 'warrior', xPct: 0.16, yPct: 0.66, dir: 'right', scale: 2.3 },
+            { id: 'thief', xPct: 0.84, yPct: 0.66, dir: 'left', scale: 2.3 },
+          ],
           enemies: [
-            { archetype: 'boss', bossVariant: 'overlord', xPct: 0.34, yPct: 0.56, facingX: 1, scale: 0.72 },
-            { archetype: 'boss', bossVariant: 'shadow_blade', xPct: 0.68, yPct: 0.56, facingX: -1, scale: 0.72 },
+            { archetype: 'boss', bossVariant: 'overlord', xPct: 0.36, yPct: 0.54, facingX: 1, scale: 0.66 },
+            { archetype: 'boss', bossVariant: 'shadow_blade', xPct: 0.64, yPct: 0.54, facingX: -1, scale: 0.66 },
           ],
         },
       },
       {
         id: 'p18_2',
         sceneTag: 'CỬA ẢI II · BĂNG HÀ & THIÊN HỎA',
-        caption: 'Trên bầu trời dung nham, Thiên Hỏa Cự Long phun bão lửa đối đầu Ranger, còn Lich King dựng tường tinh thể băng ngăn bước chiến xa.',
+        caption: 'Giữa trời lửa nóng rực, Rồng Lửa phun bão lửa đối đầu Ranger, còn Lich King dựng tường băng chặn đường chiến xa.',
         sfx: 'GẦMMMM!!',
         sfxColor: '#ff6b00',
         sfxSound: 'roar',
@@ -1996,26 +2065,28 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           biomeId: 'inferno',
           accentColor: '#ff6b00',
           embers: true,
+          heroes: [{ id: 'ranger', xPct: 0.5, yPct: 0.72, dir: 'up', scale: 2.25 }],
           enemies: [
-            { archetype: 'boss', bossVariant: 'sky_fire_dragon', xPct: 0.36, yPct: 0.5, facingX: 1, scale: 0.72 },
-            { archetype: 'boss', bossVariant: 'lich_king', xPct: 0.7, yPct: 0.58, facingX: -1, scale: 0.72 },
+            { archetype: 'boss', bossVariant: 'sky_fire_dragon', xPct: 0.3, yPct: 0.44, facingX: 1, scale: 0.65 },
+            { archetype: 'boss', bossVariant: 'lich_king', xPct: 0.74, yPct: 0.56, facingX: -1, scale: 0.65 },
           ],
         },
       },
       {
         id: 'p18_3',
         sceneTag: 'CỬA ẢI III · HIỆP SĨ SA NGÃ & HƯ KHÔNG',
-        caption: 'Đại Thánh Hiệp Sĩ sa ngã vung cự kiếm vàng đánh bật lại Paladin, trong khi Hoàng Đế Hư Không bẻ cong trọng lực nuốt chửng mọi phát bắn!',
-        sfx: 'CẢNH BÁO ĐỎ!',
+        caption: 'Đại Hiệp Sĩ vung kiếm vàng đánh bật Paladin, trong khi Hoàng Đế Hư Không bóp méo bầu trời bằng tia sét tím!',
+        sfx: 'ĐOÀNGGGGG!!',
         sfxColor: '#ffd43b',
         sfxSound: 'thunder',
         scene: {
           backdrop: 'boss_gate',
           accentColor: '#e599f7',
           lightning: true,
+          heroes: [{ id: 'paladin', xPct: 0.16, yPct: 0.66, dir: 'right', scale: 2.35, stars: 5 }],
           enemies: [
-            { archetype: 'boss', bossVariant: 'boss_grand_knight', xPct: 0.34, yPct: 0.58, facingX: 1, scale: 0.72 },
-            { archetype: 'boss', bossVariant: 'void_emperor', xPct: 0.68, yPct: 0.56, facingX: -1, scale: 0.72 },
+            { archetype: 'boss', bossVariant: 'boss_grand_knight', xPct: 0.4, yPct: 0.58, facingX: -1, scale: 0.65 },
+            { archetype: 'boss', bossVariant: 'void_emperor', xPct: 0.74, yPct: 0.54, facingX: -1, scale: 0.65 },
           ],
         },
       },
@@ -2060,7 +2131,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
     pageNumber: 19,
     chapterLabel: 'Hồi V · Tổng Tiến Công Tầng Sâu Địa Ngục',
     title: 'Demon King · Mạng Thứ Hai Kinh Hoàng',
-    subtitle: 'Từ tiếng cười ăn mừng hụt tới khoảnh khắc dồn toàn bộ sinh mệnh vào đòn phản công cuối',
+    subtitle: 'Khoảnh khắc tưởng chừng kết thúc — cho tới khi uy áp thực sự thức tỉnh',
     layout: 'story-five',
     accentColor: '#ff1e3c',
     cueSound: 'explosion',
@@ -2075,7 +2146,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
         bubbles: [
           {
             speaker: 'Demon King',
-            text: 'Ồ? Vượt qua 7 tên rác rưởi đó rồi à? Tốt! Khởi động xong rồi đấy!',
+            text: 'Vượt qua bảy hung thần của ta rồi sao? Tốt... hãy để ta đích thân kết thúc hy vọng của các ngươi!',
             position: 'top-right',
             tone: 'dark',
           },
@@ -2085,21 +2156,25 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           accentColor: '#ff1e3c',
           lightning: true,
           embers: true,
-          enemies: [{ archetype: 'boss', bossVariant: 'demon_king', xPct: 0.52, yPct: 0.56, facingX: -1, scale: 0.9 }],
+          heroes: [
+            { id: 'warrior', xPct: 0.16, yPct: 0.66, dir: 'right', scale: 2.3 },
+            { id: 'paladin', xPct: 0.3, yPct: 0.64, dir: 'right', scale: 2.35, stars: 5 },
+          ],
+          enemies: [{ archetype: 'boss', bossVariant: 'demon_king', xPct: 0.66, yPct: 0.55, facingX: -1, scale: 0.85 }],
         },
       },
       {
         id: 'p19_2',
-        sceneTag: 'THANH MÁU ĐẦU TIÊN CHẠM 0 — ĂN MỪNG HỤT!',
-        caption: 'Sau loạt hỏa lực dồn dập từ cả bảy người, Demon King quỵ xuống! Thief nhảy lên nóc xe tăng hò reo sớm: "THẮNG RỒI!! CHIA XU THÔI ANH EM ƠI!!"',
-        sfx: 'HÚ HỒN?!',
+        sceneTag: 'THANH MÁU ĐẦU TIÊN CHẠM 0',
+        caption: 'Sau loạt hỏa lực dồn dập từ cả bảy chiến thần, Demon King quỵ xuống giữa làn khói đỏ. Thế nhưng bầu không khí không hề dịu lại — mặt đất bỗng nứt toác rung chuyển dữ dội hơn trước!',
+        sfx: 'CHẤN ĐỘNG!!',
         sfxColor: '#ffd43b',
         bubbles: [
           {
             speaker: 'Thief',
-            text: 'Ê khoan... sao mặt đất lại rung mạnh hơn nữa vậy?!',
+            text: 'Cảnh giác! Hắn chưa gục hẳn... luồng hắc khí đang tụ ngược về ngai vàng!',
             position: 'bottom-left',
-            tone: 'comedy',
+            tone: 'mystery',
           },
         ],
         scene: {
@@ -2132,7 +2207,9 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
           speedLines: true,
           lightning: true,
           embers: true,
-          enemies: [{ archetype: 'boss', bossVariant: 'demon_king', xPct: 0.56, yPct: 0.54, facingX: -1, scale: 0.94 }],
+          energyBeam: true,
+          vehicles: [{ id: 'tank_plasma_aegis', xPct: 0.24, yPct: 0.68, scale: 1.9, dir: 'right', stars: 5 }],
+          enemies: [{ archetype: 'boss', bossVariant: 'demon_king', xPct: 0.66, yPct: 0.54, facingX: -1, scale: 0.9 }],
         },
       },
       {
@@ -2189,7 +2266,7 @@ export const INTRO_COMIC_PAGES: IntroComicPage[] = [
       {
         id: 'p20_1',
         sceneTag: 'ĐỘI TIÊN PHONG ĐÃ SẴN SÀNG',
-        caption: 'Warrior siết lại chuôi kiếm, Ranger kéo căng dây cung, Thief mỉm cười tung đồng xu vàng, Wizard lật sang trang mới trắng tinh của Cổ Thư.',
+        caption: 'Warrior siết chặt chuôi kiếm, Ranger kéo căng dây cung, Thief rút cặp dao găm tím sắc lạnh, Wizard lật sang trang mới của Cổ Thư.',
         sfx: 'LÊN NÒNG!!',
         sfxColor: '#ffd43b',
         scene: {
