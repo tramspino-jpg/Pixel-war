@@ -1,4 +1,12 @@
-import { getBossArmorById, getGearSkinById, getHeroSkinById, getShieldById, getVehicleById, getWingById } from '../data/gameData';
+import {
+  getBossArmorById,
+  getGearSkinById,
+  getHeroSkinById,
+  getShieldById,
+  getVehicleById,
+  getWingById,
+  HERO_PHASE2_COSTS,
+} from '../data/gameData';
 import {
   BiomeId,
   BiomeTerrainFeature,
@@ -5155,7 +5163,8 @@ export function drawHeroSprite(
   armorId: BossArmorId = 'none',
   heroForgeLv = 0,
   skinId = 'default',
-  equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>
+  equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>,
+  phase2Active = false
 ) {
   const skinCfg = getHeroSkinById(skinId);
   const s = Math.max(1.45, heroId === 'abyss_sovereign' ? scale * 1.08 : scale);
@@ -7359,6 +7368,82 @@ export function drawHeroSprite(
         ctx.fillRect(Math.round(lx + 1.2 * s), Math.round(startY + 17.45 * s), Math.ceil(1.6 * s), Math.max(1, Math.ceil(0.55 * s)));
       }
     }
+  }
+
+  // 4. Phase 2 Thức Tỉnh (Awakened Super Form Aura, Crown Sigil, Rising Pillars & Glowing Eyes)
+  if (phase2Active) {
+    const p2Meta = HERO_PHASE2_COSTS[heroId];
+    const p2Col = heroId === 'abyss_sovereign' ? '#ff1833' : p2Meta?.color || theme.aura;
+    const p2Sub = heroId === 'abyss_sovereign' ? '#080102' : '#ffffff';
+    ctx.save();
+
+    // Multi-layered pulsing radiant energy halo behind/around hero
+    const pulse = 1 + Math.sin(animTime * 9) * 0.1;
+    ctx.globalAlpha = 0.78;
+    ctx.strokeStyle = p2Col;
+    ctx.lineWidth = Math.max(2, s * 0.85);
+    ctx.beginPath();
+    ctx.ellipse(0, Math.round(startY + 10.5 * s), Math.round(12.2 * s * pulse), Math.round(13.0 * s * pulse), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = p2Sub;
+    ctx.lineWidth = Math.max(1.2, s * 0.45);
+    ctx.setLineDash([Math.max(3, s * 1.4), Math.max(2, s * 1.0)]);
+    ctx.beginPath();
+    ctx.ellipse(0, Math.round(startY + 10.5 * s), Math.round(14.2 * s), Math.round(14.8 * s), 0, animTime * 3.5, animTime * 3.5 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rising Phase 2 Flame / Light Energy Pillars flanking hero
+    for (let k = 0; k < 6; k++) {
+      const sideX = (k % 2 === 0 ? -1 : 1) * (8.5 + (k % 3) * 2.1) * s;
+      const cycle = ((animTime * 2.4 + k * 0.27) % 1);
+      const py = startY + (18 - cycle * 22) * s;
+      const ph = (2.4 + Math.sin(animTime * 11 + k) * 0.7) * s;
+      ctx.globalAlpha = (1 - cycle) * 0.88;
+      ctx.fillStyle = k % 2 === 0 ? p2Col : p2Sub;
+      ctx.fillRect(Math.round(sideX - 0.6 * s), Math.round(py), Math.max(2, Math.ceil(1.2 * s)), Math.ceil(ph));
+    }
+
+    // Floating Awakened Phase 2 Crown / Twin Halo Crest above head
+    const crestY = Math.round(startY - 4.4 * s + Math.sin(animTime * 5) * 0.5 * s);
+    ctx.globalAlpha = 0.96;
+    if (heroId === 'abyss_sovereign') {
+      // Pure Shadow-Black & Blood-Red Crown Diadem (No angel wings)
+      ctx.fillStyle = '#080102';
+      ctx.fillRect(Math.round(-4.6 * s), Math.round(crestY - 0.8 * s), Math.ceil(9.2 * s), Math.ceil(2.0 * s));
+      ctx.fillStyle = '#ff1833';
+      ctx.fillRect(Math.round(-3.8 * s), Math.round(crestY - 2.0 * s), Math.ceil(1.2 * s), Math.ceil(2.2 * s));
+      ctx.fillRect(Math.round(-0.7 * s), Math.round(crestY - 3.0 * s), Math.ceil(1.4 * s), Math.ceil(3.2 * s));
+      ctx.fillRect(Math.round(2.6 * s), Math.round(crestY - 2.0 * s), Math.ceil(1.2 * s), Math.ceil(2.2 * s));
+    } else {
+      ctx.strokeStyle = p2Col;
+      ctx.lineWidth = Math.max(1.8, s * 0.75);
+      ctx.beginPath();
+      ctx.ellipse(0, crestY, Math.round(5.8 * s), Math.max(2, Math.round(1.7 * s)), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(-1.2 * s), Math.round(crestY - 2.4 * s), Math.ceil(0.8 * s), Math.ceil(2.4 * s));
+      ctx.fillRect(Math.round(0.4 * s), Math.round(crestY - 2.4 * s), Math.ceil(0.8 * s), Math.ceil(2.4 * s));
+    }
+
+    // Intensified Phase 2 Glowing Eyes highlight when visible
+    if (dir !== 'up') {
+      const eyeY = Math.round(startY + 5.7 * s);
+      const leftEyeX = Math.round(startX + 6.0 * s);
+      const rightEyeX = Math.round(startX + 10.1 * s);
+      const eyeW = Math.max(2, Math.round(1.9 * s));
+      const eyeH = Math.max(2, Math.round(1.6 * s));
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = heroId === 'abyss_sovereign' ? '#ff2a4b' : p2Col;
+      ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
+      ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
+      ctx.fillStyle = heroId === 'abyss_sovereign' ? '#ff758c' : '#ffffff';
+      ctx.fillRect(leftEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
+      ctx.fillRect(rightEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
+    }
+    ctx.restore();
   }
 
   ctx.restore();

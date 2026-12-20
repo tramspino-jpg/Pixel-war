@@ -93,7 +93,8 @@ service cloud.firestore {
         data.bestTimeSec is number && data.bestTimeSec >= 0 && data.bestTimeSec <= 10000000 &&
         data.bestKills is number && data.bestKills >= 0 && data.bestKills <= 100000000 &&
         (!('totalKills' in data) || (data.totalKills is number && data.totalKills >= 0 && data.totalKills <= 1000000000)) &&
-        (!('totalGachaPulls' in data) || (data.totalGachaPulls is number && data.totalGachaPulls >= 0 && data.totalGachaPulls <= 1000000000));
+        (!('totalGachaPulls' in data) || (data.totalGachaPulls is number && data.totalGachaPulls >= 0 && data.totalGachaPulls <= 1000000000)) &&
+        (!('attackPotions' in data) || (data.attackPotions is number && data.attackPotions >= 0 && data.attackPotions <= 1000000));
     }
 
     function isValidSaveEquipment(data) {
@@ -106,6 +107,7 @@ service cloud.firestore {
         isConfigKey(data.equippedShieldId, 40) &&
         isConfigKey(data.equippedArmorId, 40) &&
         isConfigKey(data.selectedBiomeId, 30) &&
+        (!('equippedWingId' in data) || isConfigKey(data.equippedWingId, 40)) &&
         (!('difficulty' in data) || data.difficulty in ['easy', 'normal', 'hard', 'super_hard']);
     }
 
@@ -159,6 +161,8 @@ service cloud.firestore {
         (!('vehicleArmorPlateLevels' in data) || (data.vehicleArmorPlateLevels is map && data.vehicleArmorPlateLevels.size() <= 15)) &&
         (!('unlockedHeroArmorPieces' in data) || (data.unlockedHeroArmorPieces is map && data.unlockedHeroArmorPieces.size() <= 15)) &&
         (!('equippedHeroArmorPieces' in data) || (data.equippedHeroArmorPieces is map && data.equippedHeroArmorPieces.size() <= 15)) &&
+        (!('unlockedWings' in data) || (data.unlockedWings is map && data.unlockedWings.size() <= 40)) &&
+        (!('unlockedHeroPhase2' in data) || (data.unlockedHeroPhase2 is map && data.unlockedHeroPhase2.size() <= 20)) &&
         data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
         data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
         data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
@@ -210,6 +214,7 @@ service cloud.firestore {
           'totalKills', 'totalGachaPulls', 'claimedAchievements', 'difficulty',
           'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
           'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
+          'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -339,6 +344,7 @@ service cloud.firestore {
                 'totalKills', 'totalGachaPulls', 'claimedAchievements', 'difficulty',
                 'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
                 'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
+                'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
                 'updatedAt'
               ])
             )

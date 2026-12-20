@@ -390,6 +390,25 @@
           "type": "object",
           "description": "Map of HeroArmorPieceSlot -> equipped boolean."
         },
+        "attackPotions": {
+          "type": "number",
+          "description": "Number of Gacha-only Attack Wave Potions owned."
+        },
+        "unlockedWings": {
+          "type": "object",
+          "description": "Map of WingId -> unlocked boolean."
+        },
+        "equippedWingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped Wing ID or none."
+        },
+        "unlockedHeroPhase2": {
+          "type": "object",
+          "description": "Map of HeroId -> Phase 2 unlocked boolean."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

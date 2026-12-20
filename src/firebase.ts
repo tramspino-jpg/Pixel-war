@@ -533,6 +533,12 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
       parsed.equippedHeroArmorPieces,
       15
     ),
+    unlockedWings: clampBoolMap(parsed.unlockedWings, 40),
+    equippedWingId:
+      typeof parsed.equippedWingId === 'string' && parsed.equippedWingId.length > 0 && parsed.equippedWingId.length <= 40
+        ? parsed.equippedWingId
+        : 'none',
+    unlockedHeroPhase2: clampBoolMap(parsed.unlockedHeroPhase2, 20),
   };
 }
 
@@ -712,6 +718,9 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     vehicleArmorPlateLevels: clean.vehicleArmorPlateLevels || {},
     unlockedHeroArmorPieces: clean.unlockedHeroArmorPieces || {},
     equippedHeroArmorPieces: clean.equippedHeroArmorPieces || {},
+    unlockedWings: clean.unlockedWings || {},
+    equippedWingId: clean.equippedWingId || 'none',
+    unlockedHeroPhase2: clean.unlockedHeroPhase2 || {},
     updatedAt: serverTimestamp(),
   };
 
@@ -1026,6 +1035,9 @@ export async function adminUpdateCloudUserSave(targetUid: string, nextState: Per
       vehicleArmorPlateLevels: clean.vehicleArmorPlateLevels || {},
       unlockedHeroArmorPieces: clean.unlockedHeroArmorPieces || {},
       equippedHeroArmorPieces: clean.equippedHeroArmorPieces || {},
+      unlockedWings: clean.unlockedWings || {},
+      equippedWingId: clean.equippedWingId || 'none',
+      unlockedHeroPhase2: clean.unlockedHeroPhase2 || {},
       updatedAt: serverTimestamp(),
     });
     return true;

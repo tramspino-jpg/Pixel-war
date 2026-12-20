@@ -5741,6 +5741,24 @@ export function loadPersistentState(): PersistentState {
         },
         { ...DEFAULT_PERSISTENT_STATE.equippedHeroArmorPieces }
       ),
+      unlockedWings: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedWings)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        {}
+      ),
+      equippedWingId:
+        parsed.equippedWingId && parsed.equippedWingId !== 'none'
+          ? getWingById(String(parsed.equippedWingId))?.id || 'none'
+          : 'none',
+      unlockedHeroPhase2: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedHeroPhase2)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        {}
+      ),
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {

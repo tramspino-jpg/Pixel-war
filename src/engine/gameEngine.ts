@@ -949,6 +949,7 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     vehicleDestroyed: false,
     phase2Active: false,
     phase2TransformTimer: 0,
+    phase2UsedHeroes: {},
     corpses: [],
     carriedCorpse: null,
     skyLightningCd: 0,
@@ -1988,20 +1989,42 @@ function applyPlayerDamage(
 
   if (p.hp <= 0) {
     // Purchasable Phase 2 revival transformation!
-    if (!session.phase2Active && session.phase2TransformTimer <= 0 && persist.unlockedHeroPhase2?.[session.heroId]) {
+    if (
+      !session.phase2Active &&
+      session.phase2TransformTimer <= 0 &&
+      !session.phase2UsedHeroes?.[session.heroId] &&
+      persist.unlockedHeroPhase2?.[session.heroId]
+    ) {
       p.hp = 1;
-      p.invulnTimer = 2.8;
-      p.shieldTimer = 2.8;
+      p.invulnTimer = 3.2;
+      p.shieldTimer = 3.2;
+      p.frozenTimer = 0;
+      p.freezeGauge = 0;
+      p.burnTimer = 0;
+      p.poisonTimer = 0;
+      p.slowTimer = 0;
+      p.dashTimer = 0;
       session.phase2TransformTimer = 1.55;
       session.screenShake = Math.max(session.screenShake, 26);
+      audioEngine.playerDeathCharge();
       audioEngine.phase2TransformBoom();
       const p2Meta = HERO_PHASE2_COSTS[session.heroId];
+      pushShockwaveSafe(session, {
+        x: p.x,
+        y: p.y,
+        radius: 16,
+        maxRadius: 240,
+        life: 0.48,
+        maxLife: 0.48,
+        color: p2Meta.color,
+        lineWidth: 8,
+      });
       session.floatingTexts.push({
         x: p.x,
-        y: p.y - 52,
-        text: `⚡ THỨC TỈNH: ${p2Meta.title.toUpperCase()}!`,
+        y: p.y - 54,
+        text: `⚡ THỨC TỈNH PHASE 2: ${p2Meta.title.toUpperCase()}!`,
         color: '#ffffff',
-        life: 1.9,
+        life: 2.1,
         big: true,
       });
       return false;
@@ -10048,43 +10071,133 @@ export function stepGame(
     const prevT = session.phase2TransformTimer;
     session.elapsed += dt;
     session.phase2TransformTimer = Math.max(0, session.phase2TransformTimer - dt);
-    session.screenShake = Math.max(session.screenShake, session.phase2TransformTimer > 0.65 ? 8 : 26);
+    p.hp = Math.max(1, p.hp);
+    p.invulnTimer = Math.max(p.invulnTimer, 1.5);
+    p.shieldTimer = Math.max(p.shieldTimer, 1.5);
+    session.screenShake = Math.max(session.screenShake, session.phase2TransformTimer > 0.65 ? 10 : 28);
+
+    // Rising light sparks during ascension
+    if (session.phase2TransformTimer > 0.6 && Math.random() < 0.75) {
+      const p2Col = HERO_PHASE2_COSTS[session.heroId]?.color || '#ffd43b';
+      pushParticleSafe(session, {
+        x: p.x + (Math.random() - 0.5) * 44,
+        y: p.y - 10 - Math.random() * 55,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -140 - Math.random() * 140,
+        size: 5 + Math.random() * 4,
+        color: Math.random() < 0.45 ? '#ffffff' : p2Col,
+        life: 0.4,
+        maxLife: 0.4,
+      });
+    }
+
     if (prevT > 0.6 && session.phase2TransformTimer <= 0.6) {
       session.phase2Active = true;
+      session.phase2UsedHeroes = { ...(session.phase2UsedHeroes || {}), [session.heroId]: true };
+      p.tankHatchOpen = true;
       const p2Meta = HERO_PHASE2_COSTS[session.heroId];
-      p.maxHp = Math.round(p.maxHp * (session.heroId === 'abyss_sovereign' ? 2.8 : session.heroId === 'celestial_god' ? 2.5 : session.heroId === 'paladin' ? 2.4 : 2.2));
+      const hpMult =
+        session.heroId === 'abyss_sovereign' ? 2.8 : session.heroId === 'celestial_god' ? 2.5 : session.heroId === 'paladin' ? 2.4 : 2.2;
+      const dmgMult =
+        session.heroId === 'abyss_sovereign'
+          ? 2.3
+          : session.heroId === 'celestial_god'
+          ? 2.1
+          : session.heroId === 'thief'
+          ? 1.95
+          : session.heroId === 'wizard'
+          ? 1.9
+          : session.heroId === 'warrior'
+          ? 1.8
+          : 1.85;
+      const armorBonus =
+        session.heroId === 'abyss_sovereign'
+          ? 0.42
+          : session.heroId === 'paladin'
+          ? 0.4
+          : session.heroId === 'celestial_god'
+          ? 0.38
+          : session.heroId === 'warrior'
+          ? 0.35
+          : 0.3;
+      const speedMult = session.heroId === 'thief' ? 1.4 : session.heroId === 'ranger' ? 1.35 : 1.25;
+
+      p.maxHp = Math.round(p.maxHp * hpMult);
       p.hp = p.maxHp;
-      p.baseDmg = Math.round(p.baseDmg * (session.heroId === 'abyss_sovereign' ? 2.3 : session.heroId === 'celestial_god' ? 2.1 : 1.85));
-      p.armorPct = Math.min(0.9, p.armorPct + 0.35);
-      p.speed = Math.round(p.speed * 1.25);
+      p.baseDmg = Math.round(p.baseDmg * dmgMult);
+      p.armorPct = Math.min(0.94, p.armorPct + armorBonus);
+      p.speed = Math.round(p.speed * speedMult);
+      p.heroSkillCooldown = 0;
+      p.heroSkill2Cooldown = 0;
+      p.vehicleSkillCooldown = 0;
+      session.ultraSpecialCd = 0;
       session.vehicleHp = session.vehicleMaxHp;
       session.vehicleDestroyed = false;
-      audioEngine.explosion(1.9);
+      if (session.vehiclePlatesHp) {
+        for (const slot of ['front', 'rear', 'wheels', 'undercarriage', 'hull'] as VehicleArmorPlateSlot[]) {
+          const vp = session.vehiclePlatesHp[slot];
+          if (vp && vp.equipped) {
+            vp.hp = vp.maxHp;
+            vp.broken = false;
+            vp.hitFlash = 0;
+          }
+        }
+      }
+
+      audioEngine.explosion(2.0);
+      audioEngine.phase2TransformBoom();
       session.shockwaves.push(
-        { x: p.x, y: p.y, radius: 22, maxRadius: 560, life: 0.72, maxLife: 0.72, color: '#ffffff', lineWidth: 14 },
-        { x: p.x, y: p.y, radius: 16, maxRadius: 430, life: 0.56, maxLife: 0.56, color: p2Meta.color, lineWidth: 9 }
+        { x: p.x, y: p.y, radius: 24, maxRadius: 620, life: 0.78, maxLife: 0.78, color: '#ffffff', lineWidth: 16 },
+        { x: p.x, y: p.y, radius: 18, maxRadius: 480, life: 0.62, maxLife: 0.62, color: p2Meta.color, lineWidth: 11 },
+        { x: p.x, y: p.y, radius: 12, maxRadius: 340, life: 0.45, maxLife: 0.45, color: '#ffd43b', lineWidth: 7 }
       );
-      for (let k = 0; k < 64; k++) {
-        const ka = (k * Math.PI * 2) / 64;
-        const spd = 180 + Math.random() * 340;
+      for (let b = 0; b < 6; b++) {
+        const ba = (b * Math.PI * 2) / 6;
+        pushSmitePillarSafe(session, {
+          x: p.x + Math.cos(ba) * 125,
+          y: p.y + Math.sin(ba) * 125,
+          radius: 48,
+          color: p2Meta.color,
+          life: 0.65,
+          maxLife: 0.65,
+        });
+      }
+      for (let k = 0; k < 72; k++) {
+        const ka = (k * Math.PI * 2) / 72;
+        const spd = 200 + Math.random() * 380;
         pushParticleSafe(session, {
           x: p.x,
           y: p.y,
           vx: Math.cos(ka) * spd,
           vy: Math.sin(ka) * spd,
-          size: k % 2 === 0 ? 9 : 5,
+          size: k % 2 === 0 ? 10 : 6,
           color: k % 3 === 0 ? '#ffffff' : p2Meta.color,
-          life: 0.65,
-          maxLife: 0.65,
+          life: 0.72,
+          maxLife: 0.72,
         });
       }
-      const nukeDmg = Math.max(500, Math.round(p.baseDmg * 12));
+      const nukeDmg = Math.max(600, Math.round(p.baseDmg * 14));
       for (const e of session.enemies) {
-        if (e.hp > 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 460) {
-          damageEnemy(session, e, nukeDmg, true, cb);
+        if (e.hp > 0) {
+          const dist = Math.hypot(e.x - p.x, e.y - p.y);
+          if (dist <= 520) {
+            damageEnemy(session, e, nukeDmg, true, cb);
+            if (!e.isBoss && dist > 1) {
+              e.x += ((e.x - p.x) / dist) * 110;
+              e.y += ((e.y - p.y) / dist) * 110;
+            }
+          }
         }
       }
-      cb.onToast(`⚡ ${p2Meta.title.toUpperCase()} ĐÃ THỨC TỈNH! SIÊU MẠNH & SIÊU TRÂU!`);
+      session.floatingTexts.push({
+        x: p.x,
+        y: p.y - 68,
+        text: `🔥 PHASE 2: ${p2Meta.title.toUpperCase()}!`,
+        color: p2Meta.color,
+        life: 2.2,
+        big: true,
+      });
+      cb.onToast(`⚡ ${p2Meta.title.toUpperCase()} ĐÃ THỨC TỈNH! SIÊU MẠNH, HỒI ĐẦY MÁU & GIÁP XE!`);
     }
     return;
   }
@@ -16105,9 +16218,9 @@ export function renderGameSession(
       const heroOffsetX = facingDir === 'left' || facingDir === 'right' ? -p.facingX * 2 : 0;
       const isTankVeh = !!getEquippedVehicleStats(persist).veh.isTank;
       const onFootNow = !!session.vehicleDestroyed;
-      const showHeroInVeh = session.phase2TransformTimer > 0 || onFootNow || !isTankVeh || !!p.tankHatchOpen;
+      const showHeroInVeh = session.phase2Active || session.phase2TransformTimer > 0 || onFootNow || !isTankVeh || !!p.tankHatchOpen;
       const heroHatchY = (onFootNow ? p.y : isTankVeh ? p.y - 16 : p.y - 11) - phase2LiftY;
-      const heroScale = session.phase2Active ? 2.85 : session.phase2TransformTimer > 0 ? 2.75 : 2.42;
+      const heroScale = session.phase2Active ? 2.95 : session.phase2TransformTimer > 0 ? 2.82 : 2.42;
       const vehScale = isTankVeh ? 2.88 : 2.62;
       if (facingDir === 'up') {
         if (showHeroInVeh) {
@@ -16129,7 +16242,8 @@ export function renderGameSession(
             armorId,
             heroForgeLv,
             heroSkinId,
-            persist.equippedHeroArmorPieces
+            persist.equippedHeroArmorPieces,
+            !!session.phase2Active
           );
         }
         if (!onFootNow) {
@@ -16194,7 +16308,8 @@ export function renderGameSession(
             armorId,
             heroForgeLv,
             heroSkinId,
-            persist.equippedHeroArmorPieces
+            persist.equippedHeroArmorPieces,
+            !!session.phase2Active
           );
         }
         if (!onFootNow) {
@@ -16305,11 +16420,18 @@ export function renderGameSession(
         const p2Meta = HERO_PHASE2_COSTS[session.heroId];
         ctx.save();
         ctx.strokeStyle = p2Meta.color;
-        ctx.lineWidth = 3;
-        ctx.globalAlpha = 0.72 + Math.sin(session.elapsed * 8) * 0.2;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = 0.8 + Math.sin(session.elapsed * 8) * 0.18;
         ctx.beginPath();
-        ctx.arc(p.x, p.y - 4, 42 + Math.sin(session.elapsed * 6) * 4, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y - 4, 46 + Math.sin(session.elapsed * 6) * 4, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.strokeStyle = session.heroId === 'abyss_sovereign' ? '#090203' : '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 4, 54, session.elapsed * 3.2, session.elapsed * 3.2 + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
       }
       if (session.phase2TransformTimer > 0) {
@@ -16317,14 +16439,14 @@ export function renderGameSession(
         const glowY = heroHatchY - 8;
         ctx.save();
         ctx.fillStyle = `rgba(255,255,255,${Math.min(0.95, flashAlpha * 0.95)})`;
-        ctx.fillRect(p.x - 78, glowY - 560, 156, 620);
+        ctx.fillRect(p.x - 86, glowY - 560, 172, 620);
         ctx.beginPath();
-        ctx.arc(p.x, glowY, 62 + flashAlpha * 110, 0, Math.PI * 2);
+        ctx.arc(p.x, glowY, 68 + flashAlpha * 116, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#ffd43b';
-        ctx.lineWidth = 6;
+        ctx.strokeStyle = HERO_PHASE2_COSTS[session.heroId]?.color || '#ffd43b';
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.arc(p.x, glowY, 44 + flashAlpha * 82, 0, Math.PI * 2);
+        ctx.arc(p.x, glowY, 48 + flashAlpha * 88, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -18773,6 +18895,22 @@ function renderFirstPersonGameSession(
     ctx.strokeStyle = `rgba(255, 107, 53, ${feverPulse + 0.18})`;
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, viewW - 8, viewH - 8);
+    ctx.restore();
+  }
+  if (session.phase2Active) {
+    const p2Meta = HERO_PHASE2_COSTS[session.heroId];
+    ctx.save();
+    ctx.strokeStyle = p2Meta.color;
+    ctx.globalAlpha = 0.48 + Math.sin(session.elapsed * 9) * 0.18;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, viewW - 10, viewH - 10);
+    ctx.restore();
+  }
+  if (session.phase2TransformTimer > 0) {
+    const flashA = session.phase2TransformTimer > 0.6 ? (1.55 - session.phase2TransformTimer) / 0.95 : session.phase2TransformTimer / 0.6;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.88, flashA * 0.85)})`;
+    ctx.fillRect(0, 0, viewW, viewH);
     ctx.restore();
   }
 

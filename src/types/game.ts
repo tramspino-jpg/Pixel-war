@@ -1459,6 +1459,7 @@ export interface GameSession {
   vehicleDestroyed: boolean;
   phase2Active: boolean;
   phase2TransformTimer: number;
+  phase2UsedHeroes?: Partial<Record<HeroId, boolean>>;
   corpses: CorpseEntity[];
   carriedCorpse: CorpseEntity | null;
   skyLightningCd: number;
