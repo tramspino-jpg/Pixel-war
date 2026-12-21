@@ -73,7 +73,7 @@ import {
   VehicleId,
   WeaponStance,
 } from '../types/game';
-import { ActiveSessionAccountRef, verifyAdminPasscode } from '../utils/adminAccounts';
+import { ActiveSessionAccountRef, getAdminPasscodeLockoutRemainingSec, verifyAdminPasscode } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
 import { AdminPanel } from './AdminPanel';
 import { drawEquippedWingSprite } from '../utils/sprites';
@@ -174,6 +174,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
   const handleHeaderAdminUnlock = (e: React.FormEvent) => {
     e.preventDefault();
+    const lockSec = getAdminPasscodeLockoutRemainingSec();
+    if (lockSec > 0) {
+      audioEngine.uiError();
+      setNoticeMsg(`Nhập sai mã Admin quá nhiều lần. Vui lòng thử lại sau ${lockSec} giây.`);
+      return;
+    }
     if (verifyAdminPasscode(headerAdminCode)) {
       audioEngine.levelUp();
       setNoticeMsg(null);
@@ -182,7 +188,12 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       onChangeMode?.('admin');
     } else {
       audioEngine.uiError();
-      setNoticeMsg('Mã Admin không đúng! Phải nhập chính xác mã bí mật mới chuyển sang quyền Admin.');
+      const postLock = getAdminPasscodeLockoutRemainingSec();
+      setNoticeMsg(
+        postLock > 0
+          ? `Nhập sai 5 lần! Tạm khóa xác thực Admin trong ${postLock} giây.`
+          : 'Mã Admin không đúng! Phải nhập chính xác mã bí mật mới chuyển sang quyền Admin.'
+      );
     }
   };
 

@@ -15,14 +15,19 @@ import {
   saveCustomAccountToCloud,
 } from '../firebase';
 import { GunId, HeroId, PersistentState, ShieldId, VehicleId } from '../types/game';
+import { hashPasswordPBKDF2, isHashedPassword, sanitizeAvatarUrl, timingSafeEqualStr } from './passwordCrypto';
 
 export const ACCOUNT_REGISTRY_KEY = 'lands_blight_account_registry';
 export const CUSTOM_ACCOUNTS_KEY = 'lands_blight_custom_accounts';
 export const ADMIN_SALES_KEY = 'lands_blight_admin_sales';
-export const ADMIN_UNLOCKED_SESSION_KEY = 'lands_blight_admin_unlocked';
 
 // SHA-256 digest of the required admin code
 const ADMIN_PASSCODE_SHA256 = 'cd8c0f9428a353c280c3d8096ad422e3db365a01cc94fe6f2e0b727cdede8462';
+
+const ADMIN_MAX_ATTEMPTS = 5;
+const ADMIN_LOCKOUT_MS = 60_000;
+let adminFailedAttempts = 0;
+let adminLockoutUntil = 0;
 
 export function sha256Hex(input: string): string {
   const bytes = new TextEncoder().encode(input);
@@ -105,10 +110,30 @@ export function sha256Hex(input: string): string {
     .join('');
 }
 
+export function getAdminPasscodeLockoutRemainingSec(): number {
+  const rem = adminLockoutUntil - Date.now();
+  return rem > 0 ? Math.ceil(rem / 1000) : 0;
+}
+
 export function verifyAdminPasscode(input: string): boolean {
+  const now = Date.now();
+  if (now < adminLockoutUntil) {
+    return false;
+  }
   const normalized = input.trim();
   if (!normalized) return false;
-  return sha256Hex(normalized) === ADMIN_PASSCODE_SHA256;
+  const candidate = sha256Hex(normalized);
+  if (timingSafeEqualStr(candidate, ADMIN_PASSCODE_SHA256)) {
+    adminFailedAttempts = 0;
+    adminLockoutUntil = 0;
+    return true;
+  }
+  adminFailedAttempts += 1;
+  if (adminFailedAttempts >= ADMIN_MAX_ATTEMPTS) {
+    adminLockoutUntil = now + ADMIN_LOCKOUT_MS;
+    adminFailedAttempts = 0;
+  }
+  return false;
 }
 
 export type GameAccountType = 'google' | 'password' | 'guest';
@@ -120,7 +145,6 @@ export interface ActiveSessionAccountRef {
   emailOrUsername: string;
   uid?: string;
   customUsernameKey?: string;
-  password?: string;
 }
 
 export interface GameAccountRecord {
@@ -130,7 +154,8 @@ export interface GameAccountRecord {
   emailOrUsername: string;
   uid?: string;
   customAccountId?: string;
-  password?: string;
+  hasPassword?: boolean;
+  passwordHash?: string;
   photoURL?: string;
   lastLoginAt: number;
   updatedAtMs: number;
@@ -220,7 +245,7 @@ export function upsertAccountInRegistry(input: {
   emailOrUsername: string;
   uid?: string;
   customAccountId?: string;
-  password?: string;
+  hasPassword?: boolean;
   photoURL?: string;
   state: PersistentState;
   bumpLoginCount?: boolean;
@@ -232,23 +257,28 @@ export function upsertAccountInRegistry(input: {
   const reg = getLocalAccountRegistry();
   const prev = reg[input.registryId];
   const now = Date.now();
+  // Strip any legacy plaintext password from registry entries
+  const sanitizedPrev = prev ? { ...prev } : undefined;
+  if (sanitizedPrev && 'password' in sanitizedPrev) {
+    delete (sanitizedPrev as { password?: string }).password;
+  }
   reg[input.registryId] = {
     registryId: input.registryId,
     accountType: input.accountType,
-    displayName: input.displayName || prev?.displayName || 'Chiến Thần',
-    emailOrUsername: input.emailOrUsername || prev?.emailOrUsername || input.registryId,
-    uid: input.uid ?? prev?.uid,
-    customAccountId: input.customAccountId ?? prev?.customAccountId,
-    password: input.password ?? prev?.password,
-    photoURL: input.photoURL ?? prev?.photoURL,
-    lastLoginAt: input.bumpLoginCount ? now : prev?.lastLoginAt || now,
+    displayName: input.displayName || sanitizedPrev?.displayName || 'Chiến Thần',
+    emailOrUsername: input.emailOrUsername || sanitizedPrev?.emailOrUsername || input.registryId,
+    uid: input.uid ?? sanitizedPrev?.uid,
+    customAccountId: input.customAccountId ?? sanitizedPrev?.customAccountId,
+    hasPassword: input.hasPassword ?? sanitizedPrev?.hasPassword ?? input.accountType === 'password',
+    photoURL: sanitizeAvatarUrl(input.photoURL ?? sanitizedPrev?.photoURL ?? ''),
+    lastLoginAt: input.bumpLoginCount ? now : sanitizedPrev?.lastLoginAt || now,
     updatedAtMs: now,
-    loginCount: (prev?.loginCount || 0) + (input.bumpLoginCount ? 1 : prev ? 0 : 1),
-    source: prev?.source === 'cloud' ? 'both' : 'local',
-    soldTo: input.soldTo ?? prev?.soldTo,
-    salePrice: input.salePrice ?? prev?.salePrice,
-    saleNote: input.saleNote ?? prev?.saleNote,
-    soldAtMs: input.soldAtMs ?? prev?.soldAtMs,
+    loginCount: (sanitizedPrev?.loginCount || 0) + (input.bumpLoginCount ? 1 : sanitizedPrev ? 0 : 1),
+    source: sanitizedPrev?.source === 'cloud' ? 'both' : 'local',
+    soldTo: input.soldTo ?? sanitizedPrev?.soldTo,
+    salePrice: input.salePrice ?? sanitizedPrev?.salePrice,
+    saleNote: input.saleNote ?? sanitizedPrev?.saleNote,
+    soldAtMs: input.soldAtMs ?? sanitizedPrev?.soldAtMs,
     state: sanitizePersistentState(input.state),
   };
   saveLocalAccountRegistry(reg);
@@ -265,18 +295,25 @@ export async function getMergedAdminAccounts(): Promise<{
 
   const mergedMap = new Map<string, GameAccountRecord>();
 
-  // 1. Seed from local registry
+  // 1. Seed from local registry (scrub any legacy plaintext password fields)
   for (const [id, rec] of Object.entries(localReg)) {
-    mergedMap.set(id, {
+    const cleanRec: GameAccountRecord = {
       ...rec,
+      photoURL: sanitizeAvatarUrl(rec.photoURL),
+      hasPassword: rec.hasPassword ?? rec.accountType === 'password',
       state: sanitizePersistentState(rec.state),
-    });
+    };
+    if ('password' in cleanRec) {
+      delete (cleanRec as { password?: string }).password;
+    }
+    mergedMap.set(id, cleanRec);
   }
 
   // 2. Ensure all local custom password accounts appear even if registered prior to registry
   for (const [unameKey, entry] of Object.entries(localCustom)) {
     const regId = `pw:${normalizeAccountId(unameKey)}`;
     const existing = mergedMap.get(regId);
+    const storedHash = isHashedPassword(entry.pass) ? entry.pass : undefined;
     if (!existing) {
       mergedMap.set(regId, {
         registryId: regId,
@@ -284,15 +321,19 @@ export async function getMergedAdminAccounts(): Promise<{
         displayName: unameKey,
         emailOrUsername: unameKey,
         customAccountId: normalizeAccountId(unameKey),
-        password: entry.pass,
+        hasPassword: true,
+        passwordHash: storedHash,
         lastLoginAt: Date.now(),
         updatedAtMs: Date.now(),
         loginCount: 1,
         source: 'local',
         state: sanitizePersistentState(entry.state),
       });
-    } else if (!existing.password && entry.pass) {
-      existing.password = entry.pass;
+    } else {
+      existing.hasPassword = true;
+      if (!existing.passwordHash && storedHash) {
+        existing.passwordHash = storedHash;
+      }
     }
   }
 
@@ -308,7 +349,7 @@ export async function getMergedAdminAccounts(): Promise<{
         displayName: u.displayName || existing?.displayName || 'Google User',
         emailOrUsername: u.email || existing?.emailOrUsername || u.uid,
         uid: u.uid,
-        photoURL: u.photoURL || existing?.photoURL,
+        photoURL: sanitizeAvatarUrl(u.photoURL || existing?.photoURL || ''),
         lastLoginAt: Math.max(u.updatedAtMs, existing?.lastLoginAt || 0),
         updatedAtMs: Math.max(u.updatedAtMs, existing?.updatedAtMs || 0),
         loginCount: existing?.loginCount || 1,
@@ -324,13 +365,15 @@ export async function getMergedAdminAccounts(): Promise<{
     for (const c of cloud.customAccounts) {
       const regId = `pw:${normalizeAccountId(c.accountId)}`;
       const existing = mergedMap.get(regId);
+      const cloudHash = c.password && isHashedPassword(c.password) ? c.password : existing?.passwordHash;
       mergedMap.set(regId, {
         registryId: regId,
         accountType: 'password',
         displayName: c.username || existing?.displayName || c.accountId,
         emailOrUsername: c.username || existing?.emailOrUsername || c.accountId,
         customAccountId: c.accountId,
-        password: c.password || existing?.password,
+        hasPassword: true,
+        passwordHash: cloudHash,
         lastLoginAt: Math.max(c.updatedAtMs, existing?.lastLoginAt || 0),
         updatedAtMs: Math.max(c.updatedAtMs, existing?.updatedAtMs || 0),
         loginCount: existing?.loginCount || 1,
@@ -394,15 +437,26 @@ export async function saveAdminAccountChanges(
   if (target.accountType === 'password') {
     const unameKey = target.emailOrUsername.trim().toLowerCase();
     const map = getLocalCustomAccountsMap();
-    const pass = target.password || map[unameKey]?.pass || '123456';
-    map[unameKey] = { pass, state: clean };
-    saveLocalCustomAccountsMap(map);
-    await saveCustomAccountToCloud(target.emailOrUsername, pass, clean, {
-      soldTo: target.soldTo,
-      salePrice: target.salePrice,
-      saleNote: target.saleNote,
-    });
-    cloudSaved = true;
+    const existingCred = target.passwordHash || map[unameKey]?.pass || '';
+    if (existingCred) {
+      const storedCred = isHashedPassword(existingCred) ? existingCred : await hashPasswordPBKDF2(existingCred);
+      map[unameKey] = { pass: storedCred, state: clean };
+      saveLocalCustomAccountsMap(map);
+      await saveCustomAccountToCloud(target.emailOrUsername, storedCred, clean, {
+        soldTo: target.soldTo,
+        salePrice: target.salePrice,
+        saleNote: target.saleNote,
+      });
+      cloudSaved = true;
+    } else {
+      // Cloud-only state update without altering existing password credential
+      await saveCustomAccountToCloud(target.emailOrUsername, '', clean, {
+        soldTo: target.soldTo,
+        salePrice: target.salePrice,
+        saleNote: target.saleNote,
+      });
+      cloudSaved = true;
+    }
   }
 
   // Update Google cloud user save if Google account
@@ -441,31 +495,46 @@ export async function executeAccountSale(params: {
       message: 'Vui lòng nhập Tên đăng nhập & Mật khẩu bàn giao cho khách!',
     };
   }
+  if (!/^[a-zA-Z0-9_.-]{2,40}$/.test(cleanUser)) {
+    return {
+      ok: false,
+      cloudRecorded: false,
+      message: 'Username bàn giao phải dài 2-40 ký tự, chỉ gồm chữ, số và (_ . -).',
+    };
+  }
+  if (cleanPass.length < 6 || cleanPass.length > 120) {
+    return {
+      ok: false,
+      cloudRecorded: false,
+      message: 'Mật khẩu bàn giao phải dài từ 6 đến 120 ký tự để đảm bảo bảo mật.',
+    };
+  }
 
   const now = Date.now();
   const clonedState = sanitizePersistentState(target.state);
   const unameKey = cleanUser.toLowerCase();
   const accountId = normalizeAccountId(cleanUser);
+  const hashedPass = await hashPasswordPBKDF2(cleanPass);
 
-  // 1. Provision buyer's playable Password Account locally + cloud
+  // 1. Provision buyer's playable Password Account locally + cloud using PBKDF2 hash
   const map = getLocalCustomAccountsMap();
-  map[unameKey] = { pass: cleanPass, state: clonedState };
+  map[unameKey] = { pass: hashedPass, state: clonedState };
   saveLocalCustomAccountsMap(map);
 
-  await saveCustomAccountToCloud(cleanUser, cleanPass, clonedState, {
+  await saveCustomAccountToCloud(cleanUser, hashedPass, clonedState, {
     soldTo: buyerName.trim() || 'Khách VIP',
     salePrice: salePrice.trim() || 'Thỏa thuận',
     saleNote: note.trim(),
   });
 
-  // 2. Record buyer's account in local registry
+  // 2. Record buyer's account in local registry (without storing password)
   upsertAccountInRegistry({
     registryId: `pw:${accountId}`,
     accountType: 'password',
     displayName: `${cleanUser} (${buyerName.trim() || 'Khách mua'})`,
     emailOrUsername: cleanUser,
     customAccountId: accountId,
-    password: cleanPass,
+    hasPassword: true,
     state: clonedState,
     bumpLoginCount: false,
     soldTo: buyerName.trim() || 'Khách mua',

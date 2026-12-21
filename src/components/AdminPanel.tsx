@@ -30,6 +30,7 @@ import {
   executeAccountSale,
   GameAccountRecord,
   GameAccountType,
+  getAdminPasscodeLockoutRemainingSec,
   getMergedAdminAccounts,
   LocalSaleRecord,
   saveAdminAccountChanges,
@@ -136,6 +137,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const handleUnlockSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const lockSec = getAdminPasscodeLockoutRemainingSec();
+    if (lockSec > 0) {
+      audioEngine.playerHurt();
+      setPassError(`Nhập sai mã Admin quá nhiều lần. Vui lòng thử lại sau ${lockSec} giây.`);
+      return;
+    }
     if (verifyAdminPasscode(passInput)) {
       audioEngine.levelUp();
       setPassError(null);
@@ -143,7 +150,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       onSetAdminUnlocked(true);
     } else {
       audioEngine.playerHurt();
-      setPassError('Mã Admin không chính xác! Vui lòng nhập đúng mã bí mật để chuyển sang quyền Admin.');
+      const postLock = getAdminPasscodeLockoutRemainingSec();
+      setPassError(
+        postLock > 0
+          ? `Nhập sai 5 lần! Tạm khóa xác thực Admin trong ${postLock} giây.`
+          : 'Mã Admin không chính xác! Vui lòng nhập đúng mã bí mật để chuyển sang quyền Admin.'
+      );
     }
   };
 
@@ -477,8 +489,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   </div>
                   <div className="text-right text-[11px] font-mono-num">
                     <div className="text-[#74c0fc]">{selectedAccount.emailOrUsername}</div>
-                    {selectedAccount.password && (
-                      <div className="text-[#ffd43b]">Mật khẩu hiện tại: {selectedAccount.password}</div>
+                    {selectedAccount.hasPassword && (
+                      <div className="text-[#69db7c]">Mật khẩu: Đã bảo vệ PBKDF2</div>
                     )}
                   </div>
                 </div>

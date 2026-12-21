@@ -17,15 +17,19 @@ import {
   getHeroById,
   getHeroComputedStats,
   getHeroSkinById,
+  getPetById,
   getVehicleAuxGunById,
   getVehicleById,
   GUNS,
   HERO_STAR_EVOLUTIONS,
   HEROES,
+  PETS,
   SHIELDS,
   SKILL_POOL,
   SKILL_STAR_TIERS,
   SKULL_TO_DARK_COIN_RATE,
+  switchHeroWithRemember,
+  syncCurrentHeroLoadout,
   VEHICLE_ATTACHMENTS,
   VEHICLES,
 } from '../data/gameData';
@@ -43,6 +47,7 @@ import {
   SkillStarTier,
 } from '../types/game';
 import { ActiveSessionAccountRef } from '../utils/adminAccounts';
+import { sanitizeAvatarUrl } from '../utils/passwordCrypto';
 import { audioEngine } from '../utils/audio';
 import { AchievementModal } from './AchievementModal';
 import { CodexModal } from './CodexModal';
@@ -50,6 +55,7 @@ import { DailyQuestsModal } from './DailyQuestsModal';
 import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
 import { MossyChestModal } from './MossyChestModal';
+import { PetModal } from './PetModal';
 import { ShopModal, ShopMode } from './ShopModal';
 import { BiomePreviewCanvas, EnemyPreviewCanvas, HeroPreviewCanvas, LoadoutComboPreview, SkillSimulatorCanvas } from './SpritePreview';
 
@@ -134,6 +140,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [mossyChestOpen, setMossyChestOpen] = useState(false);
   const [forgeOpen, setForgeOpen] = useState(false);
   const [gachaOpen, setGachaOpen] = useState(false);
+  const [petOpen, setPetOpen] = useState(false);
   const [darkShopOpen, setDarkShopOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [bestiaryOpen, setBestiaryOpen] = useState(false);
@@ -380,16 +387,19 @@ export const Lobby: React.FC<LobbyProps> = ({
                 className="bg-[#0d1814] border border-[#2f6b47]/70 px-2.5 py-1 rounded-lg flex items-center gap-2 text-xs shrink-0"
                 title={`Tài khoản: ${accountUser.email}`}
               >
-                {accountUser.photoURL ? (
-                  <img
-                    src={accountUser.photoURL}
-                    alt={accountUser.displayName}
-                    className="w-5 h-5 rounded-full border border-[#ffd43b]/80 object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <Cloud className="w-4 h-4 text-[#69db7c]" />
-                )}
+                {(() => {
+                  const safePhoto = sanitizeAvatarUrl(accountUser.photoURL);
+                  return safePhoto ? (
+                    <img
+                      src={safePhoto}
+                      alt={accountUser.displayName}
+                      className="w-5 h-5 rounded-full border border-[#ffd43b]/80 object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <Cloud className="w-4 h-4 text-[#69db7c]" />
+                  );
+                })()}
                 <div className="hidden sm:flex flex-col leading-tight">
                   <span className="font-bold text-white max-w-[110px] truncate">{accountUser.displayName}</span>
                   <span className="text-[10px] text-[#69db7c]">
@@ -720,6 +730,18 @@ export const Lobby: React.FC<LobbyProps> = ({
               <button
                 onClick={() => {
                   audioEngine.uiClick();
+                  setPetOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#0c3a4f] to-[#13546b] hover:brightness-110 border-[#38bdf8]/70 text-[#e0f2fe] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Mua & nâng cấp Pet xe mini / bay, lắp đủ súng, khiên, gai, cưa, giáp, cánh!"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc]" />
+                <span>Pet ({PETS.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
                   setShopMode('gun');
                 }}
                 className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#1b232a] hover:bg-[#232e36] border-[#ff922b]/50 text-[#ffe8cc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -922,9 +944,31 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </span>
                 <span>CHỌN CHIẾN THẦN RA TRẬN</span>
               </h1>
-              <span className="text-xs text-[#b5c7bc]">
-                Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onUpdateState((prev) => {
+                      const nextRemember = !prev.rememberLoadout;
+                      const updated: PersistentState = { ...prev, rememberLoadout: nextRemember };
+                      return nextRemember ? syncCurrentHeroLoadout(updated) : updated;
+                    });
+                  }}
+                  className={`combat-btn px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5 border cursor-pointer transition ${
+                    state.rememberLoadout
+                      ? 'bg-[#194225] border-[#51cf66] text-[#b2f2bb] shadow-[0_0_12px_rgba(81,207,102,0.3)]'
+                      : 'bg-[#1b2024] border-white/20 text-[#9eb2a7]'
+                  }`}
+                  title="Khi BẬT: mỗi nhân vật sẽ tự lưu và khôi phục riêng bộ Giáp, Xe, Súng, Cánh & Pet khi chuyển qua lại!"
+                >
+                  <span>{state.rememberLoadout ? '🔒' : '🔓'}</span>
+                  <span>Ghi nhớ vũ khí: {state.rememberLoadout ? 'BẬT' : 'TẮT'}</span>
+                </button>
+                <span className="text-xs text-[#b5c7bc] hidden md:inline">
+                  Nâng sao (1★–5★) mở khóa giáp vai, áo choàng, vương miện, cánh &amp; thánh quang trực tiếp
+                </span>
+              </div>
             </div>
             <div className="combat-spike-divider" />
           </div>
@@ -941,28 +985,7 @@ export const Lobby: React.FC<LobbyProps> = ({
                   key={hero.id}
                   onClick={() => {
                     audioEngine.uiClick();
-                    onUpdateState((prev) => {
-                      const curGun = prev.equippedGunId !== 'none' ? getGunById(prev.equippedGunId as GunId) : null;
-                      const secGun = prev.secondaryGunId && prev.secondaryGunId !== 'none' ? getGunById(prev.secondaryGunId as GunId) : null;
-                      const curVeh = getVehicleById(prev.equippedVehicleId);
-                      const resetGun =
-                        curGun && curGun.heroRestricted && curGun.heroRestricted !== hero.id
-                          ? prev.unlockedGuns?.pistol_silver
-                            ? 'pistol_silver'
-                            : 'none'
-                          : prev.equippedGunId;
-                      const resetSecGun =
-                        secGun && secGun.heroRestricted && secGun.heroRestricted !== hero.id ? 'none' : prev.secondaryGunId;
-                      const resetVeh = curVeh.heroRestricted && curVeh.heroRestricted !== hero.id ? 'buggy_scout' : prev.equippedVehicleId;
-                      return {
-                        ...prev,
-                        selectedHeroId: hero.id,
-                        equippedGunId: resetGun,
-                        secondaryGunId: resetSecGun,
-                        mountedGunId: resetGun,
-                        equippedVehicleId: resetVeh,
-                      };
-                    });
+                    onUpdateState((prev) => switchHeroWithRemember(prev, hero.id));
                   }}
                   className={`pixel-panel p-2.5 flex flex-col items-center text-left transition-all duration-150 cursor-pointer relative overflow-hidden ${
                     selected
@@ -1652,6 +1675,23 @@ export const Lobby: React.FC<LobbyProps> = ({
                       Lò Rèn &amp; Giáp
                     </button>
                   </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                    <span className="font-bold text-[#7dd3fc] truncate flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" />
+                      <span className="truncate">
+                        Pet: {getPetById(state.equippedPetId)?.name || 'Chưa mang pet'}
+                      </span>
+                    </span>
+                    <button
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setPetOpen(true);
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      Trại Pet
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2208,6 +2248,14 @@ export const Lobby: React.FC<LobbyProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {petOpen && (
+        <PetModal
+          state={state}
+          onUpdateState={onUpdateState}
+          onClose={() => setPetOpen(false)}
+        />
       )}
     </div>
   );

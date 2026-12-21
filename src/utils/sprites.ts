@@ -2,6 +2,7 @@ import {
   getBossArmorById,
   getGearSkinById,
   getHeroSkinById,
+  getPetById,
   getShieldById,
   getVehicleById,
   getWingById,
@@ -19,6 +20,7 @@ import {
   HeroArmorPieceSlot,
   HeroId,
   HeroSkinConfig,
+  PetId,
   ShieldId,
   SpikeWallEntity,
   TentacleStrikeEntity,
@@ -1042,7 +1044,7 @@ function extractUsedChars(spans: HiResSpan[]): string[] {
   return Array.from(seen).sort();
 }
 
-const GEAR_RES_SCALE = 12; // 12x Ultra-Crisp Pixel Density (2.25x more pixels) for Vehicles, Guns, Shields & Bosses!
+const GEAR_RES_SCALE = 21; // 21x Ultra-Crisp Pixel Density (3.06x more pixels than 12x!) for Vehicles, Guns, Shields & Bosses
 
 function compileHiResGearGrid(
   cacheKey: string,
@@ -1063,7 +1065,8 @@ function compileHiResGearGrid(
   const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? baseRows[r][c] : '.');
   const isSolid = (ch: string) => ch !== '.';
 
-  // Step 1: 5x Penta-Res Upscale + Smooth 2-Step Chamfered Contours
+  // Step 1: 21x Subpixel Upscale + Smooth 4-Step Curved Chamfered Contours
+  const chDepth = 4;
   for (let r = 0; r < bh; r++) {
     for (let c = 0; c < bw; c++) {
       const ch = at(r, c);
@@ -1083,45 +1086,78 @@ function compileHiResGearGrid(
 
       if (ch === 'B') {
         if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) {
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + dr][cc + dc] = '.';
+          }
+        }
+        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + dr][cc + scale - 1 - dc] = '.';
+          }
+        }
+        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + scale - 1 - dr][cc + dc] = '.';
+          }
+        }
+        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + scale - 1 - dr][cc + scale - 1 - dc] = '.';
+          }
+        }
+        // Taper tip ends smoothly
+        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) {
           grid[rr][cc] = '.';
           grid[rr][cc + 1] = '.';
           grid[rr + 1][cc] = '.';
-        }
-        if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
           grid[rr][cc + scale - 1] = '.';
           grid[rr][cc + scale - 2] = '.';
           grid[rr + 1][cc + scale - 1] = '.';
         }
-        if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
-          grid[rr + scale - 1][cc] = '.';
-          grid[rr + scale - 1][cc + 1] = '.';
-          grid[rr + scale - 2][cc] = '.';
-        }
-        if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
-          grid[rr + scale - 1][cc + scale - 1] = '.';
-          grid[rr + scale - 1][cc + scale - 2] = '.';
-          grid[rr + scale - 2][cc + scale - 1] = '.';
-        }
-        if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) {
-          grid[rr][cc] = '.';
-          grid[rr][cc + scale - 1] = '.';
-        }
       } else {
-        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
-        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + scale - 1] = 'B';
-        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + scale - 1][cc] = 'B';
-        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + scale - 1][cc + scale - 1] = 'B';
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) {
+          grid[rr][cc] = 'B';
+          grid[rr][cc + 1] = 'B';
+          grid[rr + 1][cc] = 'B';
+        }
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) {
+          grid[rr][cc + scale - 1] = 'B';
+          grid[rr][cc + scale - 2] = 'B';
+          grid[rr + 1][cc + scale - 1] = 'B';
+        }
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) {
+          grid[rr + scale - 1][cc] = 'B';
+          grid[rr + scale - 1][cc + 1] = 'B';
+          grid[rr + scale - 2][cc] = 'B';
+        }
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) {
+          grid[rr + scale - 1][cc + scale - 1] = 'B';
+          grid[rr + scale - 1][cc + scale - 2] = 'B';
+          grid[rr + scale - 2][cc + scale - 1] = 'B';
+        }
       }
     }
   }
 
-  // Re-establish continuous chamfered 1-px outer outline where diagonally adjacent
-  for (let r = 1; r < hh - 1; r++) {
-    for (let c = 1; c < hw - 1; c++) {
-      if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c + 1] === 'B' && grid[r + 1][c + 1] !== '.' && grid[r + 1][c + 1] !== 'B') {
-        grid[r][c] = 'B';
-      } else if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c - 1] === 'B' && grid[r + 1][c - 1] !== '.' && grid[r + 1][c - 1] !== 'B') {
-        grid[r][c] = 'B';
+  // Re-establish continuous multi-pass chamfered outer outline along curved slopes
+  for (let pass = 0; pass < 3; pass++) {
+    const snap = grid.map((row) => [...row]);
+    for (let r = 1; r < hh - 1; r++) {
+      for (let c = 1; c < hw - 1; c++) {
+        if (snap[r][c] !== '.') continue;
+        const innerBR = snap[r + 1][c + 1];
+        const innerBL = snap[r + 1][c - 1];
+        const innerTR = snap[r - 1][c + 1];
+        const innerTL = snap[r - 1][c - 1];
+        if (snap[r + 1][c] === 'B' && snap[r][c + 1] === 'B' && innerBR !== '.' && innerBR !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r + 1][c] === 'B' && snap[r][c - 1] === 'B' && innerBL !== '.' && innerBL !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r - 1][c] === 'B' && snap[r][c + 1] === 'B' && innerTR !== '.' && innerTR !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r - 1][c] === 'B' && snap[r][c - 1] === 'B' && innerTL !== '.' && innerTL !== 'B') {
+          grid[r][c] = 'B';
+        }
       }
     }
   }
@@ -1133,99 +1169,129 @@ function compileHiResGearGrid(
   const sx = (c: number) => Math.round((c * scale) / 4);
   const sy = (r: number) => Math.round((r * scale) / 4);
 
-  // Step 2: 5x 3D Metallic Beveling, Glass Glare & Tire Treads
+  // Step 2: 21x Multi-Stage 3D Metallic Beveling, Glass Glare & Tire Treads
   const orig = grid.map((row) => [...row]);
-  for (let r = 1; r < hh - 1; r++) {
-    for (let c = 1; c < hw - 1; c++) {
+  for (let r = 2; r < hh - 2; r++) {
+    for (let c = 2; c < hw - 2; c++) {
       const ch = orig[r][c];
       if (ch === '.' || ch === 'B') continue;
       const up = orig[r - 1][c];
+      const up2 = orig[r - 2][c];
+      const up3 = orig[r - 3]?.[c];
       const dn = orig[r + 1][c];
+      const dn2 = orig[r + 2][c];
       const lf = orig[r][c - 1];
+      const lf2 = orig[r][c - 2];
       const rt = orig[r][c + 1];
 
-      // Specular top-left bevel (2-pixel crisp rim at 5x)
-      if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'T' || ch === 'S' || ch === 'P' || ch === 'D' || ch === 'G' || ch === 'C' || ch === 'R')) {
+      // 3-Stage Specular Top-Left Rim Bevel (crest '1'/'W' -> bright 'H' -> soft 'h')
+      const isPaintOrMetal = ch === 'M' || ch === 'T' || ch === 'S' || ch === 'P' || ch === 'D' || ch === 'G' || ch === 'C' || ch === 'R';
+      if ((up === 'B' || up === '.') && isPaintOrMetal) {
+        grid[r][c] = ch === 'T' || ch === 'S' ? '2' : 'H';
+      } else if ((up2 === 'B' || up2 === '.') && isPaintOrMetal) {
         grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : 'h';
-      } else if (orig[r - 2]?.[c] === 'B' && (ch === 'M' || ch === 'T' || ch === 'S')) {
-        grid[r][c] = ch === 'T' || ch === 'S' ? 'H' : 'h';
-      } else if ((lf === 'B' || lf === '.') && (ch === 'M' || ch === 'S')) {
-        grid[r][c] = 'h';
-      } else if ((ch === 'M' || ch === 'S' || ch === 'T') && r % 5 === 1 && (r + c * 3) % 9 === 0) {
-        // Subtle brushed-steel machined horizontal micro-grain
+      } else if (up3 === 'B' && (ch === 'M' || ch === 'T' || ch === 'S')) {
         grid[r][c] = ch === 'M' ? 'h' : 'H';
-      } else if (ch === 'M' && (r + c) % 13 === 0) {
+      } else if ((lf === 'B' || lf === '.' || lf2 === 'B') && (ch === 'M' || ch === 'S' || ch === 'T')) {
+        grid[r][c] = lf === 'B' ? 'H' : 'h';
+      } else if ((ch === 'M' || ch === 'S' || ch === 'T') && r % 7 === 2 && (r + c * 2) % 11 === 0) {
+        // Fine brushed-steel CNC micro-sheen
+        grid[r][c] = ch === 'M' ? 'h' : 'H';
+      } else if (ch === 'M' && (r * 3 + c) % 19 === 0) {
         grid[r][c] = 'z';
       }
 
-      // Deep lower/trailing shadow bevel
+      // 3-Stage Lower/Trailing Ambient Occlusion Shadow Bevel
       if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'T' || ch === 'P' || ch === 'S' || ch === 's' || ch === 'N' || ch === 'R' || ch === 'G')) {
-        grid[r][c] = ch === 'N' ? 'n' : ch === 'T' || ch === 'S' ? 'z' : 'd';
-      } else if ((rt === 'B' || orig[r + 2]?.[c] === 'B') && (ch === 'M' || ch === 'P' || ch === 'G')) {
+        grid[r][c] = ch === 'N' ? 'n' : ch === 'T' || ch === 'S' ? 'z' : 'a';
+      } else if ((dn2 === 'B' || rt === 'B') && (ch === 'M' || ch === 'P' || ch === 'G' || ch === 'T' || ch === 'S')) {
+        grid[r][c] = ch === 'T' || ch === 'S' ? 'z' : 'd';
+      } else if (orig[r + 3]?.[c] === 'B' && (ch === 'M' || ch === 'P')) {
         grid[r][c] = 'd';
       }
 
-      // Crisp sky-blue diagonal reflection streaks on windshields/windows
+      // Sleek Multi-Band Diagonal Sky Reflection on Windshields & Visors
       if (ch === 'W' && (kind === 'veh_side' || kind === 'veh_front' || kind === 'veh_back')) {
-        const mod = (r + c) % 8;
-        if (mod === 0 || mod === 1) grid[r][c] = 'W';
-        else if (mod === 3 || mod === 4) grid[r][c] = 'g';
+        const mod = (r + c) % 14;
+        if (mod <= 2) grid[r][c] = '2';
+        else if (mod === 3 || mod === 4) grid[r][c] = 'W';
+        else if (mod >= 6 && mod <= 8) grid[r][c] = 'f';
+        else if (mod >= 10 && mod <= 11) grid[r][c] = 'g';
       }
 
-      // Tire outer rubber lug notches on bottom wheel rows
+      // Sculpted Tire Outer Rubber Lug Treads
       if (ch === 'K' && r >= hh - 10 * (scale / 2)) {
-        if ((up === 'B' || dn === 'B' || lf === 'B' || rt === 'B') && (r + c) % 3 === 0) {
+        if ((up === 'B' || dn === 'B' || lf === 'B' || rt === 'B') && (r + c) % 4 === 0) {
           grid[r][c] = 'q';
         }
       }
     }
   }
 
-  // Step 3: Ultra-Detailed 5x (120x70 / 90x70 / 120x60) Micro-Sculpting
+  // Step 3: 21x Ultra-Detailed Micro-Sculpting
   if (kind === 'veh_side') {
-    for (let c = sx(18); c < hw - sx(14); c++) {
+    for (let c = sx(16); c < hw - sx(12); c++) {
       const pBelt = getPx(sy(23), c);
-      if (pBelt !== '.' && pBelt !== 'B' && pBelt !== 'W' && pBelt !== 'g') {
-        setPx(sy(23), c, c % 9 === 0 ? 'H' : 'd');
+      if (pBelt !== '.' && pBelt !== 'B' && pBelt !== 'W' && pBelt !== 'g' && pBelt !== 'f' && pBelt !== '2') {
+        setPx(sy(23), c, c % 11 === 0 ? '2' : 'd');
+        setPx(sy(23) + 1, c, 'h');
       }
       const pSkirt = getPx(sy(31), c);
       if (pSkirt !== '.' && pSkirt !== 'B') {
-        setPx(sy(31), c, c % 8 === 0 ? 'H' : 'q');
+        setPx(sy(31), c, c % 9 === 0 ? 'H' : 'q');
+        setPx(sy(32), c, 'a');
       }
     }
     if (!id.startsWith('tank_') && id !== 'titan_tank' && id !== 'phantom_hover') {
+      // Crisp door shut-lines & aerodynamic fender seams
       for (let r = sy(14); r <= sy(30); r++) {
         const p = getPx(r, sx(44));
-        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, sx(44), 'q');
+        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g' && p !== 'f') {
+          setPx(r, sx(44), 'q');
+          setPx(r, sx(44) + 1, 'h');
+        }
       }
       for (let r = sy(16); r <= sy(28); r++) {
         const p = getPx(r, sx(64));
-        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g') setPx(r, sx(64), 'd');
+        if (p !== '.' && p !== 'B' && p !== 'W' && p !== 'g' && p !== 'f') {
+          setPx(r, sx(64), 'd');
+          setPx(r, sx(64) + 1, 'h');
+        }
       }
+      // Sculpted metallic door handle & wing mirror housing
       if (getPx(sy(20), sx(39)) !== '.' && getPx(sy(20), sx(39)) !== 'B') {
         setPx(sy(19), sx(38), 'H');
-        setPx(sy(19), sx(39), 'W');
-        setPx(sy(19), sx(40), 'H');
+        setPx(sy(19), sx(39), '2');
+        setPx(sy(19), sx(40), '2');
+        setPx(sy(19), sx(41), 'H');
         setPx(sy(20), sx(39), 'q');
+        setPx(sy(20), sx(40), 'q');
       }
       if (getPx(sy(17), sx(57)) !== '.' && getPx(sy(17), sx(57)) !== 'B') {
         setPx(sy(16), sx(56), 'B');
-        setPx(sy(16), sx(57), 'W');
-        setPx(sy(16), sx(58), 'B');
+        setPx(sy(16), sx(57), '2');
+        setPx(sy(16), sx(58), 'W');
+        setPx(sy(16), sx(59), 'B');
         setPx(sy(17), sx(57), 'T');
+        setPx(sy(17), sx(58), 'd');
       }
+      // Front hood cooling louvers
       for (const vc of [sx(67), sx(71), sx(75), sx(79)]) {
         if (getPx(sy(20), vc) !== '.' && getPx(sy(20), vc) !== 'B') {
           setPx(sy(20), vc, 'q');
           setPx(sy(20), vc + 1, 'q');
+          setPx(sy(20), vc + 2, 'q');
           setPx(sy(21), vc, 'H');
+          setPx(sy(21), vc + 1, 'H');
         }
       }
+      // Flared fender wheel-arch trim
       for (const wc of [sx(18), hw - sx(22)]) {
         for (let dc = -sx(6); dc <= sx(6); dc++) {
-          const arcR = sy(34) + Math.floor(Math.abs(dc) * 0.7);
+          const arcR = sy(34) + Math.floor(Math.abs(dc) * 0.68);
           if (getPx(arcR, wc + dc) !== '.' && getPx(arcR, wc + dc) !== 'B') {
-            setPx(arcR, wc + dc, Math.abs(dc) % 3 === 0 ? 'H' : 'q');
+            setPx(arcR, wc + dc, Math.abs(dc) % 4 === 0 ? '2' : 'q');
+            setPx(arcR + 1, wc + dc, 'H');
           }
         }
       }
@@ -1234,20 +1300,23 @@ function compileHiResGearGrid(
         for (let r = sy(27); r <= sy(34); r++) {
           if (getPx(r, c) !== '.' && getPx(r, c) !== 'B') setPx(r, c, 'q');
         }
-        if (getPx(sy(28), c + sx(3)) !== '.' && getPx(sy(28), c + sx(3)) !== 'B') setPx(sy(28), c + sx(3), 'W');
+        if (getPx(sy(28), c + sx(3)) !== '.' && getPx(sy(28), c + sx(3)) !== 'B') {
+          setPx(sy(28), c + sx(3), '2');
+          setPx(sy(29), c + sx(3), 'H');
+        }
         if (getPx(sy(38), c + sx(2)) !== '.' && getPx(sy(38), c + sx(2)) !== 'B') {
           setPx(sy(38), c + sx(2), 'H');
           setPx(sy(39), c + sx(2), 'z');
         }
       }
-      for (let c = sx(14); c <= sx(26); c += 4) {
+      for (let c = sx(14); c <= sx(26); c += 5) {
         if (getPx(sy(16), c) !== '.' && getPx(sy(16), c) !== 'B') setPx(sy(16), c, 'q');
       }
       // Double-row riveted ERA hull seams & armored steel bolt caps
       for (let c = sx(14); c < hw - sx(14); c += sx(5)) {
         for (const rr of [sy(24), sy(32)]) {
           if (getPx(rr, c) !== '.' && getPx(rr, c) !== 'B') {
-            setPx(rr, c, 'W');
+            setPx(rr, c, '2');
             setPx(rr, c + 1, 'H');
             setPx(rr + 1, c, 'q');
             setPx(rr + 1, c + 1, 'z');
@@ -1258,13 +1327,15 @@ function compileHiResGearGrid(
     // Realistic brushed armor panel seams & micro-rivets along vehicle body
     for (let c = sx(16); c < hw - sx(16); c += sx(6)) {
       if (getPx(sy(21), c) !== '.' && getPx(sy(21), c) !== 'B' && getPx(sy(21), c) !== 'W') {
-        setPx(sy(21), c, 'H');
+        setPx(sy(21), c, '2');
         setPx(sy(22), c, 'q');
       }
     }
+    // Multi-element crystalline headlight & sculpted taillight
     if (getPx(sy(22), hw - sx(8)) !== '.' && getPx(sy(22), hw - sx(8)) !== 'B') {
-      setPx(sy(21), hw - sx(8), 'W');
-      setPx(sy(21), hw - sx(7), 'W');
+      setPx(sy(21), hw - sx(8), '2');
+      setPx(sy(21), hw - sx(7), '2');
+      setPx(sy(21), hw - sx(6), 'W');
       setPx(sy(22), hw - sx(7), 'E');
       setPx(sy(22), hw - sx(6), 'E');
       setPx(sy(23), hw - sx(7), 'H');
@@ -1275,8 +1346,7 @@ function compileHiResGearGrid(
       setPx(sy(24), sx(5), 'E');
       setPx(sy(25), sx(4), 'H');
       setPx(sy(26), sx(4), 'q');
-      setPx(sy(27), sx(4), 'H');
-      // Recessed fuel filler hatch + side mirror trim
+      setPx(sy(27), sx(4), '2');
       if (getPx(sy(22), sx(28)) !== '.' && getPx(sy(22), sx(28)) !== 'B') {
         setPx(sy(21), sx(27), 'q');
         setPx(sy(21), sx(28), 'H');
@@ -1286,31 +1356,31 @@ function compileHiResGearGrid(
     }
   } else if (kind === 'veh_front' || kind === 'veh_back') {
     const mid = Math.floor(hw / 2);
+    // Crisp radiator mesh grille & vertical chrome ribs
     for (let r = sy(36); r <= sy(42); r++) {
       for (let c = mid - sx(12); c <= mid + sx(12); c++) {
         if (getPx(r, c) !== '.' && getPx(r, c) !== 'B') {
-          setPx(r, c, (r + c) % 2 === 0 ? 'q' : r === sy(36) ? 'H' : 'z');
+          setPx(r, c, (r + c) % 3 === 0 ? 'q' : r === sy(36) ? '2' : c % 6 === 0 ? 'H' : 'z');
         }
       }
     }
     for (let r = sy(24); r <= sy(34); r++) {
-      if (getPx(r, mid - sx(8)) !== '.' && getPx(r, mid - sx(8)) !== 'B') setPx(r, mid - sx(8), 'H');
-      if (getPx(r, mid + sx(8)) !== '.' && getPx(r, mid + sx(8)) !== 'B') setPx(r, mid + sx(8), 'H');
+      if (getPx(r, mid - sx(8)) !== '.' && getPx(r, mid - sx(8)) !== 'B') setPx(r, mid - sx(8), '2');
+      if (getPx(r, mid + sx(8)) !== '.' && getPx(r, mid + sx(8)) !== 'B') setPx(r, mid + sx(8), '2');
     }
-    // Hood/trunk sculpted aerodynamic intake crease & corner bolts
     for (const rc of [mid - sx(9), mid + sx(8)]) {
       if (getPx(sy(6), rc) !== '.' && getPx(sy(6), rc) !== 'B') {
         setPx(sy(6), rc, 'H');
-        setPx(sy(6), rc + 1, 'W');
+        setPx(sy(6), rc + 1, '2');
       }
     }
     for (const rc of [mid - sx(14), mid + sx(13)]) {
       if (getPx(sy(28), rc) !== '.' && getPx(sy(28), rc) !== 'B') {
-        setPx(sy(28), rc, 'W');
+        setPx(sy(28), rc, '2');
         setPx(sy(29), rc, 'q');
       }
     }
-    for (let r = sy(18); r <= sy(46); r += 4) {
+    for (let r = sy(18); r <= sy(46); r += 5) {
       if (getPx(r, sx(6)) === 'K') setPx(r, sx(6), 'q');
       if (getPx(r, sx(7)) === 'K') setPx(r, sx(7), 'q');
       if (getPx(r, hw - sx(7)) === 'K') setPx(r, hw - sx(7), 'q');
@@ -1319,50 +1389,57 @@ function compileHiResGearGrid(
   } else if (kind === 'gun') {
     const isMelee = id === 'shock_baton' || id === 'void_katana';
     if (!isMelee) {
-      for (let c = sx(26); c <= sx(72); c += 4) {
+      // High-detail Picatinny rail teeth on upper receiver
+      for (let c = sx(26); c <= sx(72); c += 6) {
         if (getPx(sy(9), c) === 'B' && getPx(sy(11), c) !== '.' && getPx(sy(11), c) !== 'B') {
           setPx(sy(8), c, 'S');
-          setPx(sy(8), c + 1, 'H');
+          setPx(sy(8), c + 1, '2');
+          setPx(sy(8), c + 2, 'H');
           setPx(sy(7), c, 'B');
           setPx(sy(7), c + 1, 'B');
+          setPx(sy(7), c + 2, 'B');
         }
       }
+      // Sculpted trigger guard + curved chrome trigger
       if (getPx(sy(23), sx(28)) === 'B' && getPx(sy(26), sx(28)) === '.') {
-        for (let r = sy(24); r <= sy(28); r++) setPx(r, sx(27), 'B');
-        for (let c = sx(27); c <= sx(39); c++) setPx(sy(28), c, 'B');
-        for (let r = sy(24); r <= sy(28); r++) setPx(r, sx(39), 'B');
-        setPx(sy(24), sx(34), 'S');
-        setPx(sy(25), sx(34), 'W');
+        for (let r = sy(24); r <= sy(29); r++) setPx(r, sx(27), 'B');
+        for (let c = sx(27); c <= sx(39); c++) setPx(sy(29), c, 'B');
+        for (let r = sy(24); r <= sy(29); r++) setPx(r, sx(39), 'B');
+        setPx(sy(24), sx(34), '2');
+        setPx(sy(25), sx(34), 'S');
         setPx(sy(26), sx(33), 'S');
         setPx(sy(27), sx(33), 'z');
         setPx(sy(23), sx(25), 'H');
       }
+      // Diamond-knurled pistol grip texture
       for (let r = sy(28); r <= sy(42); r++) {
         for (let c = sx(16); c <= sx(32); c++) {
           const cur = getPx(r, c);
-          if ((cur === 'N' || cur === 'K' || cur === 'D' || cur === 'Y') && (r + c) % 2 === 0) {
+          if ((cur === 'N' || cur === 'K' || cur === 'D' || cur === 'Y') && (r + c) % 3 === 0) {
             setPx(r, c, cur === 'N' ? 'n' : cur === 'Y' ? 'y' : 'q');
           }
         }
       }
+      // Metallic ejection port & bolt carrier gleam
       if (getPx(sy(14), sx(40)) !== '.' && getPx(sy(14), sx(40)) !== 'B') {
         for (let ec = sx(38); ec <= sx(44); ec++) {
-          setPx(sy(13), ec, 'W');
+          setPx(sy(13), ec, '2');
           setPx(sy(14), ec, 'S');
           setPx(sy(15), ec, 'q');
         }
       }
+      // Cooling barrel shroud vents
       for (let vc = sx(54); vc <= sx(78); vc += sx(4)) {
         if (getPx(sy(15), vc) !== '.' && getPx(sy(15), vc) !== 'B') {
           setPx(sy(14), vc, 'q');
           setPx(sy(15), vc, 'q');
-          setPx(sy(14), vc + 1, 'H');
+          setPx(sy(14), vc + 1, '2');
         }
       }
-      // Realistic barrel fluting grooves, receiver seam rivets & machined upper bevel
-      for (let fc = sx(44); fc <= sx(84); fc += 2) {
+      // Machined barrel fluting + upper slide gleam & receiver pin rivets
+      for (let fc = sx(44); fc <= sx(84); fc += 3) {
         if (getPx(sy(12), fc) !== '.' && getPx(sy(12), fc) !== 'B') {
-          setPx(sy(12), fc, fc % 6 === 0 ? 'W' : 'H');
+          setPx(sy(12), fc, fc % 9 === 0 ? '2' : 'H');
         }
         if (getPx(sy(17), fc) !== '.' && getPx(sy(17), fc) !== 'B') {
           setPx(sy(17), fc, 'q');
@@ -1370,7 +1447,7 @@ function compileHiResGearGrid(
       }
       for (const rc of [sx(26), sx(34), sx(46), sx(58)]) {
         if (getPx(sy(20), rc) !== '.' && getPx(sy(20), rc) !== 'B') {
-          setPx(sy(20), rc, 'W');
+          setPx(sy(20), rc, '2');
           setPx(sy(21), rc, 'q');
         }
       }
@@ -1384,8 +1461,8 @@ function compileHiResGearGrid(
       }
       setPx(sy(6), sx(82), 'B');
       setPx(sy(7), sx(82), 'L');
-      setPx(sy(8), sx(82), 'W');
-      for (let c = sx(16); c <= sx(26); c++) setPx(sy(44), c, c % 2 === 0 ? 'H' : 'z');
+      setPx(sy(8), sx(82), '2');
+      for (let c = sx(16); c <= sx(26); c++) setPx(sy(44), c, c % 3 === 0 ? 'H' : 'z');
     } else if (id === 'shotgun_storm') {
       for (let rc = sx(46); rc <= sx(62); rc += sx(3)) {
         setPx(sy(20), rc, 'n');
@@ -1405,16 +1482,16 @@ function compileHiResGearGrid(
         setPx(sy(18), vc, 'q');
       }
       setPx(sy(4), sx(36), 'L');
-      setPx(sy(4), sx(37), 'W');
+      setPx(sy(4), sx(37), '2');
       setPx(sy(5), sx(36), 'L');
-      for (let wr = sy(31); wr <= sy(37); wr += 2) {
+      for (let wr = sy(31); wr <= sy(37); wr += 3) {
         setPx(wr, sx(48), 'Y');
         setPx(wr, sx(49), 'Y');
       }
     } else if (id === 'flame_blaster' || id === 'flamethrower_continuous') {
       for (let r = sy(29); r <= sy(33); r++) {
         for (let c = sx(61); c <= sx(65); c++) {
-          setPx(r, c, r === sy(29) || r === sy(33) || c === sx(61) || c === sx(65) ? 'B' : 'W');
+          setPx(r, c, r === sy(29) || r === sy(33) || c === sx(61) || c === sx(65) ? 'B' : '2');
         }
       }
       setPx(sy(31), sx(63), 'R');
@@ -1425,36 +1502,37 @@ function compileHiResGearGrid(
       }
       setPx(sy(20), sx(88), 'O');
       setPx(sy(21), sx(89), 'Y');
-      setPx(sy(22), sx(88), 'W');
+      setPx(sy(22), sx(88), '2');
     } else if (id === 'plasma_cannon' || id === 'laser_cannon_super' || id === 'cryo_laser_beam') {
       for (const cc of [sx(44), sx(56), sx(68)]) {
         for (let cr = sy(10); cr <= sy(21); cr++) {
           setPx(cr, cc, 'B');
-          setPx(cr, cc + 1, cr % 3 === 0 ? 'W' : 'c');
-          setPx(cr, cc + 2, 'B');
+          setPx(cr, cc + 1, cr % 4 === 0 ? '2' : 'c');
+          setPx(cr, cc + 2, 'f');
+          setPx(cr, cc + 3, 'B');
         }
       }
-      setPx(sy(16), sx(86), 'W');
-      setPx(sy(17), sx(87), 'W');
+      setPx(sy(16), sx(86), '2');
+      setPx(sy(17), sx(87), '2');
     } else if (id === 'railgun_hyper') {
       for (let c = sx(40); c <= sx(90); c++) {
-        setPx(sy(16), c, c % 4 === 0 ? 'W' : 'c');
-        setPx(sy(17), c, c % 2 === 0 ? 'W' : 'C');
-        setPx(sy(18), c, c % 4 === 2 ? 'W' : 'c');
+        setPx(sy(16), c, c % 5 === 0 ? '2' : 'c');
+        setPx(sy(17), c, c % 3 === 0 ? '2' : 'C');
+        setPx(sy(18), c, c % 5 === 2 ? 'f' : 'c');
       }
       for (const rc of [sx(48), sx(60), sx(72), sx(84)]) {
         setPx(sy(10), rc, 'S');
-        setPx(sy(11), rc, 'W');
-        setPx(sy(22), rc, 'W');
+        setPx(sy(11), rc, '2');
+        setPx(sy(22), rc, '2');
         setPx(sy(23), rc, 'S');
       }
     } else if (id === 'gatling_vulcan') {
       for (let c = sx(36); c <= sx(86); c++) {
-        setPx(sy(12), c, 'W');
+        setPx(sy(12), c, '2');
         setPx(sy(13), c, 'S');
         setPx(sy(14), c, 'B');
         setPx(sy(15), c, 'S');
-        setPx(sy(16), c, 'W');
+        setPx(sy(16), c, '2');
         setPx(sy(17), c, 'B');
         setPx(sy(18), c, 'S');
         setPx(sy(19), c, 'B');
@@ -1463,23 +1541,23 @@ function compileHiResGearGrid(
       }
       for (const bc of [sx(52), sx(72)]) {
         for (let br = sy(10); br <= sy(24); br++) {
-          setPx(br, bc, br % 2 === 0 ? 'Y' : 'H');
+          setPx(br, bc, br % 3 === 0 ? 'Y' : 'H');
           setPx(br, bc + 1, 'z');
         }
       }
       for (let r = sy(30); r <= sy(39); r += sy(3)) {
-        setPx(r, sx(22), 'W');
-        setPx(r, sx(26), 'W');
+        setPx(r, sx(22), '2');
+        setPx(r, sx(26), '2');
       }
     } else if (id === 'cryo_launcher') {
-      for (let r = sy(13); r <= sy(17); r++) setPx(r, sx(50) + (r - sy(13)), 'W');
-      setPx(sy(30), sx(60), 'W');
+      for (let r = sy(13); r <= sy(17); r++) setPx(r, sx(50) + (r - sy(13)), '2');
+      setPx(sy(30), sx(60), '2');
       setPx(sy(31), sx(60), 'c');
-      setPx(sy(32), sx(60), 'W');
-      setPx(sy(33), sx(60), 'c');
+      setPx(sy(32), sx(60), '2');
+      setPx(sy(33), sx(60), 'f');
     } else if (id === 'homing_missile') {
       for (let r = sy(12); r <= sy(22); r++) {
-        setPx(r, sx(82), 'W');
+        setPx(r, sx(82), '2');
         setPx(r, sx(85), 'R');
         setPx(r, sx(88), 'Y');
       }
@@ -1488,33 +1566,34 @@ function compileHiResGearGrid(
     } else if (id === 'tesla_coil') {
       for (const wc of [sx(24), sx(32), sx(40), sx(48), sx(56)]) {
         for (let wr = sy(12); wr <= sy(20); wr++) {
-          setPx(wr, wc, wr % 2 === 0 ? 'Y' : 'y');
+          setPx(wr, wc, wr % 3 === 0 ? 'Y' : 'y');
           setPx(wr, wc + 1, 'B');
         }
       }
-      setPx(sy(14), sx(72), 'W');
+      setPx(sy(14), sx(72), '2');
       setPx(sy(15), sx(74), 'v');
     } else if (id === 'abyss_reaper_cannon') {
       setPx(sy(14), sx(42), 'B');
       setPx(sy(14), sx(44), 'R');
-      setPx(sy(14), sx(46), 'W');
+      setPx(sy(14), sx(46), '2');
       setPx(sy(15), sx(44), 'R');
       for (const vc of [sx(58), sx(66), sx(74)]) {
         setPx(sy(12), vc, 'P');
         setPx(sy(20), vc, 'R');
       }
     } else if (id === 'void_katana') {
+      // Sculpted razor hamon wave & diamond tsuka grip wrap
       for (let c = sx(32); c <= sx(84); c++) {
         const rEdge = Math.max(5, Math.round(sy(20) - (c - sx(32)) * 0.28));
-        setPx(rEdge, c, 'W');
+        setPx(rEdge, c, '2');
         setPx(rEdge + 1, c, 'W');
-        setPx(rEdge + 2, c, 'P');
+        setPx(rEdge + 2, c, (c % 5 === 0) ? '2' : 'P');
         setPx(rEdge + 3, c, 'q');
       }
       for (let c = sx(8); c <= sx(26); c += sx(3)) {
-        setPx(sy(16), c, 'W');
+        setPx(sy(16), c, '2');
         setPx(sy(17), c + 1, 'y');
-        setPx(sy(18), c + 2, 'W');
+        setPx(sy(18), c + 2, '2');
       }
     } else if (id === 'shock_baton') {
       for (let c = sx(10); c <= sx(28); c += sx(3)) {
@@ -1522,26 +1601,37 @@ function compileHiResGearGrid(
         setPx(sy(17), c, 'S');
         setPx(sy(18), c, 'q');
       }
-      setPx(sy(10), sx(86), 'W');
+      setPx(sy(10), sx(86), '2');
       setPx(sy(12), sx(88), 'c');
       setPx(sy(20), sx(88), 'c');
-      setPx(sy(22), sx(86), 'W');
+      setPx(sy(22), sx(86), '2');
     }
   } else if (kind === 'shield') {
     const midC = Math.floor(hw / 2);
     const midR = Math.floor(hh / 2);
+    // Double-bevel upper crest arc & inner embossed filigree frame
     for (let c = sx(6); c < hw - sx(6); c++) {
-      if (getPx(sy(4), c) !== '.' && getPx(sy(4), c) !== 'B') setPx(sy(4), c, 'H');
-      if (getPx(sy(5), c) !== '.' && getPx(sy(5), c) !== 'B') setPx(sy(5), c, c % 7 === 0 ? 'W' : 'h');
+      if (getPx(sy(4), c) !== '.' && getPx(sy(4), c) !== 'B') setPx(sy(4), c, '2');
+      if (getPx(sy(5), c) !== '.' && getPx(sy(5), c) !== 'B') setPx(sy(5), c, c % 8 === 0 ? '2' : 'H');
+      if (getPx(sy(8), c) !== '.' && getPx(sy(8), c) !== 'B') setPx(sy(8), c, c % 4 === 0 ? 'H' : 'z');
     }
-    // Dual diagonal forged steel sheen streaks across shield plate
-    for (let i = 0; i < Math.min(20, Math.floor(hw * 0.32)); i++) {
+    // Sweeping dual diagonal forged steel specular sheen bands
+    for (let i = 0; i < Math.min(34, Math.floor(hw * 0.36)); i++) {
       const gr = sy(9) + i;
-      const gc = Math.floor(hw * 0.25) + i;
-      if (getPx(gr, gc) !== '.' && getPx(gr, gc) !== 'B') setPx(gr, gc, i % 3 === 0 ? 'W' : 'H');
+      const gc = Math.floor(hw * 0.23) + i;
+      if (getPx(gr, gc) !== '.' && getPx(gr, gc) !== 'B') setPx(gr, gc, i % 3 === 0 ? '2' : 'H');
       if (getPx(gr + 1, gc) !== '.' && getPx(gr + 1, gc) !== 'B') setPx(gr + 1, gc, 'h');
-      if (i % 2 === 0 && getPx(gr + 3, gc + 3) !== '.' && getPx(gr + 3, gc + 3) !== 'B') setPx(gr + 3, gc + 3, 'H');
+      if (i % 2 === 0 && getPx(gr + 4, gc + 4) !== '.' && getPx(gr + 4, gc + 4) !== 'B') setPx(gr + 4, gc + 4, 'H');
     }
+    // Heraldic sculpted chevron rib lines pointing to lower boss
+    for (let step = 0; step < Math.floor(hw * 0.24); step++) {
+      const cr = Math.floor(hh * 0.68) + Math.floor(step * 0.65);
+      const cl = midC - step;
+      const cright = midC + step;
+      if (getPx(cr, cl) !== '.' && getPx(cr, cl) !== 'B') setPx(cr, cl, step % 3 === 0 ? '2' : 'H');
+      if (getPx(cr, cright) !== '.' && getPx(cr, cright) !== 'B') setPx(cr, cright, step % 3 === 0 ? '2' : 'H');
+    }
+    // Sculpted perimeter steel studs
     for (const [rr, cc] of [
       [sy(8), sx(8)], [sy(8), hw - sx(9)],
       [Math.floor(hh * 0.24), sx(7)], [Math.floor(hh * 0.24), hw - sx(8)],
@@ -1550,31 +1640,35 @@ function compileHiResGearGrid(
       [hh - sy(10), midC],
     ]) {
       if (getPx(rr, cc) !== '.' && getPx(rr, cc) !== 'B') {
-        setPx(rr, cc, 'W');
+        setPx(rr, cc, '2');
+        setPx(rr, cc + 1, 'H');
         setPx(rr + 1, cc, 'q');
       }
     }
+    // Multi-faceted centerpiece jewel boss
     if (getPx(midR, midC) !== '.' && getPx(midR, midC) !== 'B') {
-      setPx(midR - 2, midC - 2, 'W');
-      setPx(midR - 1, midC - 1, 'W');
+      setPx(midR - 3, midC - 3, '2');
+      setPx(midR - 2, midC - 2, '2');
+      setPx(midR - 1, midC - 1, '2');
+      setPx(midR - 2, midC, '1');
       setPx(midR - 1, midC, '1');
-      setPx(midR + 1, midC + 1, 'z');
-      setPx(midR + 2, midC + 2, 'q');
+      setPx(midR + 2, midC + 2, 'z');
+      setPx(midR + 3, midC + 3, 'q');
     }
-    // Dense perimeter steel studs & forged battle-wear scratches on shield face
+    // Dense perimeter rivets & crisp battle edge glints
     for (let r = sy(7); r < hh - sy(7); r += sx(4)) {
       for (const probe of [sx(5), hw - sx(6)]) {
         if (getPx(r, probe) !== '.' && getPx(r, probe) !== 'B') {
-          setPx(r, probe, 'W');
+          setPx(r, probe, '2');
           setPx(r + 1, probe, 'q');
         }
       }
     }
-    for (let sc = 0; sc < 8; sc++) {
+    for (let sc = 0; sc < 12; sc++) {
       const sr = Math.floor(hh * 0.34) + sc;
-      const scol = Math.floor(hw * 0.56) + Math.floor(sc * 0.7);
+      const scol = Math.floor(hw * 0.56) + Math.floor(sc * 0.72);
       if (getPx(sr, scol) !== '.' && getPx(sr, scol) !== 'B') {
-        setPx(sr, scol, sc % 2 === 0 ? 'W' : 'h');
+        setPx(sr, scol, sc % 2 === 0 ? '2' : 'h');
         setPx(sr + 1, scol, 'q');
       }
     }
@@ -1582,7 +1676,7 @@ function compileHiResGearGrid(
     const mid = Math.floor(hw / 2);
     for (const hc of [mid - sx(12), mid - sx(6), mid + sx(6), mid + sx(12)]) {
       for (let r = sy(3); r <= sy(7); r++) {
-        if (getPx(r, hc) !== '.' && getPx(r, hc) !== 'B') setPx(r, hc, r % 2 === 0 ? 'H' : 'W');
+        if (getPx(r, hc) !== '.' && getPx(r, hc) !== 'B') setPx(r, hc, r % 2 === 0 ? 'H' : '2');
       }
     }
     for (let r = Math.floor(hh * 0.14); r <= Math.floor(hh * 0.36); r++) {
@@ -1593,16 +1687,16 @@ function compileHiResGearGrid(
         }
       }
     }
-    for (let c = sx(4); c <= sx(16); c += 4) {
+    for (let c = sx(4); c <= sx(16); c += 5) {
       for (const rProbe of [Math.floor(hh * 0.28), Math.floor(hh * 0.34)]) {
         if (getPx(rProbe, c) !== '.' && getPx(rProbe, c) !== 'B') setPx(rProbe, c, 'H');
         if (getPx(rProbe, hw - 1 - c) !== '.' && getPx(rProbe, hw - 1 - c) !== 'B') setPx(rProbe, hw - 1 - c, 'H');
       }
     }
-    for (let r = Math.floor(hh * 0.44); r <= Math.floor(hh * 0.68); r += 5) {
+    for (let r = Math.floor(hh * 0.44); r <= Math.floor(hh * 0.68); r += 7) {
       for (let c = mid - sx(10); c <= mid + sx(10); c++) {
         const cur = getPx(r, c);
-        if (cur !== '.' && cur !== 'B' && cur !== 'W') setPx(r, c, c % 5 === 0 ? 'H' : 'q');
+        if (cur !== '.' && cur !== 'B' && cur !== 'W') setPx(r, c, c % 6 === 0 ? 'H' : 'q');
       }
     }
   }
@@ -1629,6 +1723,8 @@ function compileHiResGearGrid(
   return compiled;
 }
 
+const HERO_RES_SCALE = 14; // 18x22 -> 252x308 14x Pixel Density (3.06x more pixels than 8x!)
+
 function compileHiResHeroGrid(
   cacheKey: string,
   baseRows: string[],
@@ -1640,7 +1736,7 @@ function compileHiResHeroGrid(
 
   const bh = baseRows.length;
   const bw = baseRows[0].length;
-  const scale = 8; // 18x22 -> 144x176 8x Octa-Res ultra-crisp hero sprite!
+  const scale = HERO_RES_SCALE;
   const hw = bw * scale;
   const hh = bh * scale;
   const grid: string[][] = Array.from({ length: hh }, () => Array<string>(hw).fill('.'));
@@ -1648,7 +1744,8 @@ function compileHiResHeroGrid(
   const at = (r: number, c: number) => (r >= 0 && r < bh && c >= 0 && c < bw ? baseRows[r][c] : '.');
   const isSolid = (ch: string) => ch !== '.';
 
-  // Step 1: 5x Upscale + Smooth 2-step Chamfered Silhouette
+  // Step 1: 14x Upscale + Smooth 3-Step Curved Chamfered Silhouette
+  const chDepth = 3;
   for (let r = 0; r < bh; r++) {
     for (let c = 0; c < bw; c++) {
       const ch = at(r, c);
@@ -1668,44 +1765,71 @@ function compileHiResHeroGrid(
 
       if (ch === 'B') {
         if (!isSolid(n) && !isSolid(w) && isSolid(e) && isSolid(s)) {
-          grid[rr][cc] = '.';
-          grid[rr][cc + 1] = '.';
-          grid[rr + 1][cc] = '.';
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + dr][cc + dc] = '.';
+          }
         }
         if (!isSolid(n) && !isSolid(e) && isSolid(w) && isSolid(s)) {
-          grid[rr][cc + scale - 1] = '.';
-          grid[rr][cc + scale - 2] = '.';
-          grid[rr + 1][cc + scale - 1] = '.';
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + dr][cc + scale - 1 - dc] = '.';
+          }
         }
         if (!isSolid(s) && !isSolid(w) && isSolid(e) && isSolid(n)) {
-          grid[rr + scale - 1][cc] = '.';
-          grid[rr + scale - 1][cc + 1] = '.';
-          grid[rr + scale - 2][cc] = '.';
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + scale - 1 - dr][cc + dc] = '.';
+          }
         }
         if (!isSolid(s) && !isSolid(e) && isSolid(w) && isSolid(n)) {
-          grid[rr + scale - 1][cc + scale - 1] = '.';
-          grid[rr + scale - 1][cc + scale - 2] = '.';
-          grid[rr + scale - 2][cc + scale - 1] = '.';
+          for (let dr = 0; dr < chDepth; dr++) {
+            for (let dc = 0; dc < chDepth - dr; dc++) grid[rr + scale - 1 - dr][cc + scale - 1 - dc] = '.';
+          }
         }
         if (!isSolid(n) && !isSolid(w) && !isSolid(e) && isSolid(s)) {
           grid[rr][cc] = '.';
+          grid[rr][cc + 1] = '.';
           grid[rr][cc + scale - 1] = '.';
+          grid[rr][cc + scale - 2] = '.';
         }
       } else {
-        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) grid[rr][cc] = 'B';
-        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) grid[rr][cc + scale - 1] = 'B';
-        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) grid[rr + scale - 1][cc] = 'B';
-        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) grid[rr + scale - 1][cc + scale - 1] = 'B';
+        if (n === 'B' && w === 'B' && isSolid(s) && isSolid(e)) {
+          grid[rr][cc] = 'B';
+          grid[rr][cc + 1] = 'B';
+          grid[rr + 1][cc] = 'B';
+        }
+        if (n === 'B' && e === 'B' && isSolid(s) && isSolid(w)) {
+          grid[rr][cc + scale - 1] = 'B';
+          grid[rr][cc + scale - 2] = 'B';
+          grid[rr + 1][cc + scale - 1] = 'B';
+        }
+        if (s === 'B' && w === 'B' && isSolid(n) && isSolid(e)) {
+          grid[rr + scale - 1][cc] = 'B';
+          grid[rr + scale - 1][cc + 1] = 'B';
+          grid[rr + scale - 2][cc] = 'B';
+        }
+        if (s === 'B' && e === 'B' && isSolid(n) && isSolid(w)) {
+          grid[rr + scale - 1][cc + scale - 1] = 'B';
+          grid[rr + scale - 1][cc + scale - 2] = 'B';
+          grid[rr + scale - 2][cc + scale - 1] = 'B';
+        }
       }
     }
   }
 
-  for (let r = 1; r < hh - 1; r++) {
-    for (let c = 1; c < hw - 1; c++) {
-      if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c + 1] === 'B' && grid[r + 1][c + 1] !== '.' && grid[r + 1][c + 1] !== 'B') {
-        grid[r][c] = 'B';
-      } else if (grid[r][c] === '.' && grid[r + 1][c] === 'B' && grid[r][c - 1] === 'B' && grid[r + 1][c - 1] !== '.' && grid[r + 1][c - 1] !== 'B') {
-        grid[r][c] = 'B';
+  // Multi-pass diagonal outline bridging for crisp unbroken hero silhouette
+  for (let pass = 0; pass < 2; pass++) {
+    const snap = grid.map((row) => [...row]);
+    for (let r = 1; r < hh - 1; r++) {
+      for (let c = 1; c < hw - 1; c++) {
+        if (snap[r][c] !== '.') continue;
+        if (snap[r + 1][c] === 'B' && snap[r][c + 1] === 'B' && snap[r + 1][c + 1] !== '.' && snap[r + 1][c + 1] !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r + 1][c] === 'B' && snap[r][c - 1] === 'B' && snap[r + 1][c - 1] !== '.' && snap[r + 1][c - 1] !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r - 1][c] === 'B' && snap[r][c + 1] === 'B' && snap[r - 1][c + 1] !== '.' && snap[r - 1][c + 1] !== 'B') {
+          grid[r][c] = 'B';
+        } else if (snap[r - 1][c] === 'B' && snap[r][c - 1] === 'B' && snap[r - 1][c - 1] !== '.' && snap[r - 1][c - 1] !== 'B') {
+          grid[r][c] = 'B';
+        }
       }
     }
   }
@@ -1717,88 +1841,89 @@ function compileHiResHeroGrid(
   const sx = (c: number) => Math.round((c * scale) / 4);
   const sy = (r: number) => Math.round((r * scale) / 4);
 
-  // Step 2: 5x 3D Specular Armor Bevels, Hair/Helm Highlights & Expressive Eye Glints
+  // Step 2: 14x Multi-Stage Armor Beveling, Sculpted Hair/Helm Sheen & Clean Facial Contours
   const orig = grid.map((row) => [...row]);
-  for (let r = 1; r < hh - 1; r++) {
-    for (let c = 1; c < hw - 1; c++) {
+  for (let r = 2; r < hh - 2; r++) {
+    for (let c = 2; c < hw - 2; c++) {
       const ch = orig[r][c];
       if (ch === '.' || ch === 'B') continue;
       const up = orig[r - 1][c];
+      const up2 = orig[r - 2][c];
       const dn = orig[r + 1][c];
+      const dn2 = orig[r + 2][c];
       const lf = orig[r][c - 1];
       const rt = orig[r][c + 1];
 
       if ((up === 'B' || up === '.') && (ch === 'M' || ch === 'Y' || ch === 'R' || ch === 'P' || ch === 'G' || ch === 'K' || ch === 'C')) {
         grid[r][c] = ch === 'Y' ? '1' : ch === 'R' ? 'H' : ch === 'P' || ch === 'C' ? 'v' : ch === 'G' ? 'L' : ch === 'K' ? 'D' : 'W';
-      } else if (orig[r - 2]?.[c] === 'B' && (ch === 'M' || ch === 'Y' || ch === 'C')) {
-        grid[r][c] = ch === 'Y' ? '1' : ch === 'C' ? 'v' : 'W';
-      } else if ((lf === 'B' || lf === '.') && (ch === 'M' || ch === 'Y')) {
-        grid[r][c] = ch === 'Y' ? '1' : 'W';
-      } else if (ch === 'N' && (up === 'B' || up === 'G') && (r + c) % 3 === 0) {
+      } else if ((up2 === 'B' || up2 === '.') && (ch === 'M' || ch === 'Y' || ch === 'C' || ch === 'R' || ch === 'G')) {
+        grid[r][c] = ch === 'Y' ? '1' : ch === 'C' ? 'v' : ch === 'R' ? 'H' : ch === 'G' ? 'L' : 'W';
+      } else if ((lf === 'B' || lf === '.') && (ch === 'M' || ch === 'Y' || ch === 'P')) {
+        grid[r][c] = ch === 'Y' ? '1' : ch === 'P' ? 'v' : 'W';
+      } else if (ch === 'N' && (up === 'B' || up === 'G' || up2 === 'B') && (r + c) % 4 === 0) {
         grid[r][c] = 'y';
       }
 
       if ((dn === 'B' || dn === '.') && (ch === 'M' || ch === 'Y' || ch === 'R' || ch === 'G' || ch === 'S' || ch === 'C')) {
         grid[r][c] = ch === 'S' ? 's' : ch === 'Y' ? 'y' : ch === 'R' ? 'r' : ch === 'G' ? 'g' : ch === 'C' ? 'P' : 'm';
-      } else if (orig[r + 2]?.[c] === 'B' && (ch === 'M' || ch === 'G' || ch === 'R')) {
-        grid[r][c] = ch === 'R' ? 'r' : ch === 'G' ? 'g' : 'm';
+      } else if ((dn2 === 'B' || rt === 'B') && (ch === 'M' || ch === 'G' || ch === 'R' || ch === 'Y')) {
+        grid[r][c] = ch === 'R' ? 'r' : ch === 'G' ? 'g' : ch === 'Y' ? 'y' : 'm';
       }
 
-      // Smooth cheek shading near jaw outline without smudging eye sockets
-      if (dir !== 'up' && ch === 'S' && (dn === 'B' || lf === 'B' || rt === 'B')) {
+      // Clean outer chin edge contour without shading around eyes
+      if (dir !== 'up' && ch === 'S' && dn === 'B') {
         setPx(r, c, 's');
       }
     }
   }
 
-  // Step 3: Class-Signature Micro-Sculpting at 90x110 (5x Penta-Res v2)
+  // Step 3: Class-Signature Micro-Sculpting at 252x308 (14x Resolution)
   if (heroId === 'warrior') {
-    // Red battle plume specular line + helm brow
+    // Crimson horsehair crest plume strands + sculpted steel helm brow crest
     for (let r = sy(4); r <= sy(13); r++) {
       if (getPx(r, sx(35)) === 'R') setPx(r, sx(35), 'H');
       if (getPx(r, sx(36)) === 'R') setPx(r, sx(36), 'W');
+      if (getPx(r, sx(33)) === 'R' && r % 3 === 0) setPx(r, sx(33), 'H');
     }
-    // Open handsome face rendered by drawHeroSprite crisp eye overlay
-    // Heavy steel chest plate bevels & golden lion waist buckle
+    // Royal lion chest emblem + center pectoral plate ridge
     if (getPx(sy(43), sx(35)) !== '.' && getPx(sy(43), sx(35)) !== 'B') {
       setPx(sy(42), sx(35), '1');
-      setPx(sy(43), sx(35), '1');
+      setPx(sy(43), sx(35), 'W');
       setPx(sy(44), sx(35), '1');
       setPx(sy(43), sx(34), 'Y');
       setPx(sy(43), sx(36), 'Y');
       setPx(sy(42), sx(34), 'Y');
       setPx(sy(44), sx(36), 'Y');
     }
-    // Steel shoulder pauldron rivets & knee plate guards
+    // Pauldron trim rivets + sculpted knee plate crests
     setPx(sy(40), sx(13), 'W');
     setPx(sy(40), sx(14), '1');
     setPx(sy(40), sx(57), 'W');
     setPx(sy(40), sx(58), '1');
     setPx(sy(64), sx(22), 'W');
-    setPx(sy(64), sx(23), 'W');
+    setPx(sy(64), sx(23), '1');
     setPx(sy(64), sx(48), 'W');
-    setPx(sy(64), sx(49), 'W');
+    setPx(sy(64), sx(49), '1');
   } else if (heroId === 'ranger') {
-    // Diagonal leather quiver shoulder strap with silver rivets
-    for (let i = 0; i < 15; i++) {
+    // Diagonal leather quiver strap with gleaming silver buckles
+    for (let i = 0; i < 24; i++) {
       const br = sy(38) + i;
       const bc = sx(26) + i;
       if (getPx(br, bc) !== '.' && getPx(br, bc) !== 'B') {
-        setPx(br, bc, i % 3 === 0 ? '1' : 'N');
+        setPx(br, bc, i % 4 === 0 ? '1' : 'N');
         setPx(br + 1, bc, 'n');
       }
     }
-    // Emerald hood eagle clasp & auburn hair fringe highlights
+    // Emerald hood silver clasp + warm auburn fringe glint
     setPx(sy(15), sx(35), '1');
     setPx(sy(15), sx(36), 'L');
     setPx(sy(16), sx(35), 'Y');
     setPx(sy(22), sx(28), 'y');
     setPx(sy(22), sx(43), 'y');
-    // Archer bracers (eyes drawn cleanly by overlay)
     setPx(sy(52), sx(16), '1');
     setPx(sy(52), sx(55), '1');
   } else if (heroId === 'thief') {
-    // Folded crimson scarf pleats & gold cowl headband trim
+    // Woven crimson scarf folds & gilded shinobi brow band
     for (let c = sx(20); c <= sx(52); c += sx(4)) {
       if (getPx(sy(29), c) === 'R') setPx(sy(29), c, 'H');
       if (getPx(sy(30), c) === 'R') setPx(sy(30), c, 'r');
@@ -1806,23 +1931,21 @@ function compileHiResHeroGrid(
     setPx(sy(13), sx(35), 'W');
     setPx(sy(13), sx(36), '1');
     setPx(sy(14), sx(35), '1');
-    // Unobstructed sharp thief eyes drawn cleanly by overlay
-    // Crossed throwing kunai grips on chest harness
     setPx(sy(39), sx(25), 'W');
     setPx(sy(40), sx(26), '1');
     setPx(sy(39), sx(46), 'W');
     setPx(sy(40), sx(45), '1');
   } else if (heroId === 'wizard') {
-    // Celestial Zodiac runes along collar & embroidered robe hem
-    for (let c = sx(20); c <= sx(51); c += 4) {
+    // Celestial astral runes along collar & embroidered robe hem
+    for (let c = sx(20); c <= sx(51); c += 5) {
       if (getPx(sy(17), c) === 'Y') setPx(sy(17), c, '1');
       if (getPx(sy(18), c) === 'Y') setPx(sy(18), c, '1');
     }
-    for (let c = sx(22); c <= sx(49); c += 5) {
+    for (let c = sx(22); c <= sx(49); c += 6) {
       setPx(sy(86), c, '1');
       setPx(sy(86), c + 1, 'v');
     }
-    // Arcane mana crystal pendant on chest
+    // Faceted arcane mana crystal pendant
     setPx(sy(43), sx(35), 'W');
     setPx(sy(43), sx(36), 'C');
     setPx(sy(44), sx(35), 'C');
@@ -1830,13 +1953,12 @@ function compileHiResHeroGrid(
     setPx(sy(45), sx(35), 'v');
     setPx(sy(45), sx(36), 'v');
   } else if (heroId === 'paladin') {
-    // Silver crusader sallet helmet crest, luminous visor glint & twin temple wings
+    // Crusader helmet crest & radiant temple gleams
     for (let r = sy(4); r <= sy(14); r++) {
       if (getPx(r, sx(35)) === 'R' || getPx(r, sx(35)) === 'M') setPx(r, sx(35), 'H');
       if (getPx(r, sx(36)) === 'R' || getPx(r, sx(36)) === 'M') setPx(r, sx(36), '1');
     }
-    // Clean open paladin face rendered by overlay
-    // Grand 3D Embossed Golden Crusader Cross on Steel Breastplate with Diamond Gem Core
+    // Grand Embossed Golden Crusader Cross on Breastplate
     for (let r = sy(37); r <= sy(53); r++) {
       if (getPx(r, sx(35)) !== '.' && getPx(r, sx(35)) !== 'B') setPx(r, sx(35), 'W');
       if (getPx(r, sx(36)) !== '.' && getPx(r, sx(36)) !== 'B') setPx(r, sx(36), 'Y');
@@ -1847,8 +1969,7 @@ function compileHiResHeroGrid(
     }
     setPx(sy(43), sx(35), 'W');
     setPx(sy(43), sx(36), 'W');
-    // Majestic Radiant Crusader Angel Wings behind shoulders
-    for (let wy = sy(30); wy <= sy(55); wy += 2) {
+    for (let wy = sy(30); wy <= sy(55); wy += 3) {
       setPx(wy, sx(8), 'Y');
       setPx(wy, sx(9), 'W');
       setPx(wy + 1, sx(6), 'Y');
@@ -1858,7 +1979,6 @@ function compileHiResHeroGrid(
       setPx(wy + 1, sx(65), 'W');
       setPx(wy + 1, sx(66), 'Y');
     }
-    // Massive silver steel lion pauldrons with gold rivets & brushed steel highlights
     setPx(sy(39), sx(12), 'W');
     setPx(sy(39), sx(13), 'Y');
     setPx(sy(40), sx(12), 'Y');
@@ -1868,13 +1988,11 @@ function compileHiResHeroGrid(
     setPx(sy(65), sx(22), 'Y');
     setPx(sy(65), sx(49), 'Y');
   } else if (heroId === 'celestial_god') {
-    // Coronal solar crown peaks + sunburst halo
-    for (let c = sx(24); c <= sx(47); c += 3) {
+    for (let c = sx(24); c <= sx(47); c += 4) {
       if (getPx(sy(5), c) === '1' || getPx(sy(5), c) === 'Y') setPx(sy(5), c, 'W');
     }
     setPx(sy(12), sx(35), 'W');
     setPx(sy(12), sx(36), '1');
-    // 4-Point Solar Diamond Star Reactor Core on Chest
     setPx(sy(43), sx(35), '1');
     setPx(sy(43), sx(36), 'W');
     setPx(sy(44), sx(34), 'C');
@@ -1883,21 +2001,18 @@ function compileHiResHeroGrid(
     setPx(sy(44), sx(37), 'C');
     setPx(sy(45), sx(35), 'C');
     setPx(sy(45), sx(36), '1');
-    // Starlight conduits on greaves
     setPx(sy(70), sx(22), 'W');
     setPx(sy(70), sx(49), 'W');
   } else if (heroId === 'abyss_sovereign') {
-    // Swept Demonic Sovereign Horns with gleaming silver-crimson tips
+    // Pure Shadow-Black & Blood-Red Demonic Horns + Crimson Sovereign Eye Core
     setPx(sy(1), sx(6), 'W');
     setPx(sy(1), sx(7), 'H');
     setPx(sy(1), sx(64), 'H');
     setPx(sy(1), sx(65), 'W');
     setPx(sy(4), sx(10), 'H');
     setPx(sy(4), sx(61), 'H');
-    // Royal crown jewel peak
     setPx(sy(5), sx(35), 'W');
     setPx(sy(5), sx(36), 'H');
-    // Pulsing Faceted Void Eye Core on Chest
     setPx(sy(41), sx(35), 'W');
     setPx(sy(41), sx(36), 'W');
     setPx(sy(42), sx(33), 'H');
@@ -1908,12 +2023,10 @@ function compileHiResHeroGrid(
     setPx(sy(42), sx(38), 'H');
     setPx(sy(43), sx(35), 'H');
     setPx(sy(43), sx(36), 'H');
-    // Pauldron edge bevel glints
     setPx(sy(37), sx(10), 'M');
     setPx(sy(37), sx(11), 'W');
     setPx(sy(37), sx(60), 'W');
     setPx(sy(37), sx(61), 'M');
-    // Greave crest glints
     setPx(sy(67), sx(22), 'M');
     setPx(sy(67), sx(49), 'M');
   }
@@ -1946,9 +2059,12 @@ function buildHiResPalette(baseMap: Record<string, string>, outline: string): Re
     ...baseMap,
     h: shadeHexColor(M, 0.34),
     d: shadeHexColor(M, -0.34),
+    a: shadeHexColor(M, -0.52),
     H: shadeHexColor(T, 0.38),
     z: shadeHexColor(T, -0.36),
+    '2': '#ffffff',
     '1': '#fff9db',
+    f: '#c5f6fa',
     g: '#74c0fc',
     q: '#2b3038',
     B: outline,
@@ -3117,6 +3233,8 @@ export function drawVehicleSprite(
         const lx = Math.round(startX + (c + linkOffset * 0.5) * s);
         ctx.fillStyle = hiPal.H;
         ctx.fillRect(lx, Math.round(startY + (h - 3.6) * s), treadW, treadH);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(lx, Math.round(startY + (h - 3.6) * s), Math.max(1, Math.round(treadW * 0.55)), Math.max(1, Math.round(treadH * 0.45)));
         ctx.fillStyle = hiPal.S;
         ctx.fillRect(lx, Math.round(startY + (h - 2.3) * s), Math.max(1, Math.round(s * 0.6)), Math.max(1, Math.round(s * 0.55)));
       }
@@ -3126,23 +3244,33 @@ export function drawVehicleSprite(
       const rimR = s * 1.38;
       for (let wi = 0; wi < wheelCenters.length; wi++) {
         const wx = startX + wheelCenters[wi] * s;
-        // Tire sidewall shoulder & deep alloy barrel
+        // Deep sculpted tire sidewall & outer rubber lip
         ctx.fillStyle = hiPal.q;
         ctx.beginPath();
-        ctx.arc(wx, wheelY, rimR * 1.28, 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, rimR * 1.30, 0, Math.PI * 2);
         ctx.fill();
-        // Drilled metallic brake rotor + performance brake caliper behind spokes
+        ctx.strokeStyle = hiPal.d;
+        ctx.lineWidth = Math.max(1, s * 0.22);
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, rimR * 1.15, 0, Math.PI * 2);
+        ctx.stroke();
+        // Slotted metallic brake rotor + performance brake caliper behind spokes
         ctx.fillStyle = hiPal.z;
         ctx.beginPath();
-        ctx.arc(wx, wheelY, rimR * 0.72, 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, rimR * 0.75, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = stars >= 2 ? hiPal.E : '#e03131';
-        ctx.fillRect(Math.round(wx - rimR * 0.68), Math.round(wheelY - rimR * 0.34), Math.max(1, Math.round(s * 0.46)), Math.max(2, Math.round(s * 0.72)));
-        // Machined outer alloy lip
+        ctx.fillRect(Math.round(wx - rimR * 0.70), Math.round(wheelY - rimR * 0.36), Math.max(1, Math.round(s * 0.48)), Math.max(2, Math.round(s * 0.74)));
+        // Machined dual-tone outer alloy lip
         ctx.strokeStyle = hiPal.S;
-        ctx.lineWidth = Math.max(1, s * 0.42);
+        ctx.lineWidth = Math.max(1.2, s * 0.44);
         ctx.beginPath();
-        ctx.arc(wx, wheelY, rimR * 0.96, 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, rimR * 0.98, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, s * 0.2);
+        ctx.beginPath();
+        ctx.arc(wx, wheelY, rimR * 0.98, -Math.PI * 0.85, -Math.PI * 0.15);
         ctx.stroke();
         // 6 Rotating crisp split-spokes
         ctx.strokeStyle = hiPal.W;
@@ -3150,17 +3278,17 @@ export function drawVehicleSprite(
         ctx.beginPath();
         for (let spk = 0; spk < 3; spk++) {
           const sa = rot + (spk * Math.PI) / 3;
-          ctx.moveTo(wx + Math.cos(sa) * rimR * 0.86, wheelY + Math.sin(sa) * rimR * 0.86);
-          ctx.lineTo(wx - Math.cos(sa) * rimR * 0.86, wheelY - Math.sin(sa) * rimR * 0.86);
+          ctx.moveTo(wx + Math.cos(sa) * rimR * 0.88, wheelY + Math.sin(sa) * rimR * 0.88);
+          ctx.lineTo(wx - Math.cos(sa) * rimR * 0.88, wheelY - Math.sin(sa) * rimR * 0.88);
         }
         ctx.stroke();
-        // Center-lock hub nut + glint
+        // Center-lock hub nut + gleam
         ctx.fillStyle = outline;
         ctx.beginPath();
-        ctx.arc(wx, wheelY, Math.max(1.2, s * 0.38), 0, Math.PI * 2);
+        ctx.arc(wx, wheelY, Math.max(1.3, s * 0.40), 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = hiPal.E;
-        ctx.fillRect(Math.round(wx - s * 0.22), Math.round(wheelY - s * 0.22), Math.max(1, Math.round(s * 0.44)), Math.max(1, Math.round(s * 0.44)));
+        ctx.fillRect(Math.round(wx - s * 0.24), Math.round(wheelY - s * 0.24), Math.max(1, Math.round(s * 0.48)), Math.max(1, Math.round(s * 0.48)));
       }
     }
   }
@@ -4289,16 +4417,19 @@ export function drawGunSprite(
     ctx.fillRect(Math.round(startX + (w + 1.3) * s), Math.round(startY + 3.2 * s), Math.ceil(s * 0.9), Math.ceil(s * 2));
   }
 
-  // Crisp metallic highlight, traveling barrel sheen & muzzle/core energy glint
+  // Crisp machined upper barrel highlight, traveling metallic sheen & muzzle/core energy glint
   const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = 0.26;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(startX + 4 * s), Math.round(startY + 2.35 * s), Math.ceil((w - 8) * s), Math.max(1, Math.round(ps * 1.4)));
   const sheenPhase = (animTime * 0.85) % 1.4;
   if (sheenPhase < 1) {
     const sheenX = startX + (4 + sheenPhase * (w - 7)) * s;
-    ctx.globalAlpha = 0.42;
+    ctx.globalAlpha = 0.46;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(Math.round(sheenX), Math.round(startY + 2.6 * s), Math.max(2, Math.ceil(s * 1.3)), Math.max(1, Math.ceil(s * 1.1)));
+    ctx.fillRect(Math.round(sheenX), Math.round(startY + 2.6 * s), Math.max(2, Math.ceil(s * 1.4)), Math.max(1, Math.ceil(s * 1.1)));
   }
-  ctx.globalAlpha = 0.58 + Math.sin(animTime * 6) * 0.25;
+  ctx.globalAlpha = 0.62 + Math.sin(animTime * 6) * 0.25;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(Math.round(startX + (w - 3) * s), Math.round(startY + 3 * s), pxSize, pxSize);
   ctx.globalAlpha = prevAlpha;
@@ -6087,7 +6218,7 @@ export function drawHeroSprite(
     drawCape();
   }
 
-  // 4x Quad-Res Supersampled Handsome Hero Pixel Grid (72x88 with specular armor bevels, brow & eye glint)
+  // 14x High-Res Supersampled Handsome Hero Pixel Grid (252x308 — 3.06x pixel count!)
   const compiledHero = compileHiResHeroGrid(
     `${dir}_${inVehicle ? 'veh' : 'foot'}_${heroId}`,
     rows,
@@ -6097,6 +6228,8 @@ export function drawHeroSprite(
   const heroHiPal: Record<string, string> = {
     ...paletteMap,
     '1': '#fff9db',
+    '2': '#ffffff',
+    J: heroId === 'abyss_sovereign' ? paletteMap.S : '#fff2e4',
     ...(skinCfg
       ? {
           H: skinCfg.paletteOverrides?.H ?? shadeHexColor(paletteMap.R, 0.32),
@@ -6109,7 +6242,7 @@ export function drawHeroSprite(
         }
       : {}),
   };
-  drawHiResSpans(ctx, compiledHero, startX, startY, s / 8, heroHiPal, outline);
+  drawHiResSpans(ctx, compiledHero, startX, startY, s / HERO_RES_SCALE, heroHiPal, outline);
 
   // When facing away ('up'), draw cape & wings cleanly over back of hero
   if (dir === 'up') {
@@ -6456,79 +6589,44 @@ export function drawHeroSprite(
     }
   }
 
-  // Classic Iconic Pixel-Game Eyes (bold, blocky, crisp retro charm — never muddy or overly realistic)
+  // Classic Retro Pixel-Game Eyes (pure chunky pixel blocks + crisp white dot — zero realism)
   if (dir !== 'up') {
-    const px = Math.max(1, Math.round(s));
-    const eyeY = Math.round(startY + 5.7 * s);
+    const eyeY = Math.round(startY + 5.65 * s);
     const leftEyeX = Math.round(startX + 6.0 * s);
     const rightEyeX = Math.round(startX + 10.1 * s);
     const eyeW = Math.max(2, Math.round(1.9 * s));
-    const eyeH = Math.max(2, Math.round(1.9 * s));
+    const eyeH = Math.max(2, Math.round(1.95 * s));
+    const glintPx = Math.max(1, Math.round(0.8 * s));
     const blinkPhase = (animTime * 0.42 + heroId.length * 0.37) % 1;
     const isBlinking = heroId !== 'abyss_sovereign' && heroId !== 'celestial_god' && blinkPhase > 0.96;
 
     if (heroId === 'abyss_sovereign') {
-      // Iconic glowing blood-red pixel eyes on pure shadow black
-      const eyeBase = '#ff122e';
-      const eyeGlint = Math.sin(animTime * 9) > 0 ? '#ff4d63' : '#a80d22';
-      ctx.fillStyle = '#070102';
-      ctx.fillRect(leftEyeX - 1, eyeY - 1, eyeW + 2, eyeH + 2);
-      ctx.fillRect(rightEyeX - 1, eyeY - 1, eyeW + 2, eyeH + 2);
-      ctx.fillStyle = eyeBase;
-      ctx.fillRect(leftEyeX, eyeY, eyeW, Math.max(2, Math.round(1.3 * s)));
-      ctx.fillRect(rightEyeX, eyeY, eyeW, Math.max(2, Math.round(1.3 * s)));
-      ctx.fillStyle = eyeGlint;
-      ctx.fillRect(leftEyeX, eyeY, Math.max(1, Math.round(0.8 * s)), Math.max(1, Math.round(0.8 * s)));
-      ctx.fillRect(rightEyeX, eyeY, Math.max(1, Math.round(0.8 * s)), Math.max(1, Math.round(0.8 * s)));
+      // Iconic blood-red pixel eyes on pure shadow black
+      ctx.fillStyle = Math.sin(animTime * 9) > 0 ? '#ff1833' : '#d90d28';
+      ctx.fillRect(leftEyeX, eyeY, eyeW, Math.max(2, Math.round(1.4 * s)));
+      ctx.fillRect(rightEyeX, eyeY, eyeW, Math.max(2, Math.round(1.4 * s)));
+      ctx.fillStyle = '#ff6b7f';
+      ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
+      ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
     } else if (heroId === 'celestial_god') {
-      ctx.fillStyle = '#ffd43b';
-      ctx.fillRect(Math.round(startX + 6.0 * s), Math.round(startY + 3.0 * s), Math.ceil(6.0 * s), Math.max(1, Math.round(0.6 * s)));
-      ctx.fillStyle = skinCfg ? skinCfg.eyeColor : '#38bdf8';
+      ctx.fillStyle = skinCfg ? skinCfg.eyeColor : '#22b8cf';
       ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
       ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(leftEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
-      ctx.fillRect(rightEyeX, eyeY, Math.max(1, Math.round(0.85 * s)), Math.max(1, Math.round(0.85 * s)));
+      ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
+      ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
     } else if (isBlinking) {
       ctx.fillStyle = '#0b0e14';
       ctx.fillRect(leftEyeX, eyeY + Math.floor(eyeH * 0.5), eyeW, Math.max(1, Math.round(0.65 * s)));
       ctx.fillRect(rightEyeX, eyeY + Math.floor(eyeH * 0.5), eyeW, Math.max(1, Math.round(0.65 * s)));
     } else {
-      // Pure retro pixel square eyes + crisp white corner glint + thin pixel brow bar cleanly above
-      const eyeCol =
-        heroId === 'thief'
-          ? '#1e1b24'
-          : heroId === 'ranger'
-          ? '#132a1b'
-          : '#0b0e14';
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(leftEyeX, eyeY - Math.max(1, Math.round(0.85 * s)), eyeW, Math.max(1, Math.round(0.42 * s)));
-      ctx.fillRect(rightEyeX, eyeY - Math.max(1, Math.round(0.85 * s)), eyeW, Math.max(1, Math.round(0.42 * s)));
-      ctx.fillStyle = eyeCol;
+      // Pure retro pixel square eyes + crisp 1-block white shine dot
+      ctx.fillStyle = '#0b0e14';
       ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
       ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
-      // Bold chunky pixel shine dot
-      const glintPx = Math.max(1, Math.round(0.78 * s));
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
       ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
-      // Subtle pixel color accent at lower edge of eye
-      if (px >= 2) {
-        const accentEye =
-          skinCfg?.eyeColor ||
-          (heroId === 'ranger'
-            ? '#40c057'
-            : heroId === 'wizard'
-            ? '#9775fa'
-            : heroId === 'paladin'
-            ? '#4dabf7'
-            : heroId === 'thief'
-            ? '#ff6b6b'
-            : '#868e96');
-        ctx.fillStyle = accentEye;
-        ctx.fillRect(leftEyeX + glintPx, eyeY + eyeH - Math.max(1, Math.round(0.65 * s)), Math.max(1, eyeW - glintPx), Math.max(1, Math.round(0.65 * s)));
-        ctx.fillRect(rightEyeX + glintPx, eyeY + eyeH - Math.max(1, Math.round(0.65 * s)), Math.max(1, eyeW - glintPx), Math.max(1, Math.round(0.65 * s)));
-      }
     }
 
     // Floating per-hero signature sparkle/ember motes right near silhouette
@@ -7122,27 +7220,20 @@ export function drawHeroSprite(
       ctx.fillRect(Math.round(-0.7 * s), Math.round(startY + 9.8 * s), Math.ceil(1.4 * s), Math.ceil(3.8 * s));
     }
 
-    // 2. Motif-Specific Combat Visor / Eyes (when not facing 'up')
+    // 2. Clean Open Pixel-Game Skin Eyes (when not facing 'up')
     if (dir !== 'up') {
-      if (motif === 'cyber') {
-        // Full-Width Robocop Cyber Tactical Visor
-        ctx.fillStyle = '#090b0a';
-        ctx.fillRect(Math.round(startX + 4.8 * s), Math.round(startY + 4.7 * s), Math.ceil(8.4 * s), Math.ceil(2.1 * s));
-        ctx.fillStyle = skinCfg.eyeColor;
-        ctx.fillRect(Math.round(startX + 5.3 * s), Math.round(startY + 5.1 * s), Math.ceil(7.4 * s), Math.ceil(1.3 * s));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(startX + 6.2 * s), Math.round(startY + 5.3 * s), Math.ceil(2.4 * s), Math.ceil(0.6 * s));
-      } else {
-        ctx.fillStyle = '#090b0a';
-        ctx.fillRect(Math.round(startX + 5.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
-        ctx.fillRect(Math.round(startX + 10.2 * s), Math.round(startY + 5.0 * s), Math.ceil(2.6 * s), Math.ceil(1.6 * s));
-        ctx.fillStyle = skinCfg.eyeColor;
-        ctx.fillRect(Math.round(startX + 5.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
-        ctx.fillRect(Math.round(startX + 10.6 * s), Math.round(startY + 5.2 * s), Math.ceil(1.8 * s), Math.ceil(1.2 * s));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(startX + 6.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
-        ctx.fillRect(Math.round(startX + 11.0 * s), Math.round(startY + 5.4 * s), Math.ceil(0.8 * s), Math.ceil(0.8 * s));
-      }
+      const sEyeY = Math.round(startY + 5.65 * s);
+      const sLeftX = Math.round(startX + 6.0 * s);
+      const sRightX = Math.round(startX + 10.1 * s);
+      const sEyeW = Math.max(2, Math.round(1.9 * s));
+      const sEyeH = Math.max(2, Math.round(1.95 * s));
+      const sGlint = Math.max(1, Math.round(0.8 * s));
+      ctx.fillStyle = skinCfg.eyeColor;
+      ctx.fillRect(sLeftX, sEyeY, sEyeW, sEyeH);
+      ctx.fillRect(sRightX, sEyeY, sEyeW, sEyeH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sLeftX, sEyeY, sGlint, sGlint);
+      ctx.fillRect(sRightX, sEyeY, sGlint, sGlint);
     }
 
     // 3. Motif-Specific Orbiting Relics (Daggers / Snowflakes / Mini-Drones / Sacred Swords / Flame Embers)
@@ -7718,13 +7809,20 @@ export function drawShieldSprite(
 
   drawHiResSpans(ctx, compiledShield, startX, startY, ps, shieldPal, outline);
 
-  // Subtle animated forged-metal specular glint sweep across shield face
+  // Subtle animated forged-metal specular glint sweep & center gem gleam across shield face
+  const gemGlint = 0.45 + 0.42 * Math.sin(animTime * 4.2);
+  ctx.save();
+  ctx.globalAlpha = gemGlint;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(Math.round(-s * 0.75), Math.round(-s * 1.1), Math.max(1, Math.ceil(s * 0.7)), Math.max(1, Math.ceil(s * 0.7)));
+  ctx.restore();
+
   const sheenT = (animTime * 0.7) % 1.8;
   if (sheenT < 1) {
     ctx.save();
-    ctx.globalAlpha = 0.28;
+    ctx.globalAlpha = 0.30;
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1.2, s * 0.55);
+    ctx.lineWidth = Math.max(1.2, s * 0.58);
     const offset = (sheenT - 0.5) * s * 10;
     ctx.beginPath();
     ctx.moveTo(offset - s * 2.5, -s * 4.5);
@@ -11904,6 +12002,283 @@ export function drawTentacleStrike(ctx: CanvasRenderingContext2D, t: TentacleStr
   ctx.fill();
   ctx.restore();
 }
+
+export interface DrawPetOptions {
+  wingId?: string;
+  shieldId?: ShieldId | 'none';
+  gunId?: GunId | 'none';
+  secondaryGunId?: GunId | 'none';
+  armorId?: BossArmorId;
+  aimAngle?: number;
+  attAngle?: number;
+  activeAttachments?: string[];
+  hitFlash?: number;
+  shieldFlash?: number;
+  armorPiecesCount?: number;
+}
+
+/**
+ * Crisp retro pixel-art renderer for Mini-Vehicle & Flying Pets with live equipped Wing, Armor, Shield, Gun, and spinning Attachments.
+ */
+export function drawPetSprite(
+  ctx: CanvasRenderingContext2D,
+  petId: PetId,
+  cx: number,
+  cy: number,
+  scale: number,
+  animTime: number,
+  facingX = 1,
+  opts: DrawPetOptions = {}
+) {
+  const pet = getPetById(petId);
+  if (!pet) return;
+  const s = Math.max(1.2, scale);
+  const px = (v: number) => Math.round(v * s);
+  const outline = '#080a0b';
+  const isVehicle = pet.kind === 'vehicle';
+  const isAbyss = pet.id === 'abyss_rover';
+  const hoverOff = isVehicle ? Math.sin(animTime * 14) * s * 0.45 : Math.sin(animTime * 5.2) * s * 2.2;
+  const yCenter = cy + hoverOff;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + (isVehicle ? 8.5 * s : 13.5 * s), 10.5 * s, 4.0 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Boss Armor / Armor Pieces Aura Ring underneath Pet
+  if ((opts.armorId && opts.armorId !== 'none') || (opts.armorPiecesCount || 0) > 0) {
+    const auraCol = isAbyss ? '#ff1833' : opts.armorId && opts.armorId !== 'none' ? '#ffd43b' : pet.glowColor;
+    ctx.save();
+    ctx.strokeStyle = auraCol;
+    ctx.globalAlpha = 0.55 + Math.sin(animTime * 6) * 0.2;
+    ctx.lineWidth = Math.max(1.5, s * 0.8);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + (isVehicle ? 7 * s : 11 * s), 12.5 * s, 5.2 * s, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Equipped Wing behind Pet (if not abyss pure black-red override)
+  if (opts.wingId && opts.wingId !== 'none') {
+    drawEquippedWingSprite(ctx, opts.wingId, cx, yCenter - 2 * s, s * 0.46, animTime, facingX);
+  }
+
+  // Active Spinning Attachments (chainsaw, barbed_wire, ram_spikes, tesla_grid, spinning_scythes)
+  const atts = opts.activeAttachments || [];
+  if (atts.length > 0) {
+    const attAngle = opts.attAngle ?? animTime * 4.5;
+    const orbitR = 13.5 * s;
+    for (let i = 0; i < atts.length; i++) {
+      const aId = atts[i];
+      const ang = attAngle + (i * Math.PI * 2) / atts.length;
+      const ax = Math.round(cx + Math.cos(ang) * orbitR);
+      const ay = Math.round(yCenter + Math.sin(ang) * (orbitR * 0.72));
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(animTime * 11 + i);
+      if (aId === 'chainsaw') {
+        ctx.fillStyle = outline;
+        ctx.fillRect(px(-2.2), px(-1.4), px(4.4), px(2.8));
+        ctx.fillStyle = '#ff922b';
+        ctx.fillRect(px(-1.7), px(-0.9), px(3.4), px(1.8));
+        ctx.fillStyle = '#dee2e6';
+        ctx.fillRect(px(1.2), px(-1.1), px(1.6), px(2.2));
+      } else if (aId === 'spinning_scythes') {
+        ctx.fillStyle = outline;
+        ctx.fillRect(px(-2.6), px(-0.7), px(5.2), px(1.4));
+        ctx.fillStyle = '#e599f7';
+        ctx.fillRect(px(-2.2), px(-0.45), px(4.4), px(0.9));
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(px(-0.6), px(-0.6), px(1.2), px(1.2));
+      } else if (aId === 'tesla_grid') {
+        ctx.fillStyle = '#339af0';
+        ctx.fillRect(px(-1.4), px(-1.4), px(2.8), px(2.8));
+        ctx.fillStyle = '#e7f5ff';
+        ctx.fillRect(px(-0.7), px(-0.7), px(1.4), px(1.4));
+      } else {
+        // ram_spikes / barbed_wire
+        ctx.fillStyle = outline;
+        ctx.fillRect(px(-1.8), px(-1.8), px(3.6), px(3.6));
+        ctx.fillStyle = aId === 'barbed_wire' ? '#ff6b6b' : '#ced4da';
+        ctx.fillRect(px(-1.2), px(-0.5), px(2.4), px(1.0));
+        ctx.fillRect(px(-0.5), px(-1.2), px(1.0), px(2.4));
+      }
+      ctx.restore();
+    }
+  }
+
+  // Pet Body (Flipped horizontally by facingX)
+  ctx.save();
+  ctx.translate(Math.round(cx), Math.round(yCenter));
+  if (facingX < 0) ctx.scale(-1, 1);
+
+  if (isVehicle) {
+    // 1. Mini-Vehicle Treads / Wheels
+    const wheelBob = Math.floor(animTime * 16) % 2;
+    ctx.fillStyle = outline;
+    if (pet.id === 'mini_tank' || isAbyss) {
+      // Heavy tracked treads
+      ctx.fillRect(px(-9), px(2.5), px(18), px(5.5));
+      ctx.fillStyle = isAbyss ? '#1a060a' : '#2b3035';
+      ctx.fillRect(px(-8), px(3.5), px(16), px(3.5));
+      for (let w = -6; w <= 6; w += 4) {
+        ctx.fillStyle = isAbyss ? '#ff1833' : '#adb5bd';
+        ctx.fillRect(px(w - 0.8), px(4.2 + wheelBob * 0.4), px(1.8), px(1.8));
+      }
+    } else {
+      // Chunky buggy tires
+      for (const wx of [-6.5, 4.5]) {
+        ctx.fillStyle = outline;
+        ctx.fillRect(px(wx - 2.2), px(3.0), px(4.6), px(4.6));
+        ctx.fillStyle = '#343a40';
+        ctx.fillRect(px(wx - 1.5), px(3.6), px(3.2), px(3.2));
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(px(wx - 0.6), px(4.5 + wheelBob * 0.3), px(1.4), px(1.4));
+      }
+    }
+
+    // 2. Chassis Hull with Crisp Pixel Bevel
+    ctx.fillStyle = outline;
+    ctx.fillRect(px(-9.2), px(-3.5), px(18.4), px(7.4));
+    ctx.fillStyle = pet.primaryColor;
+    ctx.fillRect(px(-8.2), px(-2.6), px(16.4), px(5.6));
+    // Lower shadow band
+    ctx.fillStyle = pet.secondaryColor;
+    ctx.fillRect(px(-8.2), px(1.0), px(16.4), px(2.0));
+    // Top trim highlight strip
+    ctx.fillStyle = pet.trimColor;
+    ctx.fillRect(px(-7.4), px(-2.6), px(14.8), px(1.3));
+
+    // 3. Cute Armored Cabin / Dome
+    ctx.fillStyle = outline;
+    ctx.fillRect(px(-5.2), px(-7.8), px(10.6), px(5.2));
+    ctx.fillStyle = pet.primaryColor;
+    ctx.fillRect(px(-4.2), px(-6.9), px(8.6), px(3.8));
+    ctx.fillStyle = pet.trimColor;
+    ctx.fillRect(px(-3.6), px(-6.9), px(7.2), px(1.1));
+
+    // Front Bumper Spike / Headlight
+    if (isAbyss) {
+      ctx.fillStyle = '#ff1833';
+      ctx.fillRect(px(8.2), px(-1.4), px(2.6), px(1.4));
+      ctx.fillRect(px(8.6), px(0.8), px(2.2), px(1.2));
+      // Crimson Devil Horns on roof
+      ctx.fillStyle = '#ff1833';
+      ctx.fillRect(px(-3.2), px(-10.2), px(1.6), px(2.6));
+      ctx.fillRect(px(2.0), px(-10.2), px(1.6), px(2.6));
+    } else {
+      ctx.fillStyle = '#fff3bf';
+      ctx.fillRect(px(7.4), px(-1.2), px(2.2), px(2.0));
+    }
+
+    // Classic simple retro pixel eyes on front windshield
+    ctx.fillStyle = isAbyss ? '#ff1833' : '#0b0e14';
+    ctx.fillRect(px(-0.8), px(-5.5), px(2.0), px(2.0));
+    ctx.fillRect(px(2.2), px(-5.5), px(2.0), px(2.0));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px(-0.8), px(-5.5), px(0.9), px(0.9));
+    ctx.fillRect(px(2.2), px(-5.5), px(0.9), px(0.9));
+  } else {
+    // FLYING PET (Drone / Frost Wisp / Solar Phoenix)
+    const wingFlap = Math.sin(animTime * 15) * 2.2;
+    // Thruster / Wing Blades
+    ctx.fillStyle = outline;
+    ctx.fillRect(px(-10.5), px(-3.0 + wingFlap * 0.5), px(5.6), px(3.8));
+    ctx.fillRect(px(5.0), px(-3.0 - wingFlap * 0.5), px(5.6), px(3.8));
+    ctx.fillStyle = pet.trimColor;
+    ctx.fillRect(px(-9.8), px(-2.2 + wingFlap * 0.5), px(4.4), px(2.2));
+    ctx.fillRect(px(5.5), px(-2.2 - wingFlap * 0.5), px(4.4), px(2.2));
+
+    // Bottom Hover Jet Flame
+    const jetH = 2.6 + (Math.sin(animTime * 28) > 0 ? 1.5 : 0);
+    ctx.fillStyle = pet.glowColor;
+    ctx.fillRect(px(-2.2), px(5.4), px(4.4), px(jetH));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px(-1.1), px(5.4), px(2.2), px(jetH * 0.6));
+
+    // Armored Core Sphere/Cube
+    ctx.fillStyle = outline;
+    ctx.fillRect(px(-6.4), px(-6.4), px(12.8), px(12.2));
+    ctx.fillStyle = pet.primaryColor;
+    ctx.fillRect(px(-5.4), px(-5.4), px(10.8), px(10.2));
+    ctx.fillStyle = pet.secondaryColor;
+    ctx.fillRect(px(-5.4), px(1.8), px(10.8), px(3.0));
+    ctx.fillStyle = pet.trimColor;
+    ctx.fillRect(px(-4.4), px(-5.4), px(8.8), px(1.6));
+
+    // Phoenix Crest / Drone Antenna
+    if (pet.id === 'solar_phoenix') {
+      ctx.fillStyle = '#ffd43b';
+      ctx.fillRect(px(-1.6), px(-9.5), px(3.2), px(3.2));
+      ctx.fillStyle = '#ff6b00';
+      ctx.fillRect(px(-3.6), px(-8.4), px(1.8), px(2.4));
+      ctx.fillRect(px(1.8), px(-8.4), px(1.8), px(2.4));
+    } else {
+      ctx.fillStyle = pet.trimColor;
+      ctx.fillRect(px(-0.8), px(-9.0), px(1.6), px(2.8));
+      ctx.fillStyle = pet.glowColor;
+      ctx.fillRect(px(-1.4), px(-10.2), px(2.8), px(1.6));
+    }
+
+    // Classic simple retro pixel eyes
+    ctx.fillStyle = '#0b0e14';
+    ctx.fillRect(px(-3.0), px(-2.0), px(2.2), px(2.2));
+    ctx.fillRect(px(1.0), px(-2.0), px(2.2), px(2.2));
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px(-3.0), px(-2.0), px(1.0), px(1.0));
+    ctx.fillRect(px(1.0), px(-2.0), px(1.0), px(1.0));
+  }
+
+  // Hit Flash Overlay
+  if ((opts.hitFlash || 0) > 0) {
+    ctx.globalAlpha = Math.min(0.8, (opts.hitFlash || 0) * 6);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px(-8.5), px(-7.5), px(17), px(14));
+  }
+  ctx.restore();
+
+  // Equipped Gun Barrel on Pet Roof/Side (aims along aimAngle!)
+  if (opts.gunId && opts.gunId !== 'none') {
+    const gAngle = opts.aimAngle ?? (facingX < 0 ? Math.PI : 0);
+    ctx.save();
+    ctx.translate(cx, yCenter - (isVehicle ? 4.5 * s : 1.0 * s));
+    ctx.rotate(gAngle);
+    ctx.fillStyle = outline;
+    ctx.fillRect(px(-1), px(-2.0), px(10.5), px(4.0));
+    ctx.fillStyle = '#495057';
+    ctx.fillRect(px(0), px(-1.2), px(8.8), px(2.4));
+    ctx.fillStyle = pet.glowColor;
+    ctx.fillRect(px(6.5), px(-1.4), px(2.6), px(2.8));
+    ctx.restore();
+  }
+
+  // Equipped Shield Sprite floating in front of Pet
+  if (opts.shieldId && opts.shieldId !== 'none') {
+    const sh = getShieldById(opts.shieldId);
+    const shX = cx + facingX * 10.5 * s;
+    const shY = yCenter - 0.5 * s;
+    if (sh) {
+      drawShieldSprite(ctx, sh.id, shX, shY, s * 0.42, animTime, 0, 'default');
+    }
+    if ((opts.shieldFlash || 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = '#74c0fc';
+      ctx.globalAlpha = Math.min(0.9, (opts.shieldFlash || 0) * 4);
+      ctx.lineWidth = Math.max(2, s * 0.9);
+      ctx.beginPath();
+      ctx.arc(cx, yCenter, 13.5 * s, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
 
 
 

@@ -41,7 +41,13 @@ import {
   upsertAccountInRegistry,
 } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
+import { hashPasswordPBKDF2, sanitizeAvatarUrl, verifyPasswordPBKDF2 } from '../utils/passwordCrypto';
 import { HeroPreviewCanvas } from './SpritePreview';
+
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 30_000;
+let loginFailedAttempts = 0;
+let loginLockoutUntil = 0;
 
 interface AuthGateProps {
   children: (ctx: {
@@ -105,7 +111,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
         displayName,
         emailOrUsername: email,
         uid: targetUser.uid,
-        photoURL: targetUser.photoURL || '',
+        photoURL: sanitizeAvatarUrl(targetUser.photoURL),
         state: loaded,
         bumpLoginCount: true,
       });
@@ -213,6 +219,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
 
   const handleCustomAccountSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const now = Date.now();
+    if (!isRegisterPass && now < loginLockoutUntil) {
+      const remSec = Math.ceil((loginLockoutUntil - now) / 1000);
+      setErrorInfo({ message: `Nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau ${remSec} giây.` });
+      audioEngine.uiError();
+      return;
+    }
+
     const trimmedUser = passUser.trim();
     const trimmedPass = passWord.trim();
     if (!trimmedUser || !trimmedPass) {
@@ -220,6 +234,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       audioEngine.uiError();
       return;
     }
+    if (!/^[a-zA-Z0-9_.-]{2,40}$/.test(trimmedUser)) {
+      setErrorInfo({ message: 'Tên tài khoản phải dài 2-40 ký tự, chỉ gồm chữ, số và (_ . -).' });
+      audioEngine.uiError();
+      return;
+    }
+    if (trimmedPass.length > 120) {
+      setErrorInfo({ message: 'Mật khẩu tối đa 120 ký tự.' });
+      audioEngine.uiError();
+      return;
+    }
+    if (isRegisterPass && trimmedPass.length < 6) {
+      setErrorInfo({ message: 'Mật khẩu tạo mới phải dài ít nhất 6 ký tự.' });
+      audioEngine.uiError();
+      return;
+    }
+
     setPassLoading(true);
     setErrorInfo(null);
 
@@ -229,14 +259,18 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       const accountsMap = getLocalCustomAccountsMap();
 
       if (isRegisterPass) {
+        if (accountsMap[usernameKey]) {
+          throw new Error('Tài khoản này đã tồn tại trên máy! Vui lòng đăng nhập hoặc chọn tên khác.');
+        }
+        const hashedPass = await hashPasswordPBKDF2(trimmedPass);
         const currentState = loadPersistentState();
         accountsMap[usernameKey] = {
-          pass: trimmedPass,
+          pass: hashedPass,
           state: currentState,
         };
         saveLocalCustomAccountsMap(accountsMap);
         setLocalAccounts(Object.keys(accountsMap));
-        await saveCustomAccountToCloud(trimmedUser, trimmedPass, currentState);
+        await saveCustomAccountToCloud(trimmedUser, hashedPass, currentState);
 
         const sessionRef: ActiveSessionAccountRef = {
           registryId: `pw:${accountId}`,
@@ -244,7 +278,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           displayName: trimmedUser,
           emailOrUsername: trimmedUser,
           customUsernameKey: usernameKey,
-          password: trimmedPass,
         };
         upsertAccountInRegistry({
           registryId: sessionRef.registryId,
@@ -252,7 +285,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           displayName: trimmedUser,
           emailOrUsername: trimmedUser,
           customAccountId: accountId,
-          password: trimmedPass,
+          hasPassword: true,
           state: currentState,
           bumpLoginCount: true,
         });
@@ -263,17 +296,39 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
       } else {
         let foundState: PersistentState | null = null;
         if (accountsMap[usernameKey]) {
-          if (accountsMap[usernameKey].pass !== trimmedPass) {
+          const check = await verifyPasswordPBKDF2(trimmedPass, accountsMap[usernameKey].pass);
+          if (!check.ok) {
+            loginFailedAttempts += 1;
+            if (loginFailedAttempts >= LOGIN_MAX_ATTEMPTS) {
+              loginLockoutUntil = Date.now() + LOGIN_LOCKOUT_MS;
+              loginFailedAttempts = 0;
+            }
             throw new Error('Sai mật khẩu tài khoản lưu trên máy!');
           }
+          loginFailedAttempts = 0;
+          loginLockoutUntil = 0;
           foundState = accountsMap[usernameKey].state;
+          if (check.needsRehash) {
+            const upgradedHash = await hashPasswordPBKDF2(trimmedPass);
+            accountsMap[usernameKey] = { pass: upgradedHash, state: foundState };
+            saveLocalCustomAccountsMap(accountsMap);
+            void saveCustomAccountToCloud(trimmedUser, upgradedHash, foundState).catch(() => {});
+          }
         } else {
           foundState = await loadCustomAccountFromCloud(trimmedUser, trimmedPass);
           if (!foundState) {
+            loginFailedAttempts += 1;
+            if (loginFailedAttempts >= LOGIN_MAX_ATTEMPTS) {
+              loginLockoutUntil = Date.now() + LOGIN_LOCKOUT_MS;
+              loginFailedAttempts = 0;
+            }
             throw new Error('Không tìm thấy tài khoản này trên máy hoặc trên Cloud!');
           }
+          loginFailedAttempts = 0;
+          loginLockoutUntil = 0;
+          const hashedPass = await hashPasswordPBKDF2(trimmedPass);
           accountsMap[usernameKey] = {
-            pass: trimmedPass,
+            pass: hashedPass,
             state: foundState,
           };
           saveLocalCustomAccountsMap(accountsMap);
@@ -286,7 +341,6 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           displayName: trimmedUser,
           emailOrUsername: trimmedUser,
           customUsernameKey: usernameKey,
-          password: trimmedPass,
         };
         upsertAccountInRegistry({
           registryId: sessionRef.registryId,
@@ -294,7 +348,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
           displayName: trimmedUser,
           emailOrUsername: trimmedUser,
           customAccountId: accountId,
-          password: trimmedPass,
+          hasPassword: true,
           state: foundState,
           bumpLoginCount: true,
         });

@@ -18,6 +18,8 @@ import {
   getHeroComputedStats,
   getHeroLuckBonus,
   getHeroSkinById,
+  getPetById,
+  getPetComputedStats,
   getSkillForHero,
   getVehicleAttachmentById,
   getVehicleAuxGunById,
@@ -32,6 +34,7 @@ import {
   rollSkillPerk,
   SKILL_POOL,
   SKILL_STAR_TIERS,
+  switchHeroWithRemember,
   VEHICLE_ARMOR_PLATES,
 } from '../data/gameData';
 import {
@@ -47,15 +50,19 @@ import {
   EnemyEntity,
   FacingDir,
   GameSession,
+  GroundCrater,
   GunId,
   HeroId,
   HudSnapshot,
   LevelSkillConfig,
   PersistentState,
+  PetId,
+  PetRuntime,
   RolledSkillPerk,
   SkillOffer,
   SkillStarTier,
   SkullCommandMode,
+  SpawnEntranceState,
   TentacleStrikeEntity,
   VehicleArmorPlateRuntime,
   VehicleArmorPlateSlot,
@@ -78,6 +85,7 @@ import {
   drawHeroSprite,
   drawMossyChestSprite,
   drawMysticCircle,
+  drawPetSprite,
   drawShieldSprite,
   drawSkullPickup,
   drawSpikeWall,
@@ -963,7 +971,764 @@ export function createGameSession(persist: PersistentState, heroId: HeroId): Gam
     attackPotionCd: 0,
     corpseBuffTimer: 0,
     corpseNextId: 1,
+    spawnEntrance: createHeroSpawnEntrance(heroId, 0, 0),
+    groundCraters: [],
+    pet: createInitialPetRuntime(persist, 0, 0),
   };
+}
+
+function getHeroEntranceTheme(heroId: HeroId): {
+  duration: number;
+  flashAt: number;
+  burstAt: number;
+  dropStart: number;
+  landAt: number;
+  pillarCount: number;
+  pillarColor: string;
+  centerColor: string;
+  haloColor: string;
+  flashColor: string;
+  craterColor: string;
+  craterGlow: string;
+  craterRadius: number;
+  bulletCount: number;
+  bulletColor: string;
+} {
+  switch (heroId) {
+    case 'abyss_sovereign':
+      return {
+        duration: 2.05,
+        flashAt: 1.25,
+        burstAt: 1.28,
+        dropStart: 1.38,
+        landAt: 1.82,
+        pillarCount: 5,
+        pillarColor: '#ff1833',
+        centerColor: '#ff4d6d',
+        haloColor: '#ff1833',
+        flashColor: '#ffe3e8',
+        craterColor: '#090305',
+        craterGlow: '#ff1833',
+        craterRadius: 118,
+        bulletCount: 28,
+        bulletColor: '#ff1833',
+      };
+    case 'celestial_god':
+      return {
+        duration: 1.85,
+        flashAt: 1.05,
+        burstAt: 1.1,
+        dropStart: 1.18,
+        landAt: 1.62,
+        pillarCount: 6,
+        pillarColor: '#38bdf8',
+        centerColor: '#fef08a',
+        haloColor: '#7dd3fc',
+        flashColor: '#ffffff',
+        craterColor: '#0c1f2e',
+        craterGlow: '#38bdf8',
+        craterRadius: 96,
+        bulletCount: 22,
+        bulletColor: '#7dd3fc',
+      };
+    case 'paladin':
+      return {
+        duration: 1.65,
+        flashAt: 0.9,
+        burstAt: 0.95,
+        dropStart: 1.02,
+        landAt: 1.44,
+        pillarCount: 3,
+        pillarColor: '#ffd43b',
+        centerColor: '#fff3bf',
+        haloColor: '#fcc419',
+        flashColor: '#fff9db',
+        craterColor: '#241a08',
+        craterGlow: '#ffd43b',
+        craterRadius: 88,
+        bulletCount: 16,
+        bulletColor: '#ffd43b',
+      };
+    case 'wizard':
+      return {
+        duration: 1.75,
+        flashAt: 0.98,
+        burstAt: 1.02,
+        dropStart: 1.1,
+        landAt: 1.54,
+        pillarCount: 5,
+        pillarColor: '#b197fc',
+        centerColor: '#22d3ee',
+        haloColor: '#d0bfff',
+        flashColor: '#f3d9fa',
+        craterColor: '#160b29',
+        craterGlow: '#b197fc',
+        craterRadius: 82,
+        bulletCount: 18,
+        bulletColor: '#cc5de8',
+      };
+    case 'thief':
+      return {
+        duration: 1.5,
+        flashAt: 0.8,
+        burstAt: 0.84,
+        dropStart: 0.92,
+        landAt: 1.28,
+        pillarCount: 5,
+        pillarColor: '#e599f7',
+        centerColor: '#701a75',
+        haloColor: '#f783ac',
+        flashColor: '#2e0836',
+        craterColor: '#120814',
+        craterGlow: '#f06595',
+        craterRadius: 72,
+        bulletCount: 20,
+        bulletColor: '#f783ac',
+      };
+    case 'ranger':
+      return {
+        duration: 1.45,
+        flashAt: 0.78,
+        burstAt: 0.82,
+        dropStart: 0.88,
+        landAt: 1.25,
+        pillarCount: 4,
+        pillarColor: '#51cf66',
+        centerColor: '#b2f2bb',
+        haloColor: '#69db7c',
+        flashColor: '#ebfbee',
+        craterColor: '#0e2412',
+        craterGlow: '#69db7c',
+        craterRadius: 68,
+        bulletCount: 16,
+        bulletColor: '#8ce99a',
+      };
+    default:
+      // warrior
+      return {
+        duration: 1.4,
+        flashAt: 0.74,
+        burstAt: 0.78,
+        dropStart: 0.84,
+        landAt: 1.18,
+        pillarCount: 3,
+        pillarColor: '#ff922b',
+        centerColor: '#dee2e6',
+        haloColor: '#ced4da',
+        flashColor: '#fff4e6',
+        craterColor: '#1d1e22',
+        craterGlow: '#ff922b',
+        craterRadius: 84,
+        bulletCount: 14,
+        bulletColor: '#ffa94d',
+      };
+  }
+}
+
+function createHeroSpawnEntrance(heroId: HeroId, x: number, y: number): SpawnEntranceState {
+  const th = getHeroEntranceTheme(heroId);
+  return {
+    heroId,
+    elapsed: 0,
+    duration: th.duration,
+    startX: x,
+    startY: y,
+    flashFired: false,
+    burstFired: false,
+    landed: false,
+    flashAlpha: 0,
+    skyDropY: -540,
+    flashColor: th.flashColor,
+  };
+}
+
+function createInitialPetRuntime(persist: PersistentState, px: number, py: number): PetRuntime | null {
+  const petId = persist.equippedPetId;
+  if (!petId || petId === 'none' || !persist.unlockedPets?.[petId]) return null;
+  const stats = getPetComputedStats(persist, petId);
+  return {
+    petId: stats.pet.id,
+    x: px - 64,
+    y: py + 12,
+    vx: 0,
+    vy: 0,
+    facingX: 1,
+    facingDir: 'right',
+    aimAngle: 0,
+    hp: stats.maxHp,
+    maxHp: stats.maxHp,
+    alive: true,
+    respawnTimer: 0,
+    walkPhase: 0,
+    hoverPhase: 0,
+    fireCd: 0.25,
+    secFireCd: 0.45,
+    attAngle: 0,
+    attTick: 0,
+    hitFlash: 0,
+    shieldFlash: 0,
+  };
+}
+
+function updateSpawnEntrance(session: GameSession, persist: PersistentState, dt: number) {
+  const se = session.spawnEntrance;
+  if (!se) return;
+  const th = getHeroEntranceTheme(se.heroId);
+  se.elapsed += dt;
+  session.player.invulnTimer = Math.max(session.player.invulnTimer, 0.35);
+
+  if (se.flashAlpha > 0) {
+    se.flashAlpha = Math.max(0, se.flashAlpha - dt * 2.35);
+  }
+
+  // Trigger dramatic screen flash right as central pillar + halo reach peak!
+  if (!se.flashFired && se.elapsed >= th.flashAt) {
+    se.flashFired = true;
+    se.flashAlpha = 1.0;
+    session.screenShake = Math.max(session.screenShake, se.heroId === 'abyss_sovereign' ? 28 : 18);
+    audioEngine.phase2TransformBoom();
+    pushShockwaveSafe(session, {
+      x: se.startX,
+      y: se.startY,
+      radius: 16,
+      maxRadius: se.heroId === 'abyss_sovereign' ? 420 : 280,
+      life: 0.42,
+      maxLife: 0.42,
+      color: th.centerColor,
+      lineWidth: 9,
+    });
+  }
+
+  // Trigger radial bullet volley firing outward right after flash!
+  if (!se.burstFired && se.elapsed >= th.burstAt) {
+    se.burstFired = true;
+    const baseDmg = Math.max(40, Math.round(getCurrentDamage(session, persist).amount * (se.heroId === 'abyss_sovereign' ? 2.6 : 1.45)));
+    for (let i = 0; i < th.bulletCount; i++) {
+      const a = (i * Math.PI * 2) / th.bulletCount;
+      const spd = se.heroId === 'abyss_sovereign' ? 540 : 450;
+      session.projectiles.push({
+        x: se.startX + Math.cos(a) * 18,
+        y: se.startY + Math.sin(a) * 18,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        radius: se.heroId === 'abyss_sovereign' ? 9 : 7,
+        dmg: baseDmg,
+        isCrit: se.heroId === 'abyss_sovereign',
+        isFireball: se.heroId === 'warrior' || se.heroId === 'abyss_sovereign',
+        projKind:
+          se.heroId === 'abyss_sovereign'
+            ? 'abyss_orb'
+            : se.heroId === 'celestial_god'
+            ? 'holy_lance'
+            : se.heroId === 'wizard'
+            ? 'arcane_orb'
+            : se.heroId === 'thief'
+            ? 'kunai'
+            : se.heroId === 'ranger'
+            ? 'arrow'
+            : 'bullet',
+        angle: a,
+        color: th.bulletColor,
+        glowColor: th.centerColor,
+        life: 0.9,
+        maxLife: 0.9,
+        pierce: 4,
+        aoeRadius: 24,
+        hitSet: new Set<EnemyEntity>(),
+      });
+    }
+    audioEngine.heavyCannonBlast();
+  }
+
+  // Sky drop interpolation
+  if (se.elapsed < th.dropStart) {
+    se.skyDropY = -560;
+    // Rising sparks in pillars while charging
+    if (Math.random() < 0.72) {
+      const pIdx = Math.floor(Math.random() * th.pillarCount);
+      const ang = (pIdx * Math.PI * 2) / th.pillarCount + se.elapsed * 0.9;
+      const rad = 115;
+      pushParticleSafe(session, {
+        x: se.startX + Math.cos(ang) * rad + (Math.random() - 0.5) * 18,
+        y: se.startY + Math.sin(ang) * rad * 0.62 - Math.random() * 140,
+        vx: (Math.random() - 0.5) * 28,
+        vy: -130 - Math.random() * 160,
+        size: 4 + Math.random() * 3,
+        color: Math.random() < 0.4 ? '#ffffff' : th.pillarColor,
+        life: 0.35,
+        maxLife: 0.35,
+      });
+    }
+  } else if (!se.landed) {
+    const dropFrac = Math.min(1, (se.elapsed - th.dropStart) / Math.max(0.08, th.landAt - th.dropStart));
+    const eased = dropFrac * dropFrac * dropFrac; // heavy gravity acceleration!
+    se.skyDropY = -560 * (1 - eased);
+    // Falling speed streak particles
+    if (Math.random() < 0.9) {
+      pushParticleSafe(session, {
+        x: session.player.x + (Math.random() - 0.5) * 28,
+        y: session.player.y + se.skyDropY,
+        vx: (Math.random() - 0.5) * 40,
+        vy: -90 - Math.random() * 90,
+        size: 4 + Math.random() * 4,
+        color: Math.random() < 0.45 ? '#ffffff' : th.centerColor,
+        life: 0.25,
+        maxLife: 0.25,
+      });
+    }
+    if (dropFrac >= 1) {
+      se.landed = true;
+      se.skyDropY = 0;
+      const lx = session.player.x;
+      const ly = session.player.y;
+      session.screenShake = Math.max(session.screenShake, se.heroId === 'abyss_sovereign' ? 38 : 24);
+      audioEngine.tombstoneSlam();
+      audioEngine.heavyCannonBlast();
+      if (!session.groundCraters) session.groundCraters = [];
+      session.groundCraters.push({
+        x: lx,
+        y: ly + 8,
+        radius: th.craterRadius,
+        seed: Math.floor(Math.random() * 9999),
+        heroId: se.heroId,
+        color: th.craterColor,
+        glowColor: th.craterGlow,
+        life: 40,
+        maxLife: 40,
+      });
+      if (session.groundCraters.length > 6) session.groundCraters.shift();
+
+      // Massive crater debris + shockwaves + impact damage
+      pushShockwaveSafe(session, {
+        x: lx,
+        y: ly + 8,
+        radius: 18,
+        maxRadius: th.craterRadius * 2.5,
+        life: 0.48,
+        maxLife: 0.48,
+        color: th.craterGlow || th.haloColor,
+        lineWidth: 10,
+      });
+      pushShockwaveSafe(session, {
+        x: lx,
+        y: ly + 8,
+        radius: 12,
+        maxRadius: th.craterRadius * 1.7,
+        life: 0.36,
+        maxLife: 0.36,
+        color: '#ffffff',
+        lineWidth: 6,
+      });
+      for (let k = 0; k < 56; k++) {
+        const a = (k * Math.PI * 2) / 56 + (Math.random() - 0.5) * 0.25;
+        const spd = 95 + Math.random() * (se.heroId === 'abyss_sovereign' ? 380 : 260);
+        pushParticleSafe(session, {
+          x: lx + (Math.random() - 0.5) * 24,
+          y: ly + 8,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd * 0.62 - 60 - Math.random() * 90,
+          size: k % 4 === 0 ? 9 : 4 + Math.random() * 4,
+          color: k % 3 === 0 ? th.craterGlow : k % 2 === 0 ? '#343a40' : '#dee2e6',
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+        });
+      }
+      const slamDmg = Math.max(60, Math.round(getCurrentDamage(session, persist).amount * (se.heroId === 'abyss_sovereign' ? 3.2 : 1.8)));
+      for (let i = session.enemies.length - 1; i >= 0; i--) {
+        const e = session.enemies[i];
+        if (e.hp <= 0) continue;
+        const d = Math.hypot(e.x - lx, e.y - ly);
+        if (d <= th.craterRadius * 1.9) {
+          damageEnemy(session, e, slamDmg, true, { onToast: () => {}, onOpenLevelUp: () => {}, onGameOver: () => {} });
+        }
+      }
+    }
+  }
+
+  // Update crater fade life
+  if (session.groundCraters) {
+    for (let i = session.groundCraters.length - 1; i >= 0; i--) {
+      session.groundCraters[i].life -= dt;
+      if (session.groundCraters[i].life <= 0) session.groundCraters.splice(i, 1);
+    }
+  }
+
+  if (se.elapsed >= se.duration && se.flashAlpha <= 0.01) {
+    session.spawnEntrance = null;
+  }
+}
+
+function updatePetRuntime(session: GameSession, persist: PersistentState, dt: number, cb: EngineCallbacks) {
+  const activePetId = persist.equippedPetId;
+  if (!activePetId || activePetId === 'none' || !persist.unlockedPets?.[activePetId]) {
+    session.pet = null;
+    return;
+  }
+  const stats = getPetComputedStats(persist, activePetId);
+  if (!session.pet || session.pet.petId !== stats.pet.id) {
+    session.pet = createInitialPetRuntime(persist, session.player.x, session.player.y);
+    if (!session.pet) return;
+  }
+  const pet = session.pet;
+  pet.maxHp = stats.maxHp;
+  if (pet.hp > pet.maxHp) pet.hp = pet.maxHp;
+  if (pet.hitFlash > 0) pet.hitFlash = Math.max(0, pet.hitFlash - dt);
+  if (pet.shieldFlash > 0) pet.shieldFlash = Math.max(0, pet.shieldFlash - dt);
+  pet.hoverPhase += dt * 4.5;
+  pet.attAngle += dt * (4.2 + stats.activeAttachments.length * 0.65);
+
+  if (!pet.alive) {
+    pet.respawnTimer -= dt;
+    if (pet.respawnTimer <= 0) {
+      pet.alive = true;
+      pet.hp = pet.maxHp;
+      pet.x = session.player.x - 52;
+      pet.y = session.player.y + 8;
+      pushShockwaveSafe(session, {
+        x: pet.x,
+        y: pet.y,
+        radius: 8,
+        maxRadius: 68,
+        life: 0.28,
+        maxLife: 0.28,
+        color: stats.pet.glowColor,
+        lineWidth: 4,
+      });
+      pushFloatingTextSafe(session, {
+        x: pet.x,
+        y: pet.y - 32,
+        text: `🐾 ${stats.pet.name} HỒI SINH!`,
+        color: stats.pet.glowColor,
+        life: 1.0,
+      });
+    }
+    return;
+  }
+
+  // Follow Player smoothly at upgraded speed (or orbit lightly around hero)
+  const p = session.player;
+  const targetOffsetAng = session.elapsed * (stats.pet.kind === 'flying' ? 1.55 : 0.65) + 2.3;
+  const desiredDist = stats.pet.kind === 'flying' ? 76 : 86;
+  const goalX = p.x + Math.cos(targetOffsetAng) * desiredDist;
+  const goalY = p.y + Math.sin(targetOffsetAng) * (desiredDist * 0.72);
+  const dx = goalX - pet.x;
+  const dy = goalY - pet.y;
+  const distToGoal = Math.hypot(dx, dy);
+  if (distToGoal > 8) {
+    const moveSpd = Math.min(distToGoal * 6.5, stats.speed);
+    pet.vx = (dx / distToGoal) * moveSpd;
+    pet.vy = (dy / distToGoal) * moveSpd;
+    pet.x += pet.vx * dt;
+    pet.y += pet.vy * dt;
+    pet.walkPhase += dt * (moveSpd * 0.045);
+  }
+  // Emergency teleport if somehow way too far away
+  if (Math.hypot(p.x - pet.x, p.y - pet.y) > 520) {
+    pet.x = p.x - 58;
+    pet.y = p.y;
+  }
+
+  // Target nearest enemy inside upgraded Range
+  let bestTarget: EnemyEntity | null = null;
+  let bestDist = stats.range;
+  for (let i = 0; i < session.enemies.length; i++) {
+    const e = session.enemies[i];
+    if (e.hp <= 0) continue;
+    const d = Math.hypot(e.x - pet.x, e.y - pet.y);
+    if (d < bestDist) {
+      bestDist = d;
+      bestTarget = e;
+    }
+  }
+
+  if (bestTarget) {
+    pet.aimAngle = Math.atan2(bestTarget.y - pet.y, bestTarget.x - pet.x);
+    pet.facingX = bestTarget.x >= pet.x ? 1 : -1;
+  } else if (Math.abs(pet.vx) > 8) {
+    pet.facingX = pet.vx >= 0 ? 1 : -1;
+    pet.aimAngle = Math.atan2(pet.vy, pet.vx);
+  }
+  pet.facingDir = pet.facingX < 0 ? 'left' : 'right';
+
+  // Helper to fire a gun equipped on the Pet
+  const firePetGun = (gunCfg: ReturnType<typeof getGunById> | null, isSecondary: boolean) => {
+    const dmgBase = stats.dmg;
+    const gunLv = gunCfg ? persist.gunLevels?.[gunCfg.id] || 1 : 1;
+    const gunForge = gunCfg ? persist.forgedGuns?.[gunCfg.id] || 0 : 0;
+    const mult = gunCfg ? (gunCfg.dmgMult * (1 + (gunLv - 1) * 0.14) * (1 + gunForge * 0.14)) : 1.0;
+    const pellets = gunCfg ? Math.max(1, Math.min(6, gunCfg.pellets)) : 1;
+    const spread = gunCfg ? gunCfg.spread : 0;
+    const bColor = gunCfg ? gunCfg.bulletColor : stats.pet.glowColor;
+    const bRad = gunCfg ? Math.max(4, gunCfg.bulletRadius) : 5.5;
+    const projDmg = Math.max(12, Math.round(dmgBase * mult * (isSecondary ? 0.78 : 1.0)));
+
+    for (let k = 0; k < pellets; k++) {
+      const offset = pellets === 1 ? 0 : (k / (pellets - 1) - 0.5) * spread * 2;
+      const ang = pet.aimAngle + offset;
+      const spd = gunCfg?.isFireball ? 440 : 590;
+      session.projectiles.push({
+        x: pet.x + Math.cos(ang) * 18,
+        y: pet.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        radius: bRad,
+        dmg: projDmg,
+        isCrit: false,
+        isFireball: !!gunCfg?.isFireball,
+        projKind: gunCfg?.isCryoBeam
+          ? 'cryo_shard'
+          : gunCfg?.isFireball
+          ? 'dragon_fireball'
+          : stats.pet.id === 'abyss_rover'
+          ? 'abyss_orb'
+          : 'bullet',
+        angle: ang,
+        color: bColor,
+        glowColor: stats.pet.glowColor,
+        life: Math.max(0.45, Math.min(1.6, stats.range / spd)),
+        maxLife: Math.max(0.45, Math.min(1.6, stats.range / spd)),
+        pierce: gunCfg?.pierceBonus ? Math.min(4, 1 + gunCfg.pierceBonus) : 1,
+        aoeRadius: gunCfg?.aoeRadius ? Math.round(gunCfg.aoeRadius * 0.75) : 0,
+        hitSet: new Set<EnemyEntity>(),
+      });
+    }
+  };
+
+  // Primary Gun Firing (always fires even if no gun equipped using Pet's built-in blaster!)
+  pet.fireCd -= dt;
+  if (bestTarget && !session.autoFirePaused && pet.fireCd <= 0) {
+    const frMult = stats.primaryGun ? Math.max(0.4, stats.primaryGun.fireRateMult) : 1.0;
+    pet.fireCd = Math.max(0.14, 0.56 / frMult);
+    firePetGun(stats.primaryGun, false);
+  }
+
+  // Secondary Gun Firing (if equipped from weapon arsenal)
+  if (stats.secondaryGun && bestTarget && !session.autoFirePaused) {
+    pet.secFireCd -= dt;
+    if (pet.secFireCd <= 0) {
+      pet.secFireCd = Math.max(0.22, 0.72 / Math.max(0.4, stats.secondaryGun.fireRateMult));
+      firePetGun(stats.secondaryGun, true);
+    }
+  }
+
+  // Pet Equipped Attachments (chainsaw, barbed_wire, ram_spikes, tesla_grid, spinning_scythes)
+  if (stats.activeAttachments.length > 0) {
+    pet.attTick -= dt;
+    if (pet.attTick <= 0) {
+      pet.attTick = 0.22;
+      const attR = 54 + stats.activeAttachments.length * 6;
+      const attDmg = Math.max(
+        18,
+        Math.round(stats.dmg * (0.65 + stats.activeAttachments.length * 0.35))
+      );
+      for (let i = session.enemies.length - 1; i >= 0; i--) {
+        const e = session.enemies[i];
+        if (e.hp <= 0) continue;
+        if (Math.hypot(e.x - pet.x, e.y - pet.y) <= attR + e.radius) {
+          damageEnemy(session, e, attDmg, false, cb);
+        }
+      }
+    }
+  }
+
+  // Pet Contact Damage + Shield Reflect
+  for (let i = session.enemies.length - 1; i >= 0; i--) {
+    const e = session.enemies[i];
+    if (e.hp <= 0) continue;
+    const d = Math.hypot(e.x - pet.x, e.y - pet.y);
+    if (d < e.radius + 20 && pet.hitFlash <= 0) {
+      const mitigated = Math.max(1, Math.round(e.dmg * (1 - stats.armorPct)));
+      pet.hp -= mitigated;
+      pet.hitFlash = 0.28;
+      if (stats.shieldCfg) pet.shieldFlash = 0.3;
+      if (stats.reflectMult > 0) {
+        damageEnemy(session, e, Math.max(10, Math.round(e.dmg * stats.reflectMult)), false, cb);
+      }
+      if (pet.hp <= 0) {
+        pet.hp = 0;
+        pet.alive = false;
+        pet.respawnTimer = 8.0;
+        pushShockwaveSafe(session, {
+          x: pet.x,
+          y: pet.y,
+          radius: 10,
+          maxRadius: 85,
+          life: 0.3,
+          maxLife: 0.3,
+          color: '#ff6b6b',
+          lineWidth: 5,
+        });
+        pushFloatingTextSafe(session, {
+          x: pet.x,
+          y: pet.y - 28,
+          text: `🐾 ${stats.pet.name} HỒI SINH (8s)`,
+          color: '#ff8787',
+          life: 1.2,
+        });
+        break;
+      }
+    }
+  }
+}
+
+function drawGroundCrater(ctx: CanvasRenderingContext2D, cr: GroundCrater) {
+  const fade = Math.min(1, cr.life / 5.0);
+  const r = cr.radius;
+  const ry = r * 0.62;
+  ctx.save();
+  ctx.translate(cr.x, cr.y);
+  ctx.globalAlpha = fade;
+
+  // Outer blast scorch halo
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.18, ry * 1.18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Raised jagged rocky rim
+  ctx.fillStyle = '#2b2d30';
+  ctx.strokeStyle = cr.glowColor;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI * 2) / 16;
+    const jit = 0.92 + Math.sin(cr.seed + i * 3.7) * 0.12;
+    const rx = Math.cos(a) * r * jit;
+    const py = Math.sin(a) * ry * jit;
+    if (i === 0) ctx.moveTo(rx, py);
+    else ctx.lineTo(rx, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Deep stepped inner pit (3 layers for real 3D sunken depth!)
+  ctx.fillStyle = '#181416';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, r * 0.82, ry * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = cr.color;
+  ctx.beginPath();
+  ctx.ellipse(0, 5, r * 0.62, ry * 0.58, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#030203';
+  ctx.beginPath();
+  ctx.ellipse(0, 8, r * 0.36, ry * 0.32, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing cracked fissures radiating out from center
+  ctx.strokeStyle = cr.glowColor;
+  ctx.lineWidth = 2.2;
+  ctx.globalAlpha = fade * 0.85;
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI * 2) / 8 + ((cr.seed % 10) * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.18, Math.sin(a) * ry * 0.18 + 6);
+    ctx.lineTo(Math.cos(a + 0.14) * r * 0.58, Math.sin(a + 0.14) * ry * 0.58 + 2);
+    ctx.lineTo(Math.cos(a - 0.06) * r * 1.12, Math.sin(a - 0.06) * ry * 1.12);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawSpawnEntranceEffects(
+  ctx: CanvasRenderingContext2D,
+  se: SpawnEntranceState,
+  elapsed: number,
+  isWorldLayer: boolean
+) {
+  const th = getHeroEntranceTheme(se.heroId);
+  const sx = se.startX;
+  const sy = se.startY;
+  const chargeProg = Math.min(1, se.elapsed / Math.max(0.1, th.flashAt));
+  const afterFlash = se.elapsed >= th.flashAt;
+  const pillarFade = afterFlash ? Math.max(0, 1 - (se.elapsed - th.flashAt) / 0.55) : 1;
+
+  if (!isWorldLayer) return;
+
+  ctx.save();
+  // Ground target circle & shadow under falling hero
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath();
+  const shadowScale = se.elapsed < th.dropStart ? 0.4 + chargeProg * 0.5 : Math.max(0.35, 1 + se.skyDropY / 600);
+  ctx.ellipse(sx, sy + 10, th.craterRadius * 0.82 * shadowScale, th.craterRadius * 0.5 * shadowScale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (pillarFade > 0.02) {
+    // 1. SPINNING HALO / RUNIC RINGS AROUND THE CENTER
+    ctx.save();
+    ctx.translate(sx, sy + 4);
+    ctx.globalAlpha = pillarFade * (0.4 + chargeProg * 0.6);
+    const haloR = 112 * (0.65 + chargeProg * 0.35);
+    ctx.strokeStyle = th.haloColor;
+    ctx.lineWidth = 4.5;
+    ctx.setLineDash([18, 10]);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, haloR, haloR * 0.58, 0, elapsed * 3.8, elapsed * 3.8 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.strokeStyle = th.centerColor;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, haloR * 0.7, haloR * 0.4, 0, -elapsed * 5.2, -elapsed * 5.2 + Math.PI * 1.65);
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. CIRCLE OF LIGHT PILLARS (5 pillars for Abyss Sovereign & Wizard & Thief, etc.)
+    const ringR = 115;
+    for (let i = 0; i < th.pillarCount; i++) {
+      const a = (i * Math.PI * 2) / th.pillarCount + elapsed * (se.heroId === 'abyss_sovereign' ? 0.85 : 1.15);
+      const px = sx + Math.cos(a) * ringR;
+      const py = sy + Math.sin(a) * ringR * 0.6;
+      const w = (18 + chargeProg * 14) * pillarFade;
+      ctx.save();
+      ctx.globalAlpha = pillarFade * 0.88;
+      // Outer crimson/themed sky column
+      ctx.fillStyle = th.pillarColor;
+      ctx.fillRect(px - w / 2, py - 680, w, 686);
+      // Crisp bright inner core
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - w * 0.22, py - 680, w * 0.44, 686);
+      // Ground ring flare
+      ctx.fillStyle = th.centerColor;
+      ctx.beginPath();
+      ctx.ellipse(px, py + 2, w * 0.85, w * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 3. GIANT CENTRAL PILLAR + FLOATING SPINNING HALO ABOVE
+    const centerProg = Math.max(0, (se.elapsed - 0.15) / Math.max(0.1, th.flashAt - 0.15));
+    if (centerProg > 0) {
+      const cw = (34 + Math.min(1, centerProg) * 58) * pillarFade;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, centerProg) * pillarFade * 0.94;
+      ctx.fillStyle = th.pillarColor;
+      ctx.fillRect(sx - cw / 2, sy - 760, cw, 772);
+      ctx.fillStyle = th.centerColor;
+      ctx.fillRect(sx - cw * 0.32, sy - 760, cw * 0.64, 772);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx - cw * 0.16, sy - 760, cw * 0.32, 772);
+
+      // Rotating horizontal halo rings floating up and down around central pillar
+      for (let h = 0; h < 2; h++) {
+        const hy = sy - 95 - h * 110 + Math.sin(elapsed * 6 + h * 2) * 18;
+        ctx.strokeStyle = h === 0 ? th.haloColor : '#ffffff';
+        ctx.lineWidth = h === 0 ? 5.5 : 3;
+        ctx.setLineDash(h === 0 ? [22, 12] : [12, 8]);
+        ctx.beginPath();
+        ctx.ellipse(sx, hy, cw * (1.25 + h * 0.35), 22 + h * 6, 0, elapsed * (h === 0 ? 5 : -6), elapsed * (h === 0 ? 5 : -6) + Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 export function toggleCeaseFire(session: GameSession): boolean {
@@ -10066,6 +10831,15 @@ export function stepGame(
     p.vy = 0;
   }
 
+  if (session.spawnEntrance) {
+    updateSpawnEntrance(session, persist, dt);
+  } else if (session.groundCraters && session.groundCraters.length > 0) {
+    for (let i = session.groundCraters.length - 1; i >= 0; i--) {
+      session.groundCraters[i].life -= dt;
+      if (session.groundCraters[i].life <= 0) session.groundCraters.splice(i, 1);
+    }
+  }
+
   // Handle Phase 2 Ascension -> Bright Flash -> Massive Explosion!
   if (session.phase2TransformTimer > 0) {
     const prevT = session.phase2TransformTimer;
@@ -11823,6 +12597,7 @@ export function stepGame(
   updateAllySkulls(session, persist, dt, cb, input);
   updateLaserSalvoStreams(session, dt);
   updateFireDragons(session, dt, cb);
+  updatePetRuntime(session, persist, dt, cb);
 
   rebuildEnemyGrid(session.enemies);
 
@@ -14950,6 +15725,14 @@ export function renderGameSession(
   ctx.save();
   ctx.translate(Math.round(viewW / 2 - camX), Math.round(viewH / 2 - camY));
 
+  // 1.1 Ground Impact Craters (from Hero Spawn Entrances)
+  if (session.groundCraters && session.groundCraters.length > 0) {
+    for (const cr of session.groundCraters) {
+      if (cr.x + cr.radius * 1.4 < minCamX || cr.x - cr.radius * 1.4 > maxCamX || cr.y + cr.radius * 1.4 < minCamY || cr.y - cr.radius * 1.4 > maxCamY) continue;
+      drawGroundCrater(ctx, cr);
+    }
+  }
+
   // 1.2 Biome Interactive Features (Lava, Crystals, Whirlpools, Pearls, Quicksand, Oases)
   for (const bf of session.biomeFeatures) {
     const r = bf.radius + 32;
@@ -16203,8 +16986,15 @@ export function renderGameSession(
         }
       }
 
+      const spawnDropOffsetY = session.spawnEntrance && !session.spawnEntrance.landed ? session.spawnEntrance.skyDropY : 0;
+      const hideHeroPreDrop = !!(session.spawnEntrance && !session.spawnEntrance.flashFired);
+      ctx.save();
+      if (spawnDropOffsetY !== 0) {
+        ctx.translate(0, spawnDropOffsetY);
+      }
+
       // Draw equipped Wing behind the hero
-      if (persist.equippedWingId && persist.equippedWingId !== 'none') {
+      if (!hideHeroPreDrop && persist.equippedWingId && persist.equippedWingId !== 'none') {
         const wingY = session.vehicleDestroyed ? p.y - 6 + bob : p.y - 16 + bob;
         drawEquippedWingSprite(ctx, persist.equippedWingId, p.x, wingY, session.phase2Active ? 1.38 : 1.15, session.elapsed, p.facingX < 0 ? -1 : 1);
       }
@@ -16218,7 +17008,8 @@ export function renderGameSession(
       const heroOffsetX = facingDir === 'left' || facingDir === 'right' ? -p.facingX * 2 : 0;
       const isTankVeh = !!getEquippedVehicleStats(persist).veh.isTank;
       const onFootNow = !!session.vehicleDestroyed;
-      const showHeroInVeh = session.phase2Active || session.phase2TransformTimer > 0 || onFootNow || !isTankVeh || !!p.tankHatchOpen;
+      const showVehNow = !hideHeroPreDrop && !onFootNow;
+      const showHeroInVeh = !hideHeroPreDrop && (session.phase2Active || session.phase2TransformTimer > 0 || onFootNow || !isTankVeh || !!p.tankHatchOpen);
       const heroHatchY = (onFootNow ? p.y : isTankVeh ? p.y - 16 : p.y - 11) - phase2LiftY;
       const heroScale = session.phase2Active ? 2.95 : session.phase2TransformTimer > 0 ? 2.82 : 2.42;
       const vehScale = isTankVeh ? 2.88 : 2.62;
@@ -16246,7 +17037,7 @@ export function renderGameSession(
             !!session.phase2Active
           );
         }
-        if (!onFootNow) {
+        if (showVehNow) {
           drawVehicleSprite(
             ctx,
             persist.equippedVehicleId,
@@ -16264,7 +17055,7 @@ export function renderGameSession(
             !!p.tankHatchOpen
           );
         }
-        if (!onFootNow) {
+        if (showVehNow) {
           drawVehicleArmorPlatesOverlay(
             ctx,
             persist.equippedVehicleId,
@@ -16312,7 +17103,7 @@ export function renderGameSession(
             !!session.phase2Active
           );
         }
-        if (!onFootNow) {
+        if (showVehNow) {
           drawVehicleSprite(
             ctx,
             persist.equippedVehicleId,
@@ -16330,7 +17121,7 @@ export function renderGameSession(
             !!p.tankHatchOpen
           );
         }
-        if (!onFootNow) {
+        if (showVehNow) {
           drawVehicleArmorPlatesOverlay(
             ctx,
             persist.equippedVehicleId,
@@ -16466,8 +17257,42 @@ export function renderGameSession(
           getHeroSkinById(persist.equippedSkins?.[session.heroId] || 'default')
         );
       }
+      ctx.restore(); // close spawnDropOffsetY save
       ctx.restore();
     }
+  }
+
+  // 8.2 Active Companion Pet (Mini-Vehicle or Flying Pet with equipped Gear!)
+  if (session.pet && session.pet.alive) {
+    const pet = session.pet;
+    const petStats = getPetComputedStats(persist, pet.petId);
+    drawPetSprite(ctx, pet.petId, pet.x, pet.y, 2.0, session.elapsed, pet.facingX, {
+      wingId: petStats.loadout.equippedWingId,
+      shieldId: petStats.loadout.equippedShieldId,
+      gunId: petStats.loadout.equippedGunId,
+      secondaryGunId: petStats.loadout.secondaryGunId,
+      armorId: petStats.loadout.equippedArmorId,
+      aimAngle: pet.aimAngle,
+      attAngle: pet.attAngle,
+      activeAttachments: petStats.activeAttachments.map((a) => a.id),
+      hitFlash: pet.hitFlash,
+      shieldFlash: pet.shieldFlash,
+      armorPiecesCount: petStats.piecesCount,
+    });
+    // Compact crisp HP bar above pet
+    const hpRatio = Math.max(0, Math.min(1, pet.hp / Math.max(1, pet.maxHp)));
+    const barW = 36;
+    const barX = Math.round(pet.x - barW / 2);
+    const barY = Math.round(pet.y - 26);
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
+    ctx.fillStyle = hpRatio > 0.45 ? petStats.pet.glowColor : '#ff4d4f';
+    ctx.fillRect(barX, barY, Math.round(barW * hpRatio), 4);
+  }
+
+  // 8.3 Unique Hero Spawn Entrance Sky Pillars & Rotating Halos
+  if (session.spawnEntrance) {
+    drawSpawnEntranceEffects(ctx, session.spawnEntrance, session.elapsed, true);
   }
 
   const activeLiftY = !session.deathBurstDone && session.dyingTimer <= 0 && (p.aerialFlightTimer || 0) > 0
@@ -17944,6 +18769,15 @@ export function renderGameSession(
       ctx.restore();
     }
   }
+
+  // Full-Screen Flash Overlay during Hero Spawn Entrance!
+  if (session.spawnEntrance && session.spawnEntrance.flashAlpha > 0.01) {
+    ctx.save();
+    ctx.fillStyle = session.spawnEntrance.flashColor || '#ffffff';
+    ctx.globalAlpha = Math.min(1, session.spawnEntrance.flashAlpha);
+    ctx.fillRect(0, 0, viewW, viewH);
+    ctx.restore();
+  }
 }
 
 /**
@@ -19272,8 +20106,9 @@ export function swapInGameHero(
 ) {
   if (!persist.unlockedHeroes?.[heroId]) return;
   const oldHpPct = Math.max(0.25, session.player.hp / Math.max(1, session.player.maxHp));
+  const switched = switchHeroWithRemember(persist, heroId);
+  Object.assign(persist, switched);
   session.heroId = heroId;
-  persist.selectedHeroId = heroId;
   session.heroStars = persist.heroStars?.[heroId] || 0;
   session.phase2Active = false;
   session.phase2TransformTimer = 0;
@@ -19287,9 +20122,10 @@ export function swapInGameHero(
   session.player.armorPct = Math.min(0.88, computed.armorPct + (wing ? wing.armorBonus : 0));
   session.player.heroSkillMaxCooldown = computed.base.specialSkill.cooldownSec || 9;
   session.player.heroSkill2MaxCooldown = computed.base.secondSpecialSkill?.cooldownSec || 16;
+  session.pet = createInitialPetRuntime(persist, session.player.x, session.player.y);
   pushShockwaveSafe(session, { x: session.player.x, y: session.player.y, radius: 14, maxRadius: 120, life: 0.3, maxLife: 0.3, color: '#ffd43b', lineWidth: 5 });
   pushFloatingTextSafe(session, { x: session.player.x, y: session.player.y - 44, text: `⚔️ ĐỔI: ${computed.base.name}`, color: '#ffd43b', life: 1.2, big: true });
-  cb.onToast(`Đã đổi nhân vật ngay trong trận: ${computed.base.name}!`);
+  cb.onToast(`Đã đổi nhân vật: ${computed.base.name}${persist.rememberLoadout ? ' (Đã khôi phục bộ đồ & Pet riêng!)' : ''}!`);
 }
 
 export function triggerAttackPotionWave(

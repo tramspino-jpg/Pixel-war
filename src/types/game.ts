@@ -681,6 +681,12 @@ export interface PersistentState {
   unlockedWings?: Record<string, boolean>;
   equippedWingId?: string;
   unlockedHeroPhase2?: Record<string, boolean>;
+  rememberLoadout?: boolean;
+  heroLoadouts?: Record<string, HeroSavedLoadout>;
+  unlockedPets?: Record<string, boolean>;
+  equippedPetId?: PetId | 'none';
+  petUpgrades?: Record<string, PetUpgradeState>;
+  petLoadout?: PetLoadoutState;
 }
 
 export interface WingConfig {
@@ -1473,6 +1479,9 @@ export interface GameSession {
   attackPotionCd: number;
   corpseBuffTimer: number;
   corpseNextId: number;
+  spawnEntrance?: SpawnEntranceState | null;
+  groundCraters?: GroundCrater[];
+  pet?: PetRuntime | null;
 }
 
 export interface RadarBlip {
@@ -1646,3 +1655,117 @@ export interface AllySkullMinion {
   facingX: number;
   variant: 'crimson_skull' | 'bone_knight' | 'void_bat';
 }
+
+export type PetId =
+  | 'mini_buggy'
+  | 'mini_tank'
+  | 'abyss_rover'
+  | 'sky_drone'
+  | 'frost_wisp'
+  | 'solar_phoenix';
+
+export interface PetConfig {
+  id: PetId;
+  name: string;
+  tag: string;
+  kind: 'vehicle' | 'flying';
+  unlockCostCoins: number;
+  unlockCostDiamonds: number;
+  baseHp: number;
+  baseDmg: number;
+  baseSpeed: number;
+  baseRange: number;
+  baseArmor: number;
+  primaryColor: string;
+  secondaryColor: string;
+  trimColor: string;
+  glowColor: string;
+  desc: string;
+}
+
+export interface PetUpgradeState {
+  rangeLv: number;
+  speedLv: number;
+  dmgLv: number;
+  hpLv: number;
+  armorLv: number;
+  reflectLv: number;
+}
+
+export interface PetLoadoutState {
+  equippedGunId: GunId | 'none';
+  secondaryGunId: GunId | 'none';
+  equippedShieldId: ShieldId | 'none';
+  equippedVehicleId: VehicleId | 'none';
+  equippedArmorId: BossArmorId;
+  equippedWingId: string;
+  equippedAttachments: Record<string, boolean>;
+  equippedHeroArmorPieces: Record<string, boolean>;
+}
+
+export interface HeroSavedLoadout {
+  equippedGunId: GunId | 'none';
+  secondaryGunId: GunId | 'none';
+  equippedVehicleId: VehicleId;
+  mountedGunId: GunId | 'none';
+  vehicleAuxGunId: VehicleAuxGunId;
+  equippedShieldId: ShieldId | 'none';
+  equippedArmorId: BossArmorId;
+  equippedWingId: string;
+  equippedAttachments: Record<string, boolean>;
+  equippedHeroArmorPieces: Record<string, boolean>;
+  equippedVehicleArmorPlates: Record<string, boolean>;
+  vehicleGunSlots?: (GunId | 'none')[];
+  equippedPetId: PetId | 'none';
+  petLoadout: PetLoadoutState;
+}
+
+export interface PetRuntime {
+  petId: PetId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facingX: number;
+  facingDir: FacingDir;
+  aimAngle: number;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  respawnTimer: number;
+  walkPhase: number;
+  hoverPhase: number;
+  fireCd: number;
+  secFireCd: number;
+  attAngle: number;
+  attTick: number;
+  hitFlash: number;
+  shieldFlash: number;
+}
+
+export interface SpawnEntranceState {
+  heroId: HeroId;
+  elapsed: number;
+  duration: number;
+  startX: number;
+  startY: number;
+  flashFired: boolean;
+  burstFired: boolean;
+  landed: boolean;
+  flashAlpha: number;
+  skyDropY: number;
+  flashColor: string;
+}
+
+export interface GroundCrater {
+  x: number;
+  y: number;
+  radius: number;
+  seed: number;
+  heroId: HeroId;
+  color: string;
+  glowColor: string;
+  life: number;
+  maxLife: number;
+}
+

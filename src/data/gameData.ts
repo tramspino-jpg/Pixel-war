@@ -37,6 +37,11 @@ import {
   VehicleAttachmentConfig,
   VehicleAttachmentId,
   WingConfig,
+  PetId,
+  PetConfig,
+  PetUpgradeState,
+  PetLoadoutState,
+  HeroSavedLoadout,
 } from '../types/game';
 
 export const GACHA_DAILY_LIMIT = 100;
@@ -5428,6 +5433,40 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     gauntlets: false,
     greaves: false,
   },
+  rememberLoadout: true,
+  heroLoadouts: {},
+  unlockedPets: {
+    mini_buggy: false,
+    mini_tank: false,
+    abyss_rover: false,
+    sky_drone: false,
+    frost_wisp: false,
+    solar_phoenix: false,
+  },
+  equippedPetId: 'none',
+  petUpgrades: {},
+  petLoadout: {
+    equippedGunId: 'none',
+    secondaryGunId: 'none',
+    equippedShieldId: 'none',
+    equippedVehicleId: 'none',
+    equippedArmorId: 'none',
+    equippedWingId: 'none',
+    equippedAttachments: {
+      chainsaw: false,
+      barbed_wire: false,
+      ram_spikes: false,
+      tesla_grid: false,
+      spinning_scythes: false,
+    },
+    equippedHeroArmorPieces: {
+      helm: false,
+      chest: false,
+      pauldrons: false,
+      gauntlets: false,
+      greaves: false,
+    },
+  },
 };
 
 const STORAGE_KEY = 'lands_of_blight_save_v2';
@@ -5442,7 +5481,17 @@ export function loadPersistentState(): PersistentState {
       localStorage.setItem(WIZARD_LOCK_FIX_KEY, '1');
       return structuredClone(DEFAULT_PERSISTENT_STATE);
     }
-    const parsedRaw = JSON.parse(raw);
+    const stripUnsafeKeys = (val: unknown, depth = 5): unknown => {
+      if (val === null || val === undefined || typeof val !== 'object' || depth <= 0) return val;
+      if (Array.isArray(val)) return val.map((x) => stripUnsafeKeys(x, depth - 1));
+      const clean: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+        clean[k] = stripUnsafeKeys(v, depth - 1);
+      }
+      return clean;
+    };
+    const parsedRaw = stripUnsafeKeys(JSON.parse(raw));
     if (!parsedRaw || typeof parsedRaw !== 'object' || Array.isArray(parsedRaw)) {
       return structuredClone(DEFAULT_PERSISTENT_STATE);
     }
@@ -5759,6 +5808,56 @@ export function loadPersistentState(): PersistentState {
         },
         {}
       ),
+      rememberLoadout: typeof parsed.rememberLoadout === 'boolean' ? parsed.rememberLoadout : true,
+      heroLoadouts: objOrEmpty<Record<string, HeroSavedLoadout>>(parsed.heroLoadouts) as Record<string, HeroSavedLoadout>,
+      unlockedPets: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedPets)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        { ...(DEFAULT_PERSISTENT_STATE.unlockedPets || {}) }
+      ),
+      equippedPetId:
+        parsed.equippedPetId && parsed.equippedPetId !== 'none' && PETS.some((p) => p.id === parsed.equippedPetId)
+          ? parsed.equippedPetId
+          : 'none',
+      petUpgrades: objOrEmpty<Record<string, PetUpgradeState>>(parsed.petUpgrades) as Record<string, PetUpgradeState>,
+      petLoadout: (() => {
+        const raw = objOrEmpty<Partial<PetLoadoutState>>(parsed.petLoadout);
+        return {
+          equippedGunId:
+            raw.equippedGunId && raw.equippedGunId !== 'none' ? getGunById(raw.equippedGunId as GunId).id : 'none',
+          secondaryGunId:
+            raw.secondaryGunId && raw.secondaryGunId !== 'none' ? getGunById(raw.secondaryGunId as GunId).id : 'none',
+          equippedShieldId:
+            raw.equippedShieldId && raw.equippedShieldId !== 'none'
+              ? getShieldById(raw.equippedShieldId as ShieldId)?.id || 'none'
+              : 'none',
+          equippedVehicleId:
+            raw.equippedVehicleId && raw.equippedVehicleId !== 'none'
+              ? getVehicleById(raw.equippedVehicleId as VehicleId).id
+              : 'none',
+          equippedArmorId: getBossArmorById(raw.equippedArmorId as BossArmorId)?.id || 'none',
+          equippedWingId:
+            raw.equippedWingId && raw.equippedWingId !== 'none'
+              ? getWingById(String(raw.equippedWingId))?.id || 'none'
+              : 'none',
+          equippedAttachments: Object.entries(objOrEmpty<Record<string, unknown>>(raw.equippedAttachments)).reduce<Record<string, boolean>>(
+            (acc, [k, v]) => {
+              if (typeof v === 'boolean') acc[k] = v;
+              return acc;
+            },
+            { ...DEFAULT_PET_LOADOUT.equippedAttachments }
+          ),
+          equippedHeroArmorPieces: Object.entries(objOrEmpty<Record<string, unknown>>(raw.equippedHeroArmorPieces)).reduce<Record<string, boolean>>(
+            (acc, [k, v]) => {
+              if (typeof v === 'boolean') acc[k] = v;
+              return acc;
+            },
+            { ...DEFAULT_PET_LOADOUT.equippedHeroArmorPieces }
+          ),
+        };
+      })(),
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {
@@ -6290,5 +6389,480 @@ export function setEquippedMeleeInVehicleSlots(
     __hero_melee: [meleeId as GunId],
   };
 }
+
+// ============================================================================
+// PET SYSTEM (Mini-Vehicle & Flying Pets — Full Hero-Grade Gear & Upgrades)
+// ============================================================================
+
+export const DEFAULT_PET_UPGRADES: PetUpgradeState = {
+  rangeLv: 1,
+  speedLv: 1,
+  dmgLv: 1,
+  hpLv: 1,
+  armorLv: 1,
+  reflectLv: 0,
+};
+
+export const DEFAULT_PET_LOADOUT: PetLoadoutState = {
+  equippedGunId: 'none',
+  secondaryGunId: 'none',
+  equippedShieldId: 'none',
+  equippedVehicleId: 'none',
+  equippedArmorId: 'none',
+  equippedWingId: 'none',
+  equippedAttachments: {
+    chainsaw: false,
+    barbed_wire: false,
+    ram_spikes: false,
+    tesla_grid: false,
+    spinning_scythes: false,
+  },
+  equippedHeroArmorPieces: {
+    helm: false,
+    chest: false,
+    pauldrons: false,
+    gauntlets: false,
+    greaves: false,
+  },
+};
+
+export const PETS: PetConfig[] = [
+  {
+    id: 'mini_buggy',
+    name: 'Xe Buggy Mini',
+    tag: 'XE MINI · CƠ ĐỘNG',
+    kind: 'vehicle',
+    unlockCostCoins: 18000,
+    unlockCostDiamonds: 0,
+    baseHp: 420,
+    baseDmg: 28,
+    baseSpeed: 285,
+    baseRange: 290,
+    baseArmor: 0.12,
+    primaryColor: '#ff922b',
+    secondaryColor: '#343a40',
+    trimColor: '#ffd43b',
+    glowColor: '#ffa94d',
+    desc: 'Chiếc xe địa hình mini chạy theo bạn, có thể lắp súng từ kho, khiên, cưa, gai & toàn bộ giáp!',
+  },
+  {
+    id: 'mini_tank',
+    name: 'Xe Tăng Tí Hon',
+    tag: 'XE MINI · HẠNG NẶNG',
+    kind: 'vehicle',
+    unlockCostCoins: 65000,
+    unlockCostDiamonds: 0,
+    baseHp: 920,
+    baseDmg: 48,
+    baseSpeed: 235,
+    baseRange: 330,
+    baseArmor: 0.28,
+    primaryColor: '#495057',
+    secondaryColor: '#212529',
+    trimColor: '#74c0fc',
+    glowColor: '#339af0',
+    desc: 'Xe tăng mini siêu trâu với giáp thép dày, càn quét quái bằng cưa/gai & pháo chủ lực!',
+  },
+  {
+    id: 'abyss_rover',
+    name: 'Chiến Xa Vực Thẳm',
+    tag: 'XE MINI · TỐI THƯỢNG',
+    kind: 'vehicle',
+    unlockCostCoins: 240000,
+    unlockCostDiamonds: 0,
+    baseHp: 1850,
+    baseDmg: 95,
+    baseSpeed: 310,
+    baseRange: 400,
+    baseArmor: 0.36,
+    primaryColor: '#16070c',
+    secondaryColor: '#050204',
+    trimColor: '#ff1833',
+    glowColor: '#ff1e3c',
+    desc: 'Chiến xa bóng tối đen đỏ bọc thép gai, sát thương bạo phát và hồi sinh siêu nhanh!',
+  },
+  {
+    id: 'sky_drone',
+    name: 'Drone Bầu Trời',
+    tag: 'BAY · TRINH SÁT',
+    kind: 'flying',
+    unlockCostCoins: 25000,
+    unlockCostDiamonds: 0,
+    baseHp: 380,
+    baseDmg: 34,
+    baseSpeed: 335,
+    baseRange: 345,
+    baseArmor: 0.1,
+    primaryColor: '#38bdf8',
+    secondaryColor: '#0f172a',
+    trimColor: '#e0f2fe',
+    glowColor: '#7dd3fc',
+    desc: 'Pet bay lơ lửng cực nhanh quanh bạn, tự khóa mục tiêu xa và bắn đạn từ kho súng!',
+  },
+  {
+    id: 'frost_wisp',
+    name: 'Tinh Linh Băng Bay',
+    tag: 'BAY · BĂNG GIÁ',
+    kind: 'flying',
+    unlockCostCoins: 85000,
+    unlockCostDiamonds: 0,
+    baseHp: 740,
+    baseDmg: 62,
+    baseSpeed: 350,
+    baseRange: 385,
+    baseArmor: 0.2,
+    primaryColor: '#74c0fc',
+    secondaryColor: '#1864ab',
+    trimColor: '#ffffff',
+    glowColor: '#a5d8ff',
+    desc: 'Tinh linh bay phát sáng với tầm bắn cực xa, lắp cánh/khiên/gai bay quét sạch quái!',
+  },
+  {
+    id: 'solar_phoenix',
+    name: 'Phượng Hoàng Cơ Giáp',
+    tag: 'BAY · THẦN THOẠI',
+    kind: 'flying',
+    unlockCostCoins: 290000,
+    unlockCostDiamonds: 0,
+    baseHp: 1550,
+    baseDmg: 120,
+    baseSpeed: 390,
+    baseRange: 440,
+    baseArmor: 0.3,
+    primaryColor: '#f59f00',
+    secondaryColor: '#7c1a00',
+    trimColor: '#fff3bf',
+    glowColor: '#ffd43b',
+    desc: 'Chiến cơ Phượng Hoàng thần thoại bay siêu tốc, mang được đủ bộ vũ khí VIP như nhân vật chính!',
+  },
+];
+
+export function getPetById(id?: string | null): PetConfig | null {
+  if (!id || id === 'none') return null;
+  return PETS.find((p) => p.id === id) || null;
+}
+
+export function getPetUpgradeState(st: PersistentState, petId: PetId): PetUpgradeState {
+  const raw = st.petUpgrades?.[petId];
+  return {
+    rangeLv: Math.max(1, raw?.rangeLv || 1),
+    speedLv: Math.max(1, raw?.speedLv || 1),
+    dmgLv: Math.max(1, raw?.dmgLv || 1),
+    hpLv: Math.max(1, raw?.hpLv || 1),
+    armorLv: Math.max(1, raw?.armorLv || 1),
+    reflectLv: Math.max(0, raw?.reflectLv || 0),
+  };
+}
+
+export function getPetLoadoutState(st: PersistentState): PetLoadoutState {
+  const raw = st.petLoadout;
+  return {
+    equippedGunId:
+      raw?.equippedGunId && raw.equippedGunId !== 'none' && st.unlockedGuns?.[raw.equippedGunId]
+        ? raw.equippedGunId
+        : 'none',
+    secondaryGunId:
+      raw?.secondaryGunId && raw.secondaryGunId !== 'none' && st.unlockedGuns?.[raw.secondaryGunId]
+        ? raw.secondaryGunId
+        : 'none',
+    equippedShieldId:
+      raw?.equippedShieldId && raw.equippedShieldId !== 'none' && st.unlockedShields?.[raw.equippedShieldId]
+        ? raw.equippedShieldId
+        : 'none',
+    equippedVehicleId:
+      raw?.equippedVehicleId && raw.equippedVehicleId !== 'none' && st.unlockedVehicles?.[raw.equippedVehicleId]
+        ? raw.equippedVehicleId
+        : 'none',
+    equippedArmorId:
+      raw?.equippedArmorId && raw.equippedArmorId !== 'none' && st.unlockedArmors?.[raw.equippedArmorId]
+        ? raw.equippedArmorId
+        : 'none',
+    equippedWingId:
+      raw?.equippedWingId && raw.equippedWingId !== 'none' && st.unlockedWings?.[raw.equippedWingId]
+        ? raw.equippedWingId
+        : 'none',
+    equippedAttachments: {
+      ...DEFAULT_PET_LOADOUT.equippedAttachments,
+      ...(raw?.equippedAttachments || {}),
+    },
+    equippedHeroArmorPieces: {
+      ...DEFAULT_PET_LOADOUT.equippedHeroArmorPieces,
+      ...(raw?.equippedHeroArmorPieces || {}),
+    },
+  };
+}
+
+export type PetStatKey = keyof PetUpgradeState;
+
+export function getPetUpgradeCost(pet: PetConfig, key: PetStatKey, currentLv: number): number {
+  const base = Math.max(1200, Math.round(pet.unlockCostCoins * 0.08));
+  const mult = key === 'dmgLv' || key === 'hpLv' ? 1.38 : 1.32;
+  return Math.round(base * Math.pow(mult, Math.max(0, currentLv)));
+}
+
+export function getPetComputedStats(st: PersistentState, petId: PetId) {
+  const pet = getPetById(petId) || PETS[0];
+  const up = getPetUpgradeState(st, pet.id);
+  const lo = getPetLoadoutState(st);
+
+  let maxHp = pet.baseHp + (up.hpLv - 1) * Math.round(pet.baseHp * 0.24 + 55);
+  let dmg = pet.baseDmg + (up.dmgLv - 1) * Math.round(pet.baseDmg * 0.2 + 8);
+  let speed = pet.baseSpeed + (up.speedLv - 1) * 18;
+  let range = pet.baseRange + (up.rangeLv - 1) * 28;
+  let armorPct = pet.baseArmor + (up.armorLv - 1) * 0.025;
+  let reflectMult = up.reflectLv * 0.2;
+
+  // Equipped Shield
+  const shieldCfg = lo.equippedShieldId !== 'none' ? getShieldById(lo.equippedShieldId) : null;
+  if (shieldCfg) {
+    const shLv = st.shieldLevels?.[shieldCfg.id] || 1;
+    const shForge = st.forgedShields?.[shieldCfg.id] || 0;
+    maxHp += Math.round((shieldCfg.hpBonus + (shLv - 1) * 35) * (1 + shForge * 0.14));
+    armorPct += shieldCfg.armorBonus + shForge * 0.02;
+    reflectMult += shieldCfg.reflectDmgMult * 0.7;
+  }
+
+  // Equipped Vehicle Chassis
+  const vehCfg = lo.equippedVehicleId !== 'none' ? getVehicleById(lo.equippedVehicleId) : null;
+  if (vehCfg) {
+    const vLv = st.vehicleLevels?.[vehCfg.id] || 1;
+    const vForge = st.forgedVehicles?.[vehCfg.id] || 0;
+    maxHp += Math.round((vehCfg.hpBonus * 0.55 + (vLv - 1) * 28) * (1 + vForge * 0.14));
+    speed += Math.round(vehCfg.speedBonus * 0.45);
+    dmg = Math.round(dmg * (0.95 + (vehCfg.dmgMult - 0.85) * 0.65));
+    armorPct += (vehCfg.baseArmorPct || 0) * 0.5;
+  }
+
+  // Equipped Boss Armor
+  const armorCfg = lo.equippedArmorId !== 'none' ? getBossArmorById(lo.equippedArmorId) : null;
+  if (armorCfg) {
+    maxHp += Math.round(armorCfg.hpBonus * 0.75);
+    armorPct += armorCfg.armorBonus * 0.8;
+    speed += Math.round(armorCfg.speedBonus * 0.6);
+    dmg = Math.round(dmg * (1 + armorCfg.dmgMultBonus * 0.75));
+  }
+
+  // Equipped Hero Armor Pieces (5 slots)
+  let piecesCount = 0;
+  for (const piece of HERO_ARMOR_PIECES) {
+    if (st.unlockedHeroArmorPieces?.[piece.slot] && lo.equippedHeroArmorPieces?.[piece.slot]) {
+      piecesCount++;
+      maxHp += Math.round(piece.hpBonus * 0.85);
+      armorPct += piece.armorBonus * 0.85;
+      dmg = Math.round(dmg * (1 + piece.dmgPctBonus * 0.8));
+      speed += Math.round(piece.speedBonus * 0.7);
+    }
+  }
+
+  // Equipped Wing
+  const wingCfg = lo.equippedWingId !== 'none' ? getWingById(lo.equippedWingId) : null;
+  if (wingCfg) {
+    maxHp += Math.round(wingCfg.hpBonus * 0.85);
+    dmg = Math.round(dmg * (1 + wingCfg.dmgPctBonus * 0.8));
+    speed += Math.round(wingCfg.speedBonus * 0.85);
+    armorPct += wingCfg.armorBonus * 0.85;
+  }
+
+  // Primary & Secondary Guns info
+  const primaryGun = lo.equippedGunId !== 'none' ? getGunById(lo.equippedGunId) : null;
+  const secondaryGun = lo.secondaryGunId !== 'none' ? getGunById(lo.secondaryGunId) : null;
+
+  // Attachments active list
+  const activeAttachments = VEHICLE_ATTACHMENTS.filter(
+    (a) => st.unlockedAttachments?.[a.id] && lo.equippedAttachments?.[a.id]
+  );
+
+  return {
+    pet,
+    upgrades: up,
+    loadout: lo,
+    maxHp: Math.max(120, Math.round(maxHp)),
+    dmg: Math.max(10, Math.round(dmg)),
+    speed: Math.min(720, Math.round(speed)),
+    range: Math.min(780, Math.round(range)),
+    armorPct: Math.min(0.85, Math.max(0, armorPct)),
+    reflectMult: Math.min(3.5, Math.max(0, reflectMult)),
+    shieldCfg,
+    vehCfg,
+    armorCfg,
+    wingCfg,
+    primaryGun,
+    secondaryGun,
+    activeAttachments,
+    piecesCount,
+  };
+}
+
+// ============================================================================
+// REMEMBER LOADOUT PER HERO (Saves Hero + Pet VIP Loadouts when switching)
+// ============================================================================
+
+export function snapshotHeroLoadout(st: PersistentState): HeroSavedLoadout {
+  const curVehId = st.equippedVehicleId;
+  return {
+    equippedGunId: st.equippedGunId,
+    secondaryGunId: st.secondaryGunId,
+    equippedVehicleId: curVehId,
+    mountedGunId: st.mountedGunId,
+    vehicleAuxGunId: st.vehicleAuxGunId,
+    equippedShieldId: st.equippedShieldId,
+    equippedArmorId: st.equippedArmorId,
+    equippedWingId: st.equippedWingId || 'none',
+    equippedAttachments: { ...(st.equippedAttachments || {}) },
+    equippedHeroArmorPieces: { ...(st.equippedHeroArmorPieces || {}) },
+    equippedVehicleArmorPlates: { ...(st.equippedVehicleArmorPlates || {}) },
+    vehicleGunSlots: st.vehicleGunSlots?.[curVehId] ? [...st.vehicleGunSlots[curVehId]] : undefined,
+    equippedPetId: st.equippedPetId || 'none',
+    petLoadout: {
+      ...getPetLoadoutState(st),
+      equippedAttachments: { ...(getPetLoadoutState(st).equippedAttachments || {}) },
+      equippedHeroArmorPieces: { ...(getPetLoadoutState(st).equippedHeroArmorPieces || {}) },
+    },
+  };
+}
+
+export function syncCurrentHeroLoadout(st: PersistentState): PersistentState {
+  if (!st.rememberLoadout) return st;
+  const heroId = st.selectedHeroId;
+  return {
+    ...st,
+    heroLoadouts: {
+      ...(st.heroLoadouts || {}),
+      [heroId]: snapshotHeroLoadout(st),
+    },
+  };
+}
+
+export function switchHeroWithRemember(prev: PersistentState, nextHeroId: HeroId): PersistentState {
+  const prevHeroId = prev.selectedHeroId;
+  const remember = !!prev.rememberLoadout;
+  const nextLoadouts: Record<string, HeroSavedLoadout> = { ...(prev.heroLoadouts || {}) };
+
+  if (remember && prevHeroId !== nextHeroId) {
+    nextLoadouts[prevHeroId] = snapshotHeroLoadout(prev);
+  }
+
+  const saved = remember ? nextLoadouts[nextHeroId] : undefined;
+
+  const isGunValid = (gid: GunId | 'none' | undefined): gid is GunId => {
+    if (!gid || gid === 'none') return false;
+    if (!prev.unlockedGuns?.[gid]) return false;
+    const cfg = getGunById(gid);
+    if (cfg.heroRestricted && cfg.heroRestricted !== nextHeroId) return false;
+    return true;
+  };
+
+  const isVehValid = (vid: VehicleId | undefined): vid is VehicleId => {
+    if (!vid) return false;
+    if (!prev.unlockedVehicles?.[vid]) return false;
+    const cfg = getVehicleById(vid);
+    if (cfg.heroRestricted && cfg.heroRestricted !== nextHeroId) return false;
+    return true;
+  };
+
+  if (saved) {
+    const resolvedGun: GunId | 'none' =
+      saved.equippedGunId === 'none'
+        ? 'none'
+        : isGunValid(saved.equippedGunId)
+        ? saved.equippedGunId
+        : prev.unlockedGuns?.pistol_silver
+        ? 'pistol_silver'
+        : 'none';
+    const resolvedSecGun: GunId | 'none' = isGunValid(saved.secondaryGunId) ? saved.secondaryGunId : 'none';
+    const resolvedVeh: VehicleId = isVehValid(saved.equippedVehicleId) ? saved.equippedVehicleId : 'buggy_scout';
+    const resolvedMountedGun: GunId | 'none' =
+      saved.mountedGunId === 'none' ? 'none' : isGunValid(saved.mountedGunId) ? saved.mountedGunId : resolvedGun;
+    const resolvedShield: ShieldId | 'none' =
+      saved.equippedShieldId === 'none'
+        ? 'none'
+        : prev.unlockedShields?.[saved.equippedShieldId]
+        ? saved.equippedShieldId
+        : 'none';
+    const resolvedArmor: BossArmorId =
+      saved.equippedArmorId && saved.equippedArmorId !== 'none' && prev.unlockedArmors?.[saved.equippedArmorId]
+        ? saved.equippedArmorId
+        : 'none';
+    const resolvedAux: VehicleAuxGunId =
+      saved.vehicleAuxGunId &&
+      saved.vehicleAuxGunId !== 'none' &&
+      prev.unlockedVehicleAuxGuns?.[saved.vehicleAuxGunId]
+        ? saved.vehicleAuxGunId
+        : 'none';
+    const resolvedWing =
+      saved.equippedWingId && saved.equippedWingId !== 'none' && prev.unlockedWings?.[saved.equippedWingId]
+        ? saved.equippedWingId
+        : 'none';
+    const resolvedPet: PetId | 'none' =
+      saved.equippedPetId && saved.equippedPetId !== 'none' && prev.unlockedPets?.[saved.equippedPetId]
+        ? saved.equippedPetId
+        : 'none';
+
+    const nextVehSlots = { ...(prev.vehicleGunSlots || {}) };
+    if (Array.isArray(saved.vehicleGunSlots)) {
+      nextVehSlots[resolvedVeh] = [...saved.vehicleGunSlots];
+    }
+
+    return {
+      ...prev,
+      selectedHeroId: nextHeroId,
+      equippedGunId: resolvedGun,
+      secondaryGunId: resolvedSecGun,
+      equippedVehicleId: resolvedVeh,
+      mountedGunId: resolvedMountedGun,
+      vehicleAuxGunId: resolvedAux,
+      equippedShieldId: resolvedShield,
+      equippedArmorId: resolvedArmor,
+      equippedWingId: resolvedWing,
+      equippedAttachments: { ...(saved.equippedAttachments || {}) },
+      equippedHeroArmorPieces: { ...(saved.equippedHeroArmorPieces || {}) },
+      equippedVehicleArmorPlates: { ...(saved.equippedVehicleArmorPlates || {}) },
+      vehicleGunSlots: nextVehSlots,
+      equippedPetId: resolvedPet,
+      petLoadout: saved.petLoadout
+        ? {
+            ...DEFAULT_PET_LOADOUT,
+            ...saved.petLoadout,
+            equippedAttachments: {
+              ...DEFAULT_PET_LOADOUT.equippedAttachments,
+              ...(saved.petLoadout.equippedAttachments || {}),
+            },
+            equippedHeroArmorPieces: {
+              ...DEFAULT_PET_LOADOUT.equippedHeroArmorPieces,
+              ...(saved.petLoadout.equippedHeroArmorPieces || {}),
+            },
+          }
+        : getPetLoadoutState(prev),
+      heroLoadouts: nextLoadouts,
+    };
+  }
+
+  // No saved loadout yet for nextHeroId — sanitize hero-restricted items only
+  const curGun = prev.equippedGunId !== 'none' ? getGunById(prev.equippedGunId as GunId) : null;
+  const secGun = prev.secondaryGunId && prev.secondaryGunId !== 'none' ? getGunById(prev.secondaryGunId as GunId) : null;
+  const curVeh = getVehicleById(prev.equippedVehicleId);
+  const resetGun: GunId | 'none' =
+    curGun && curGun.heroRestricted && curGun.heroRestricted !== nextHeroId
+      ? prev.unlockedGuns?.pistol_silver
+        ? 'pistol_silver'
+        : 'none'
+      : prev.equippedGunId;
+  const resetSecGun: GunId | 'none' =
+    secGun && secGun.heroRestricted && secGun.heroRestricted !== nextHeroId ? 'none' : prev.secondaryGunId;
+  const resetVeh: VehicleId =
+    curVeh.heroRestricted && curVeh.heroRestricted !== nextHeroId ? 'buggy_scout' : prev.equippedVehicleId;
+
+  const switched: PersistentState = {
+    ...prev,
+    selectedHeroId: nextHeroId,
+    equippedGunId: resetGun,
+    secondaryGunId: resetSecGun,
+    mountedGunId: resetGun,
+    equippedVehicleId: resetVeh,
+    heroLoadouts: nextLoadouts,
+  };
+  return remember ? syncCurrentHeroLoadout(switched) : switched;
+}
+
 
 

@@ -26,6 +26,7 @@ import {
 import firebaseConfig from '../firebase-applet-config.json';
 import {
   DEFAULT_PERSISTENT_STATE,
+  DEFAULT_PET_LOADOUT,
   getBiomeById,
   getBossArmorById,
   getDifficultyById,
@@ -34,7 +35,9 @@ import {
   getShieldById,
   getVehicleAuxGunById,
   getVehicleById,
+  getWingById,
   loadPersistentState,
+  PETS,
   savePersistentState,
 } from './data/gameData';
 import {
@@ -44,10 +47,21 @@ import {
   GunId,
   HeroId,
   PersistentState,
+  PetId,
+  PetLoadoutState,
+  PetUpgradeState,
+  HeroSavedLoadout,
   ShieldId,
   VehicleAuxGunId,
   VehicleId,
 } from './types/game';
+import {
+  hashPasswordPBKDF2,
+  isHashedPassword,
+  sanitizeAvatarUrl,
+  sanitizePlainObject,
+  verifyPasswordPBKDF2,
+} from './utils/passwordCrypto';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -271,10 +285,11 @@ void testConnection();
 
 function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): PersistentState {
   const base = structuredClone(DEFAULT_PERSISTENT_STATE);
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  const safeRaw = sanitizePlainObject<unknown>(raw);
+  if (!safeRaw || typeof safeRaw !== 'object' || Array.isArray(safeRaw)) {
     return { ...base, lastGiftClaimAt: 0, accountSlots: {} };
   }
-  const parsed = raw as Partial<PersistentState>;
+  const parsed = safeRaw as Partial<PersistentState>;
   const objOrEmpty = <T extends object>(val: unknown): Partial<T> =>
     val && typeof val === 'object' && !Array.isArray(val) ? (val as Partial<T>) : {};
 
@@ -535,10 +550,86 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
     ),
     unlockedWings: clampBoolMap(parsed.unlockedWings, 40),
     equippedWingId:
-      typeof parsed.equippedWingId === 'string' && parsed.equippedWingId.length > 0 && parsed.equippedWingId.length <= 40
-        ? parsed.equippedWingId
+      typeof parsed.equippedWingId === 'string' && parsed.equippedWingId !== 'none'
+        ? getWingById(parsed.equippedWingId.slice(0, 40))?.id || 'none'
         : 'none',
     unlockedHeroPhase2: clampBoolMap(parsed.unlockedHeroPhase2, 20),
+    rememberLoadout: typeof parsed.rememberLoadout === 'boolean' ? parsed.rememberLoadout : true,
+    heroLoadouts: (() => {
+      const rawMap = objOrEmpty<Record<string, unknown>>(parsed.heroLoadouts);
+      const out: Record<string, HeroSavedLoadout> = {};
+      for (const [heroKey, v] of Object.entries(rawMap).slice(0, 20)) {
+        const hl = objOrEmpty<Partial<HeroSavedLoadout>>(v);
+        const rawPetL = objOrEmpty<Partial<PetLoadoutState>>(hl.petLoadout);
+        out[heroKey.slice(0, 40)] = {
+          equippedGunId: hl.equippedGunId === 'none' ? 'none' : getGunById((hl.equippedGunId || 'pistol_silver') as GunId).id,
+          secondaryGunId: hl.secondaryGunId && hl.secondaryGunId !== 'none' ? getGunById(hl.secondaryGunId as GunId).id : 'none',
+          equippedVehicleId: getVehicleById((hl.equippedVehicleId || 'buggy_scout') as VehicleId).id,
+          mountedGunId: hl.mountedGunId === 'none' ? 'none' : getGunById((hl.mountedGunId || 'pistol_silver') as GunId).id,
+          vehicleAuxGunId: getVehicleAuxGunById((hl.vehicleAuxGunId || 'none') as VehicleAuxGunId)?.id || 'none',
+          equippedShieldId: hl.equippedShieldId === 'none' ? 'none' : getShieldById(hl.equippedShieldId as ShieldId)?.id || 'wood_buckler',
+          equippedArmorId: getBossArmorById(hl.equippedArmorId as BossArmorId)?.id || 'none',
+          equippedWingId: hl.equippedWingId && hl.equippedWingId !== 'none' ? getWingById(String(hl.equippedWingId).slice(0, 40))?.id || 'none' : 'none',
+          equippedAttachments: clampBoolMap(hl.equippedAttachments, 20),
+          equippedHeroArmorPieces: clampBoolMap(hl.equippedHeroArmorPieces, 15),
+          equippedVehicleArmorPlates: clampBoolMap(hl.equippedVehicleArmorPlates, 15),
+          vehicleGunSlots: Array.isArray(hl.vehicleGunSlots)
+            ? hl.vehicleGunSlots
+                .slice(0, 10)
+                .map((gid) => (gid === 'none' || !gid ? 'none' : getGunById(gid as GunId).id))
+            : undefined,
+          equippedPetId:
+            typeof hl.equippedPetId === 'string' && hl.equippedPetId !== 'none' && PETS.some((p) => p.id === hl.equippedPetId)
+              ? (hl.equippedPetId as PetId)
+              : 'none',
+          petLoadout: {
+            equippedGunId: rawPetL.equippedGunId && rawPetL.equippedGunId !== 'none' ? getGunById(rawPetL.equippedGunId as GunId).id : 'none',
+            secondaryGunId: rawPetL.secondaryGunId && rawPetL.secondaryGunId !== 'none' ? getGunById(rawPetL.secondaryGunId as GunId).id : 'none',
+            equippedShieldId: rawPetL.equippedShieldId && rawPetL.equippedShieldId !== 'none' ? getShieldById(rawPetL.equippedShieldId as ShieldId)?.id || 'none' : 'none',
+            equippedVehicleId: rawPetL.equippedVehicleId && rawPetL.equippedVehicleId !== 'none' ? getVehicleById(rawPetL.equippedVehicleId as VehicleId).id : 'none',
+            equippedArmorId: getBossArmorById(rawPetL.equippedArmorId as BossArmorId)?.id || 'none',
+            equippedWingId: rawPetL.equippedWingId && rawPetL.equippedWingId !== 'none' ? getWingById(String(rawPetL.equippedWingId).slice(0, 40))?.id || 'none' : 'none',
+            equippedAttachments: clampMergedBoolMap(DEFAULT_PET_LOADOUT.equippedAttachments, rawPetL.equippedAttachments, 20),
+            equippedHeroArmorPieces: clampMergedBoolMap(DEFAULT_PET_LOADOUT.equippedHeroArmorPieces, rawPetL.equippedHeroArmorPieces, 15),
+          },
+        };
+      }
+      return out;
+    })(),
+    unlockedPets: clampMergedBoolMap(base.unlockedPets || {}, parsed.unlockedPets, 20),
+    equippedPetId:
+      typeof parsed.equippedPetId === 'string' && parsed.equippedPetId !== 'none' && PETS.some((p) => p.id === parsed.equippedPetId)
+        ? (parsed.equippedPetId as PetId)
+        : 'none',
+    petUpgrades: (() => {
+      const rawMap = objOrEmpty<Record<string, unknown>>(parsed.petUpgrades);
+      const out: Record<string, PetUpgradeState> = {};
+      for (const [petKey, v] of Object.entries(rawMap).slice(0, 20)) {
+        const up = objOrEmpty<Partial<PetUpgradeState>>(v);
+        out[petKey.slice(0, 40)] = {
+          rangeLv: clampIntRange(up.rangeLv, 0, 99, 0),
+          speedLv: clampIntRange(up.speedLv, 0, 99, 0),
+          dmgLv: clampIntRange(up.dmgLv, 0, 99, 0),
+          hpLv: clampIntRange(up.hpLv, 0, 99, 0),
+          armorLv: clampIntRange(up.armorLv, 0, 99, 0),
+          reflectLv: clampIntRange(up.reflectLv, 0, 99, 0),
+        };
+      }
+      return out;
+    })(),
+    petLoadout: (() => {
+      const rawPetL = objOrEmpty<Partial<PetLoadoutState>>(parsed.petLoadout);
+      return {
+        equippedGunId: rawPetL.equippedGunId && rawPetL.equippedGunId !== 'none' ? getGunById(rawPetL.equippedGunId as GunId).id : 'none',
+        secondaryGunId: rawPetL.secondaryGunId && rawPetL.secondaryGunId !== 'none' ? getGunById(rawPetL.secondaryGunId as GunId).id : 'none',
+        equippedShieldId: rawPetL.equippedShieldId && rawPetL.equippedShieldId !== 'none' ? getShieldById(rawPetL.equippedShieldId as ShieldId)?.id || 'none' : 'none',
+        equippedVehicleId: rawPetL.equippedVehicleId && rawPetL.equippedVehicleId !== 'none' ? getVehicleById(rawPetL.equippedVehicleId as VehicleId).id : 'none',
+        equippedArmorId: getBossArmorById(rawPetL.equippedArmorId as BossArmorId)?.id || 'none',
+        equippedWingId: rawPetL.equippedWingId && rawPetL.equippedWingId !== 'none' ? getWingById(String(rawPetL.equippedWingId).slice(0, 40))?.id || 'none' : 'none',
+        equippedAttachments: clampMergedBoolMap(DEFAULT_PET_LOADOUT.equippedAttachments, rawPetL.equippedAttachments, 20),
+        equippedHeroArmorPieces: clampMergedBoolMap(DEFAULT_PET_LOADOUT.equippedHeroArmorPieces, rawPetL.equippedHeroArmorPieces, 15),
+      };
+    })(),
   };
 }
 
@@ -574,7 +665,7 @@ async function ensureUserDocExists(user: User): Promise<void> {
   const email = (rawEmail.length >= 3 ? rawEmail : `${user.uid}@user.local`).slice(0, 254);
   const rawName = (user.displayName || email.split('@')[0] || 'Chiến Thần').trim();
   const displayName = (rawName.length >= 1 ? rawName : 'Chiến Thần').slice(0, 100);
-  const photoURL = (user.photoURL || '').trim().slice(0, 512);
+  const photoURL = sanitizeAvatarUrl(user.photoURL);
 
   try {
     const userSnap = await getDoc(userRef);
@@ -637,6 +728,9 @@ export async function ensureUserProfileAndLoadSave(user: User): Promise<Persiste
 
 export async function savePlayerCloudState(uid: string, state: PersistentState): Promise<void> {
   const savePath = `users/${uid}/saves/main`;
+  if (!auth.currentUser || !auth.currentUser.emailVerified || auth.currentUser.uid !== uid) {
+    handleFirestoreError(new Error('PERMISSION_DENIED: Unverified or mismatched account.'), OperationType.UPDATE, savePath);
+  }
   const saveRef = doc(db, 'users', uid, 'saves', 'main');
   const clean = sanitizePersistentState(state);
 
@@ -721,6 +815,12 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     unlockedWings: clean.unlockedWings || {},
     equippedWingId: clean.equippedWingId || 'none',
     unlockedHeroPhase2: clean.unlockedHeroPhase2 || {},
+    rememberLoadout: clean.rememberLoadout !== false,
+    heroLoadouts: clean.heroLoadouts || {},
+    unlockedPets: clean.unlockedPets || {},
+    equippedPetId: clean.equippedPetId || 'none',
+    petUpgrades: clean.petUpgrades || {},
+    petLoadout: clean.petLoadout || {},
     updatedAt: serverTimestamp(),
   };
 
@@ -763,7 +863,7 @@ export function normalizeAccountId(raw: string): string {
 
 export async function saveCustomAccountToCloud(
   username: string,
-  password: string,
+  passwordOrHash: string,
   state: PersistentState,
   saleMeta?: { soldTo?: string; salePrice?: string; saleNote?: string }
 ) {
@@ -778,11 +878,17 @@ export async function saveCustomAccountToCloud(
     const clean = sanitizePersistentState(state);
     const docRef = doc(db, 'custom_accounts', accountId);
     const existingSnap = await getDoc(docRef);
+    const hashedCredential = passwordOrHash
+      ? isHashedPassword(passwordOrHash)
+        ? passwordOrHash
+        : await hashPasswordPBKDF2(passwordOrHash)
+      : '';
     if (!existingSnap.exists()) {
+      if (!hashedCredential) return;
       await setDoc(docRef, {
         accountId,
         username: username.trim().slice(0, 60),
-        password: password.slice(0, 120),
+        password: hashedCredential.slice(0, 120),
         ownerUid: currentUser.uid,
         state: clean,
         ...(saleMeta?.soldTo ? { soldTo: saleMeta.soldTo.slice(0, 100) } : {}),
@@ -794,7 +900,7 @@ export async function saveCustomAccountToCloud(
     } else {
       await updateDoc(docRef, {
         username: username.trim().slice(0, 60),
-        password: password.slice(0, 120),
+        ...(hashedCredential ? { password: hashedCredential.slice(0, 120) } : {}),
         state: clean,
         ...(saleMeta?.soldTo !== undefined ? { soldTo: saleMeta.soldTo.slice(0, 100) } : {}),
         ...(saleMeta?.salePrice !== undefined ? { salePrice: saleMeta.salePrice.slice(0, 60) } : {}),
@@ -817,11 +923,17 @@ export async function loadCustomAccountFromCloud(username: string, password: str
     const snap = await getDoc(docRef);
     if (!snap.exists()) return null;
     const data = snap.data();
-    if (data.password !== password) {
+    const check = await verifyPasswordPBKDF2(password, String(data.password || ''));
+    if (!check.ok) {
       throw new Error('Sai mật khẩu tài khoản! Vui lòng kiểm tra lại mật khẩu do chủ tài khoản đặt.');
     }
     const rawState = typeof data.state === 'string' ? JSON.parse(data.state) : data.state;
-    return sanitizePersistentState(rawState);
+    const sanitized = sanitizePersistentState(rawState);
+    if (check.needsRehash) {
+      const upgraded = await hashPasswordPBKDF2(password);
+      void updateDoc(docRef, { password: upgraded.slice(0, 120), updatedAt: serverTimestamp() }).catch(() => {});
+    }
+    return sanitized;
   } catch (err) {
     if (err instanceof Error && err.message.includes('Sai mật khẩu')) {
       throw err;
@@ -903,7 +1015,7 @@ export async function fetchAllCloudAccountsForAdmin(): Promise<{
         uid: uDoc.id,
         email: String(uData.email || ''),
         displayName: String(uData.displayName || 'Chiến Thần'),
-        photoURL: String(uData.photoURL || ''),
+        photoURL: sanitizeAvatarUrl(uData.photoURL),
         updatedAtMs: toMillisSafe(uData.updatedAt),
         state: st,
       });
@@ -913,7 +1025,14 @@ export async function fetchAllCloudAccountsForAdmin(): Promise<{
     const customSnap = await getDocs(query(collection(db, 'custom_accounts'), limit(100)));
     for (const cDoc of customSnap.docs) {
       const cData = cDoc.data();
-      const rawState = typeof cData.state === 'string' ? JSON.parse(cData.state) : cData.state;
+      let rawState: unknown = cData.state;
+      if (typeof cData.state === 'string') {
+        try {
+          rawState = JSON.parse(cData.state);
+        } catch {
+          rawState = null;
+        }
+      }
       customAccounts.push({
         accountId: cDoc.id,
         username: String(cData.username || cDoc.id),
@@ -1038,6 +1157,12 @@ export async function adminUpdateCloudUserSave(targetUid: string, nextState: Per
       unlockedWings: clean.unlockedWings || {},
       equippedWingId: clean.equippedWingId || 'none',
       unlockedHeroPhase2: clean.unlockedHeroPhase2 || {},
+      rememberLoadout: clean.rememberLoadout !== false,
+      heroLoadouts: clean.heroLoadouts || {},
+      unlockedPets: clean.unlockedPets || {},
+      equippedPetId: clean.equippedPetId || 'none',
+      petUpgrades: clean.petUpgrades || {},
+      petLoadout: clean.petLoadout || {},
       updatedAt: serverTimestamp(),
     });
     return true;

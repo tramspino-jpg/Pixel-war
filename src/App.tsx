@@ -5,7 +5,7 @@ import { GameView } from './components/GameView';
 import { IntroComicModal } from './components/IntroComicModal';
 import { Lobby } from './components/Lobby';
 import { bumpDailyQuestMetric } from './data/dailyQuestsData';
-import { savePersistentState, WIZARD_LOCK_FIX_KEY } from './data/gameData';
+import { savePersistentState, syncCurrentHeroLoadout, WIZARD_LOCK_FIX_KEY } from './data/gameData';
 import {
   formatGoogleAuthError,
   saveCustomAccountToCloud,
@@ -16,7 +16,6 @@ import {
 import { BossArmorId, PersistentState, VehicleArmorPlateSlot } from './types/game';
 import {
   ActiveSessionAccountRef,
-  ADMIN_UNLOCKED_SESSION_KEY,
   getLocalCustomAccountsMap,
   saveLocalCustomAccountsMap,
   upsertAccountInRegistry,
@@ -61,25 +60,10 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
   const [screen, setScreen] = useState<'lobby' | 'game'>('lobby');
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
-  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_UNLOCKED_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
 
   const handleSetAdminUnlocked = useCallback((unlocked: boolean) => {
     setIsAdminUnlocked(unlocked);
-    try {
-      if (unlocked) {
-        sessionStorage.setItem(ADMIN_UNLOCKED_SESSION_KEY, '1');
-      } else {
-        sessionStorage.removeItem(ADMIN_UNLOCKED_SESSION_KEY);
-      }
-    } catch {
-      // ignore
-    }
   }, []);
 
   const latestStateRef = useRef<PersistentState>(persistState);
@@ -126,18 +110,17 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
         displayName: accountSession.displayName,
         emailOrUsername: accountSession.emailOrUsername,
         uid: accountSession.uid,
-        password: accountSession.password,
         state: normalized,
         bumpLoginCount: false,
       });
       if (accountSession.accountType === 'password' && accountSession.customUsernameKey) {
         const map = getLocalCustomAccountsMap();
-        const pass = accountSession.password || map[accountSession.customUsernameKey]?.pass || '';
-        if (pass) {
-          map[accountSession.customUsernameKey] = { pass, state: normalized };
+        const storedCred = map[accountSession.customUsernameKey]?.pass || '';
+        if (storedCred) {
+          map[accountSession.customUsernameKey] = { pass: storedCred, state: normalized };
           saveLocalCustomAccountsMap(map);
+          void saveCustomAccountToCloud(accountSession.customUsernameKey, storedCred, normalized).catch(() => {});
         }
-        void saveCustomAccountToCloud(accountSession.customUsernameKey, pass, normalized).catch(() => {});
       } else if (user) {
         void savePlayerCloudState(user.uid, normalized).catch(() => {});
       }
@@ -253,6 +236,9 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
             };
           }
         }
+        if (next.rememberLoadout && prev.selectedHeroId === next.selectedHeroId) {
+          next = syncCurrentHeroLoadout(next);
+        }
         savePersistentState(next);
 
         upsertAccountInRegistry({
@@ -261,18 +247,17 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           displayName: accountSession.displayName,
           emailOrUsername: accountSession.emailOrUsername,
           uid: accountSession.uid,
-          password: accountSession.password,
           state: next,
           bumpLoginCount: false,
         });
 
         if (accountSession.accountType === 'password' && accountSession.customUsernameKey) {
           const map = getLocalCustomAccountsMap();
-          const pass = accountSession.password || map[accountSession.customUsernameKey]?.pass || '';
-          if (pass) {
-            map[accountSession.customUsernameKey] = { pass, state: next };
+          const storedCred = map[accountSession.customUsernameKey]?.pass || '';
+          if (storedCred) {
+            map[accountSession.customUsernameKey] = { pass: storedCred, state: next };
             saveLocalCustomAccountsMap(map);
-            void saveCustomAccountToCloud(accountSession.emailOrUsername, pass, next);
+            void saveCustomAccountToCloud(accountSession.emailOrUsername, storedCred, next);
           }
         }
 
@@ -455,6 +440,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
   }, [updatePersistState]);
 
   const handleSignOut = useCallback(async () => {
+    setIsAdminUnlocked(false);
     if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
     await flushCloudSave(latestStateRef.current);
     audioEngine.stopBgm();

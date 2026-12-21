@@ -11,7 +11,11 @@ service cloud.firestore {
     }
 
     function isConfigKey(val, maxLen) {
-      return val is string && val.size() >= 1 && val.size() <= maxLen;
+      return val is string && val.size() >= 1 && val.size() <= maxLen && val.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isSafeHttpsUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.*'));
     }
 
     function incoming() {
@@ -49,7 +53,7 @@ service cloud.firestore {
         data.uid == request.auth.uid &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
-        data.photoURL is string && data.photoURL.size() <= 512 &&
+        isSafeHttpsUrl(data.photoURL, 512) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -71,7 +75,7 @@ service cloud.firestore {
         isConfigKey(dc.exhaustColor, 30) &&
         dc.unlockedSmokeColors is list &&
         dc.unlockedSmokeColors.size() <= 10 &&
-        (dc.unlockedSmokeColors.size() == 0 || dc.unlockedSmokeColors[0] is string) &&
+        (dc.unlockedSmokeColors.size() == 0 || (dc.unlockedSmokeColors[0] is string && dc.unlockedSmokeColors[0].size() <= 30)) &&
         dc.shadowWingsUnlocked is bool &&
         dc.shadowWingsEnabled is bool &&
         dc.gunShockwaveUnlocked is bool &&
@@ -108,6 +112,8 @@ service cloud.firestore {
         isConfigKey(data.equippedArmorId, 40) &&
         isConfigKey(data.selectedBiomeId, 30) &&
         (!('equippedWingId' in data) || isConfigKey(data.equippedWingId, 40)) &&
+        (!('equippedPetId' in data) || isConfigKey(data.equippedPetId, 40)) &&
+        (!('rememberLoadout' in data) || data.rememberLoadout is bool) &&
         (!('difficulty' in data) || data.difficulty in ['easy', 'normal', 'hard', 'super_hard']);
     }
 
@@ -163,11 +169,15 @@ service cloud.firestore {
         (!('equippedHeroArmorPieces' in data) || (data.equippedHeroArmorPieces is map && data.equippedHeroArmorPieces.size() <= 15)) &&
         (!('unlockedWings' in data) || (data.unlockedWings is map && data.unlockedWings.size() <= 40)) &&
         (!('unlockedHeroPhase2' in data) || (data.unlockedHeroPhase2 is map && data.unlockedHeroPhase2.size() <= 20)) &&
+        (!('heroLoadouts' in data) || (data.heroLoadouts is map && data.heroLoadouts.size() <= 20)) &&
+        (!('unlockedPets' in data) || (data.unlockedPets is map && data.unlockedPets.size() <= 20)) &&
+        (!('petUpgrades' in data) || (data.petUpgrades is map && data.petUpgrades.size() <= 20)) &&
+        (!('petLoadout' in data) || (data.petLoadout is map && data.petLoadout.size() <= 20)) &&
         data.riskStatDeltas is map && data.riskStatDeltas.size() <= 120 &&
         data.riskBonusSkills is map && data.riskBonusSkills.size() <= 120 &&
         data.halfPowerItems is map && data.halfPowerItems.size() <= 120 &&
-        data.accountSlots is map &&
-        data.vehicleGunSlots is map;
+        data.accountSlots is map && data.accountSlots.size() <= 10 &&
+        data.vehicleGunSlots is map && data.vehicleGunSlots.size() <= 30;
     }
 
     function isValidPlayerSave(data, expectedOwnerId) {
@@ -215,6 +225,7 @@ service cloud.firestore {
           'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
           'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
           'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
+          'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petUpgrades', 'petLoadout',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -223,8 +234,8 @@ service cloud.firestore {
         isValidSaveEquipment(data) &&
         isValidSaveMaps(data) &&
         data.activeSaveSlot is number && data.activeSaveSlot >= 1 && data.activeSaveSlot <= 10 &&
-        data.mossyChestsOpened is number && data.mossyChestsOpened >= 0 &&
-        data.lastGiftClaimAt is number && data.lastGiftClaimAt >= 0 &&
+        data.mossyChestsOpened is number && data.mossyChestsOpened >= 0 && data.mossyChestsOpened <= 1000000000 &&
+        data.lastGiftClaimAt is number && data.lastGiftClaimAt >= 0 && data.lastGiftClaimAt <= 9999999999999 &&
         isValidDarkCosmetics(data.darkCosmetics) &&
         data.soundEnabled is bool &&
         data.createdAt is timestamp &&
@@ -236,10 +247,10 @@ service cloud.firestore {
         data.keys().hasAll(['accountId', 'username', 'password', 'ownerUid', 'state', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['accountId', 'username', 'password', 'ownerUid', 'state', 'soldTo', 'salePrice', 'saleNote', 'createdAt', 'updatedAt']) &&
         isValidId(data.accountId) &&
-        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
-        data.password is string && data.password.size() >= 1 && data.password.size() <= 120 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 60 &&
+        data.password is string && data.password.size() >= 6 && data.password.size() <= 120 &&
         isValidId(data.ownerUid) &&
-        data.state is map &&
+        data.state is map && data.state.size() <= 120 &&
         (!('soldTo' in data) || (data.soldTo is string && data.soldTo.size() <= 100)) &&
         (!('salePrice' in data) || (data.salePrice is string && data.salePrice.size() <= 60)) &&
         (!('saleNote' in data) || (data.saleNote is string && data.saleNote.size() <= 300)) &&
@@ -258,7 +269,7 @@ service cloud.firestore {
           'buyerName', 'salePrice', 'handedUsername', 'note', 'soldByUid', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.saleId) &&
-        data.targetAccountId is string && data.targetAccountId.size() >= 1 && data.targetAccountId.size() <= 128 &&
+        data.targetAccountId is string && data.targetAccountId.size() >= 1 && data.targetAccountId.size() <= 128 && data.targetAccountId.matches('^[a-zA-Z0-9_:\\-]+$') &&
         data.targetAccountType in ['google', 'password', 'guest'] &&
         data.targetDisplayName is string && data.targetDisplayName.size() >= 1 && data.targetDisplayName.size() <= 120 &&
         data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 120 &&
@@ -297,8 +308,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /saves/{saveId} {
-        allow get: if isValidId(userId) && isValidId(saveId) && ((isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid)) || isAdmin());
-        allow list: if (isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid)) || isAdmin();
+        allow get: if isValidId(userId) && isValidId(saveId) && (isAdmin() || (isVerifiedUser() && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid)));
+        allow list: if isAdmin();
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
           isValidId(saveId) &&
@@ -345,6 +356,7 @@ service cloud.firestore {
                 'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
                 'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
                 'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
+                'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petUpgrades', 'petLoadout',
                 'updatedAt'
               ])
             )
@@ -355,12 +367,12 @@ service cloud.firestore {
 
     match /custom_accounts/{accountId} {
       allow get: if isValidId(accountId) && (isAdmin() || (isVerifiedUser() && (resource == null || existing().ownerUid == request.auth.uid)));
-      allow list: if isAdmin() || (isVerifiedUser() && (resource == null || existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid);
       allow create: if isVerifiedUser() &&
         isValidId(accountId) &&
         isValidCustomAccount(incoming()) &&
         incoming().accountId == accountId &&
-        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        incoming().ownerUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isVerifiedUser() &&
@@ -384,6 +396,7 @@ service cloud.firestore {
         isAdmin() &&
         isValidAccountSale(incoming()) &&
         incoming().saleId == saleId &&
+        incoming().soldByUid == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(saleId) &&

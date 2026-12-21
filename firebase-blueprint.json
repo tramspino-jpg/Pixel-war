@@ -409,6 +409,33 @@
           "type": "object",
           "description": "Map of HeroId -> Phase 2 unlocked boolean."
         },
+        "rememberLoadout": {
+          "type": "boolean",
+          "description": "Whether switching heroes saves and restores each hero's and pet's loadout."
+        },
+        "heroLoadouts": {
+          "type": "object",
+          "description": "Map of HeroId -> saved Hero & Pet loadout snapshot."
+        },
+        "unlockedPets": {
+          "type": "object",
+          "description": "Map of PetId -> unlocked boolean."
+        },
+        "equippedPetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Currently equipped PetId or none."
+        },
+        "petUpgrades": {
+          "type": "object",
+          "description": "Map of PetId -> stat upgrade levels."
+        },
+        "petLoadout": {
+          "type": "object",
+          "description": "Currently equipped gear loadout for the active pet."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
