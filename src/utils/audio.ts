@@ -1590,6 +1590,151 @@ class SoundEngine {
     this.tone(360, 'sine', 0.16, 0.18, 92, 0, true, 'fx', false, 0);
   }
 
+  crateBreak(kind: 'crate' | 'barrel' | 'crystal' | 'treasure_chest' = 'crate') {
+    if (!this.enabled) return;
+    const p = this.stereoSpread(0.32);
+    if (kind === 'crystal') {
+      this.tone(this.jitter(1180), 'triangle', 0.14, 0.18, 2240, 0, true, 'clean', true, p);
+      this.tone(this.jitter(1680), 'sine', 0.22, 0.14, 920, 0.03, true, 'clean', true, -p);
+      this.noise(0.08, 0.14, 4800, 'highpass', 1800, 0, true, 'fx', false, p);
+    } else if (kind === 'barrel') {
+      this.subBassPunch(125, 28, 0.26, 0.36, 0, false);
+      this.noise(0.22, 0.28, 1800, 'lowpass', 140, 0, true, 'fx', true, p);
+      this.tone(180, 'sawtooth', 0.18, 0.22, 42, 0, true, 'fx', false, p);
+    } else {
+      this.noise(0.09, 0.26, 1450, 'bandpass', 420, 0, true, 'fx', false, p);
+      this.tone(this.jitter(220), 'square', 0.07, 0.12, 85, 0, true, 'fx', false, p);
+      this.tone(this.jitter(340), 'triangle', 0.09, 0.1, 140, 0.025, true, 'fx', false, -p);
+    }
+  }
+
+  treasureOpen() {
+    if (!this.enabled) return;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((f, idx) => {
+      this.filteredTone(f, 'triangle', 0.34, 0.095, 4200, 1200, idx * 0.055, 'clean', true, true, (idx - 2) * 0.22);
+    });
+    this.noise(0.18, 0.09, 5200, 'highpass', 2200, 0.05, true, 'clean', true, 0);
+  }
+
+  petSkillCast(kind?: string) {
+    if (!this.enabled) return;
+    const p = this.stereoSpread(0.25);
+    if (kind === 'frost_nova') {
+      this.tone(920, 'triangle', 0.28, 0.18, 220, 0, true, 'clean', true, p);
+      this.noise(0.24, 0.16, 4600, 'bandpass', 1400, 0, true, 'clean', true, -p);
+    } else if (kind === 'abyss_vortex') {
+      this.subBassPunch(95, 22, 0.42, 0.38, 0, true);
+      this.tone(180, 'sawtooth', 0.36, 0.2, 62, 0, true, 'fx', true, 0);
+    } else if (kind === 'armor_bastion') {
+      this.tone(360, 'triangle', 0.24, 0.16, 720, 0, true, 'clean', true, -0.2);
+      this.tone(540, 'triangle', 0.3, 0.14, 1080, 0.05, true, 'clean', true, 0.2);
+    } else if (kind === 'solar_flare') {
+      this.subBassPunch(115, 28, 0.34, 0.36, 0, true);
+      this.filteredTone(660, 'sawtooth', 0.32, 0.14, 3800, 900, 0, 'clean', true, true, 0);
+    } else {
+      this.tone(520, 'sawtooth', 0.18, 0.16, 980, 0, true, 'fx', false, p);
+      this.tone(780, 'triangle', 0.22, 0.14, 340, 0.05, true, 'clean', true, -p);
+    }
+  }
+
+  bossTelegraphWarn() {
+    if (!this.enabled) return;
+    this.tone(240, 'sawtooth', 0.11, 0.12, 165, 0, true, 'fx', false, 0);
+    this.tone(480, 'triangle', 0.1, 0.09, 320, 0.06, true, 'clean', false, 0);
+  }
+
+  weatherAmbientPulse(biome: string) {
+    if (!this.enabled) return;
+    if (biome === 'inferno' || biome === 'abyss_sanctum') {
+      this.noise(0.55, 0.04, 520, 'lowpass', 140, 0, true, 'fx', true, this.stereoSpread(0.5));
+    } else if (biome === 'ice' || biome === 'desert') {
+      this.noise(0.65, 0.045, 2400, 'bandpass', 720, 0, true, 'fx', true, this.stereoSpread(0.6));
+    } else {
+      this.tone(680 + Math.random() * 260, 'sine', 0.26, 0.025, 520, 0, true, 'clean', true, this.stereoSpread(0.6));
+    }
+  }
+
+  bossFogSummon() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.35, 0.9);
+    this.subBassPunch(70, 22, 0.6, 0.34, 0, true);
+    this.noise(0.95, 0.22, 540, 'bandpass', 180, 0, true, 'fx', true, -0.3);
+    this.noise(0.9, 0.16, 1200, 'lowpass', 260, 0.08, true, 'fx', true, 0.3);
+    this.filteredTone(110, 'sawtooth', 0.85, 0.12, 340, 120, 0.04, 'fx', true, true, 0);
+  }
+
+  bossReflectClang() {
+    if (!this.enabled) return;
+    const p = this.stereoSpread(0.35);
+    this.tone(this.jitter(1180), 'triangle', 0.14, 0.2, 1840, 0, true, 'clean', true, p);
+    this.tone(this.jitter(760), 'square', 0.09, 0.14, 1320, 0.01, true, 'fx', false, -p);
+    this.noise(0.06, 0.14, 4200, 'bandpass', 1800, 0, true, 'fx', false, p);
+  }
+
+  bossLaserCharge() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.3, 1.9);
+    this.subBassPunch(58, 130, 1.85, 0.34, 0, true);
+    this.tone(110, 'sawtooth', 1.85, 0.14, 620, 0, true, 'fx', true, -0.2);
+    this.filteredTone(220, 'triangle', 1.85, 0.14, 420, 2800, 0.05, 'clean', true, true, 0.2);
+    this.noise(1.75, 0.12, 620, 'bandpass', 3400, 0.05, true, 'fx', true, 0);
+  }
+
+  bossLaserFireBoom() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.18, 1.35);
+    this.subBassPunch(125, 16, 1.25, 0.72, 0, true);
+    this.tone(180, 'sawtooth', 1.2, 0.28, 42, 0, true, 'fx', true, -0.25);
+    this.tone(90, 'square', 1.15, 0.22, 28, 0.02, true, 'fx', true, 0.25);
+    this.noise(1.2, 0.42, 2800, 'lowpass', 140, 0, true, 'fx', true, 0);
+    this.noise(0.32, 0.34, 5200, 'highpass', 1400, 0, true, 'fx', false, 0);
+  }
+
+  perfectDodgeCounter() {
+    if (!this.enabled) return;
+    this.tone(880, 'triangle', 0.14, 0.22, 1760, 0, true, 'clean', true, -0.2);
+    this.tone(1320, 'sine', 0.22, 0.18, 2240, 0.04, true, 'clean', true, 0.2);
+    this.noise(0.11, 0.18, 4200, 'highpass', 1800, 0, true, 'fx', false, 0);
+  }
+
+  comboFinisherBoom() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.22, 0.85);
+    this.subBassPunch(120, 18, 0.65, 0.68, 0, true);
+    this.tone(330, 'sawtooth', 0.36, 0.22, 85, 0, true, 'fx', true, -0.25);
+    this.tone(660, 'triangle', 0.42, 0.18, 1320, 0.03, true, 'clean', true, 0.25);
+    this.noise(0.42, 0.34, 2400, 'lowpass', 160, 0, true, 'fx', true, 0);
+  }
+
+  bossSignatureSpawn(variant: string) {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.22, 1.25);
+    if (variant === 'demon_king') {
+      this.subBassPunch(90, 14, 1.1, 0.65, 0, true);
+      this.tone(65.4, 'sawtooth', 0.9, 0.26, 32, 0, true, 'fx', true, -0.35);
+      this.tone(98.0, 'sawtooth', 0.85, 0.22, 48, 0.08, true, 'fx', true, 0.35);
+      this.noise(0.75, 0.32, 420, 'lowpass', 80, 0, true, 'fx', true, 0);
+    } else if (variant === 'sky_dragon' || variant === 'boss_fire_dragon') {
+      this.subBassPunch(115, 22, 0.8, 0.52, 0, true);
+      this.tone(240, 'sawtooth', 0.6, 0.2, 62, 0, true, 'fx', true, -0.2);
+      this.noise(0.65, 0.3, 1800, 'bandpass', 320, 0, true, 'fx', true, 0.2);
+      this.tone(420, 'triangle', 0.4, 0.14, 110, 0.15, true, 'clean', true, 0);
+    } else if (variant.includes('ice') || variant.includes('frost')) {
+      this.subBassPunch(110, 26, 0.7, 0.42, 0, true);
+      [1046.5, 1318.5, 1568.0, 2093.0].forEach((f, idx) => {
+        this.tone(f, 'triangle', 0.45, 0.11, f * 0.65, idx * 0.04, true, 'clean', true, (idx - 1.5) * 0.25);
+      });
+      this.noise(0.4, 0.2, 4800, 'highpass', 1800, 0, true, 'fx', true, 0);
+    } else if (variant.includes('golem') || variant.includes('treant') || variant.includes('titan')) {
+      this.subBassPunch(68, 14, 1.0, 0.62, 0, true);
+      this.noise(0.55, 0.38, 360, 'lowpass', 72, 0, true, 'fx', true, 0);
+      this.tone(92, 'square', 0.42, 0.18, 36, 0.05, true, 'fx', true, 0);
+    } else {
+      this.bossSpawn();
+    }
+  }
+
   stopBgm() {
     if (this.bgmTimer !== null) {
       window.clearInterval(this.bgmTimer);

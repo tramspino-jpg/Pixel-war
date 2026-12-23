@@ -6,9 +6,12 @@ import {
   DEFAULT_PET_UPGRADES,
   getPetById,
   getPetComputedStats,
+  getPetLevelUpgradeCost,
   getPetUpgradeCost,
   GUNS,
   HERO_ARMOR_PIECES,
+  PET_FORMATIONS,
+  PET_MAX_LEVEL,
   PETS,
   PetStatKey,
   SHIELDS,
@@ -20,6 +23,7 @@ import {
   BossArmorId,
   GunId,
   PersistentState,
+  PetFormation,
   PetId,
   ShieldId,
   VehicleId,
@@ -158,6 +162,34 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
           [petCfg.id]: {
             ...prevUp,
             [key]: prevUp[key] + 1,
+          },
+        },
+      };
+    });
+  };
+
+  const handleUpgradePetLevel = () => {
+    if (!isUnlocked) return;
+    const curLv = computed.level || 1;
+    if (curLv >= PET_MAX_LEVEL) return;
+    const cost = getPetLevelUpgradeCost(petCfg, curLv);
+    if (state.coins < cost.coins || (state.darkSteel || 0) < cost.darkSteel) {
+      audioEngine.uiError();
+      return;
+    }
+    audioEngine.upgrade();
+    onUpdateState((prev) => {
+      const prevUp = { ...DEFAULT_PET_UPGRADES, ...(prev.petUpgrades?.[petCfg.id] || {}) };
+      const nextLv = Math.min(PET_MAX_LEVEL, Math.max(1, Math.floor(prevUp.level || 1)) + 1);
+      return {
+        ...prev,
+        coins: prev.coins - cost.coins,
+        darkSteel: Math.max(0, (prev.darkSteel || 0) - cost.darkSteel),
+        petUpgrades: {
+          ...(prev.petUpgrades || {}),
+          [petCfg.id]: {
+            ...prevUp,
+            level: nextLv,
           },
         },
       };
@@ -315,6 +347,11 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-xs text-white truncate">{p.name}</span>
+                        {owned && (
+                          <span className="px-1 py-0.2 text-[9px] font-black font-mono-num rounded bg-amber-500/25 text-amber-200 border border-amber-400/40 shrink-0">
+                            Lv.{getPetComputedStats(state, p.id).level || 1}
+                          </span>
+                        )}
                         {eq && (
                           <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-[#51cf66] text-[#09120b]">
                             ĐANG MANG
@@ -324,13 +361,48 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
                       <div className="text-[10px] font-mono-num" style={{ color: p.glowColor }}>
                         {p.tag}
                       </div>
+                      <div className="text-[9px] text-[#ffe066] truncate mt-0.5">
+                        ⚡ {p.activeSkillName} ({getPetComputedStats(state, p.id).activeSkillCooldown}s)
+                      </div>
                       <div className="text-[10px] text-[#9eb2a7] mt-0.5">
-                        {owned ? '✓ Đã sở hữu' : `🪙 ${p.unlockCostCoins.toLocaleString()} Xu`}
+                        {owned ? `✓ Đã sở hữu · ${getPetComputedStats(state, p.id).evolution.label}` : `🪙 ${p.unlockCostCoins.toLocaleString()} Xu`}
                       </div>
                     </div>
                   </button>
                 );
               })}
+            </div>
+            {/* Pet Formation Selector */}
+            <div className="mt-3 p-2.5 rounded-lg bg-[#11191f] border border-[#63e6be]/30 space-y-2">
+              <div className="text-[10px] font-arcade text-[#63e6be] uppercase tracking-wider">
+                Đội Hình Theo Nhân Vật ([U] trong trận)
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {PET_FORMATIONS.map((fm) => {
+                  const active = (state.petFormation || 'orbit') === fm.id;
+                  return (
+                    <button
+                      key={fm.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        onUpdateState((prev) => ({ ...prev, petFormation: fm.id as PetFormation }));
+                      }}
+                      className={`p-1.5 rounded border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-[#133834] border-[#63e6be] text-white'
+                          : 'bg-black/30 border-white/10 text-[#9eb2a7] hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold flex items-center gap-1">
+                        <span>{fm.icon}</span>
+                        <span>{fm.name}</span>
+                      </div>
+                      <div className="text-[9px] text-[#9eb2a7] leading-tight mt-0.5">{fm.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -370,6 +442,13 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
                   <div className="px-2 py-1 rounded bg-white/5 border border-white/10">
                     <span className="text-[#9eb2a7]">Phản:</span> <b className="text-[#da77f2]">{Math.round(computed.reflectMult * 100)}%</b>
                   </div>
+                </div>
+                <div className="px-2.5 py-1.5 rounded bg-[#0c2130] border border-[#38bdf8]/40 text-[10px]">
+                  <span className="font-bold text-[#7dd3fc]">⚡ Kỹ năng chủ động [Y]: {petCfg.activeSkillName}</span>
+                  <span className="text-[#ffe066] ml-1.5 font-mono-num">
+                    ({computed.activeSkillCooldown}s hồi · ST ×{computed.activeSkillDmgMult.toFixed(2)})
+                  </span>
+                  <div className="text-[#cde4f0] mt-0.5">{petCfg.activeSkillDesc}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
@@ -424,45 +503,104 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
             {/* Tab Content */}
             <div className="p-3 rounded-lg bg-[#11191f] border border-white/10 min-h-[220px] max-h-[320px] overflow-y-auto">
               {tab === 'stats' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {STAT_META.map((m) => {
-                    const lv = computed.upgrades[m.key];
-                    const isMax = lv >= m.maxLv;
-                    const cost = getPetUpgradeCost(petCfg, m.key, lv);
-                    const canAfford = state.coins >= cost && isUnlocked && !isMax;
+                <div className="space-y-3">
+                  {/* Unified Pet Level Upgrade Card */}
+                  {(() => {
+                    const curLv = computed.level || 1;
+                    const isMaxLv = curLv >= PET_MAX_LEVEL;
+                    const lvCost = getPetLevelUpgradeCost(petCfg, curLv);
+                    const hasDarkSteel = (state.darkSteel || 0) >= lvCost.darkSteel;
+                    const canLvUp = isUnlocked && !isMaxLv && state.coins >= lvCost.coins && hasDarkSteel;
                     return (
-                      <div
-                        key={m.key}
-                        className="p-2.5 rounded-lg bg-[#162028] border border-white/10 flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                            <span style={{ color: m.color }}>●</span>
-                            <span>{m.label}</span>
-                            <span className="text-[10px] font-mono-num text-[#9eb2a7]">
-                              Lv.{lv}/{m.maxLv}
+                      <div className="p-3 rounded-lg bg-gradient-to-r from-[#172838] via-[#1c2333] to-[#261731] border border-[#38bdf8]/55 flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-arcade font-bold text-[#7dd3fc]">
+                              CẤP ĐỘ PET: Lv.{curLv}/{PET_MAX_LEVEL}
+                            </span>
+                            <span
+                              className="px-2 py-0.5 rounded text-[10px] font-bold bg-black/45 border border-white/15"
+                              style={{ color: computed.evolution.color }}
+                            >
+                              {computed.evolution.label}
                             </span>
                           </div>
-                          <div className="text-sm font-mono-num font-bold mt-0.5" style={{ color: m.color }}>
-                            {m.fmt(statValues[m.key])}
+                          <div className="w-48 sm:w-64 h-2 bg-black/60 rounded-full overflow-hidden border border-white/10">
+                            <div
+                              className="h-full transition-all duration-300"
+                              style={{
+                                width: `${Math.min(100, (curLv / PET_MAX_LEVEL) * 100)}%`,
+                                background: `linear-gradient(90deg, #38bdf8, ${computed.evolution.color})`,
+                              }}
+                            />
+                          </div>
+                          <div className="text-[10px] text-[#cfe0e8]">
+                            Mỗi cấp: <b className="text-[#ffa94d]">+12% HP</b> · <b className="text-[#ff6b6b]">+10% ST</b> ·{' '}
+                            <b className="text-[#7dd3fc]">+8% ST Chiêu [Y]</b> · <b className="text-[#69db7c]">Giảm hồi chiêu</b>
                           </div>
                         </div>
+
                         <button
-                          onClick={() => handleUpgradeStat(m.key)}
-                          disabled={!canAfford}
-                          className={`px-3 py-1.5 rounded text-[11px] font-bold font-mono-num border cursor-pointer ${
-                            isMax
-                              ? 'bg-[#2b8a3e]/30 border-[#51cf66]/40 text-[#8ce99a] cursor-default'
-                              : canAfford
-                              ? 'bg-[#ffd43b] text-[#111412] border-[#fff3bf]'
+                          onClick={handleUpgradePetLevel}
+                          disabled={!canLvUp}
+                          className={`px-3.5 py-2 rounded-lg text-xs font-black font-mono-num border shrink-0 cursor-pointer ${
+                            isMaxLv
+                              ? 'bg-[#2b8a3e]/35 border-[#51cf66]/50 text-[#8ce99a] cursor-default'
+                              : canLvUp
+                              ? 'bg-gradient-to-r from-[#38bdf8] to-[#a855f7] text-white border-white/60 shadow-[0_0_14px_rgba(56,189,248,0.45)] hover:brightness-110'
                               : 'bg-white/5 text-[#7d8b95] border-white/10 cursor-not-allowed'
                           }`}
                         >
-                          {isMax ? 'MAX' : `${cost.toLocaleString()} Xu`}
+                          {isMaxLv
+                            ? 'CẤP TỐI ĐA'
+                            : `LÊN Lv.${curLv + 1} · ${lvCost.coins.toLocaleString()} Xu${
+                                lvCost.darkSteel > 0 ? ` + ${lvCost.darkSteel} Đá HT` : ''
+                              }`}
                         </button>
                       </div>
                     );
-                  })}
+                  })()}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {STAT_META.map((m) => {
+                      const lv = computed.upgrades[m.key];
+                      const isMax = lv >= m.maxLv;
+                      const cost = getPetUpgradeCost(petCfg, m.key, lv);
+                      const canAfford = state.coins >= cost && isUnlocked && !isMax;
+                      return (
+                        <div
+                          key={m.key}
+                          className="p-2.5 rounded-lg bg-[#162028] border border-white/10 flex items-center justify-between gap-2"
+                        >
+                          <div>
+                            <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                              <span style={{ color: m.color }}>●</span>
+                              <span>{m.label}</span>
+                              <span className="text-[10px] font-mono-num text-[#9eb2a7]">
+                                Lv.{lv}/{m.maxLv}
+                              </span>
+                            </div>
+                            <div className="text-sm font-mono-num font-bold mt-0.5" style={{ color: m.color }}>
+                              {m.fmt(statValues[m.key])}
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => handleUpgradeStat(m.key)}
+                            disabled={!canAfford}
+                            className={`px-3 py-1.5 rounded text-[11px] font-bold font-mono-num border cursor-pointer ${
+                              isMax
+                                ? 'bg-[#2b8a3e]/30 border-[#51cf66]/40 text-[#8ce99a] cursor-default'
+                                : canAfford
+                                ? 'bg-[#ffd43b] text-[#111412] border-[#fff3bf]'
+                                : 'bg-white/5 text-[#7d8b95] border-white/10 cursor-not-allowed'
+                            }`}
+                          >
+                            {isMax ? 'MAX' : `${cost.toLocaleString()} Xu`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
@@ -486,6 +624,8 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
                       {GUNS.map((g) => {
                         const owned = !!state.unlockedGuns?.[g.id];
                         const eq = lo.equippedGunId === g.id;
+                        const curPetGun = lo.equippedGunId !== 'none' ? GUNS.find((x) => x.id === lo.equippedGunId) : null;
+                        const dmgDiff = curPetGun && !eq ? g.dmgMult - curPetGun.dmgMult : 0;
                         return (
                           <button
                             key={g.id}
@@ -503,8 +643,13 @@ export const PetModal: React.FC<PetModalProps> = ({ state, onUpdateState, onClos
                               <span className="font-bold truncate">{g.name}</span>
                               {!owned ? <Lock className="w-3 h-3 shrink-0" /> : eq ? <Check className="w-3 h-3 text-[#ffd43b]" /> : null}
                             </div>
-                            <div className="text-[10px] font-mono-num text-[#9eb2a7]">
-                              Dame ×{g.dmgMult.toFixed(1)} · {g.pellets} tia
+                            <div className="flex items-center justify-between text-[10px] font-mono-num text-[#9eb2a7]">
+                              <span>Dame ×{g.dmgMult.toFixed(1)} · {g.pellets} tia</span>
+                              {curPetGun && !eq && Math.abs(dmgDiff) >= 0.05 && (
+                                <span className={dmgDiff > 0 ? 'text-[#69db7c] font-bold' : 'text-[#ff8787]'}>
+                                  {dmgDiff > 0 ? `+${dmgDiff.toFixed(1)}` : dmgDiff.toFixed(1)}
+                                </span>
+                              )}
                             </div>
                           </button>
                         );

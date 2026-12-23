@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Crosshair, Diamond, Flame, Gamepad2, Hammer, KeyRound, Maximize2, Music, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Shield, Skull, Sparkles, Swords, Volume2, VolumeX, Zap } from 'lucide-react';
+import { BarChart3, Camera, Crosshair, Diamond, Flame, Gamepad2, Hammer, KeyRound, Maximize2, MoreVertical, Music, Pause, PauseCircle, Play, PlayCircle, RotateCcw, Settings, Shield, Skull, Sparkles, Swords, Volume2, VolumeX, X, Zap, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   getBiomeById,
   getDifficultyById,
@@ -7,15 +7,18 @@ import {
   getEquippedVehicleStats,
   getHeroById,
   getHeroLuckBonus,
+  getPetFormationMeta,
   GUNS,
   HEROES,
   SKILL_STAR_TIERS,
   VEHICLES,
 } from '../data/gameData';
+import { getTitleById } from '../data/progressionData';
 import {
   applySkillUpgrade,
   createGameSession,
   cycleWeaponMode,
+  DEFAULT_GAME_VIEW_SETTINGS,
   EngineCallbacks,
   getHudSnapshot,
   InputState,
@@ -43,9 +46,59 @@ import {
   triggerTankActiveSkill,
   triggerUltraSpecialSkill,
   triggerAttackPotionWave,
+  triggerComboFinisher,
   triggerVehicleSpecial,
+  cyclePetFormation,
+  triggerPetActiveSkill,
 } from '../engine/gameEngine';
-import { BossArmorId, GameSession, GunId, HeroId, HudSnapshot, PersistentState, SkillOffer, VehicleArmorPlateSlot, VehicleId } from '../types/game';
+import { BossArmorId, GameMode, GameSession, GameViewSettings, GunId, HeroId, HudSnapshot, PersistentState, RunMatchSummary, SkillOffer, VehicleArmorPlateSlot, VehicleId } from '../types/game';
+
+const VIEW_SETTINGS_STORAGE_KEY = 'lob_view_settings_v1';
+
+function loadGameViewSettings(): GameViewSettings {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(VIEW_SETTINGS_STORAGE_KEY) : null;
+    if (!raw) return { ...DEFAULT_GAME_VIEW_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<GameViewSettings>;
+    return {
+      cameraZoom:
+        typeof parsed.cameraZoom === 'number' && Number.isFinite(parsed.cameraZoom)
+          ? Math.max(0.65, Math.min(1.8, parsed.cameraZoom))
+          : DEFAULT_GAME_VIEW_SETTINGS.cameraZoom,
+      heroScale:
+        typeof parsed.heroScale === 'number' && Number.isFinite(parsed.heroScale)
+          ? Math.max(1.0, Math.min(1.6, parsed.heroScale))
+          : DEFAULT_GAME_VIEW_SETTINGS.heroScale,
+      showFps: typeof parsed.showFps === 'boolean' ? parsed.showFps : DEFAULT_GAME_VIEW_SETTINGS.showFps,
+      dynamicFogEnabled:
+        typeof parsed.dynamicFogEnabled === 'boolean'
+          ? parsed.dynamicFogEnabled
+          : DEFAULT_GAME_VIEW_SETTINGS.dynamicFogEnabled,
+      fogIntensity:
+        typeof parsed.fogIntensity === 'number' && Number.isFinite(parsed.fogIntensity)
+          ? Math.max(0, Math.min(1, parsed.fogIntensity))
+          : DEFAULT_GAME_VIEW_SETTINGS.fogIntensity,
+      skyCycleEnabled:
+        typeof parsed.skyCycleEnabled === 'boolean'
+          ? parsed.skyCycleEnabled
+          : DEFAULT_GAME_VIEW_SETTINGS.skyCycleEnabled,
+      screenShakeEnabled:
+        typeof parsed.screenShakeEnabled === 'boolean'
+          ? parsed.screenShakeEnabled
+          : DEFAULT_GAME_VIEW_SETTINGS.screenShakeEnabled,
+      showDamageNumbers:
+        typeof parsed.showDamageNumbers === 'boolean'
+          ? parsed.showDamageNumbers
+          : DEFAULT_GAME_VIEW_SETTINGS.showDamageNumbers,
+      showBossTelegraphs:
+        typeof parsed.showBossTelegraphs === 'boolean'
+          ? parsed.showBossTelegraphs
+          : DEFAULT_GAME_VIEW_SETTINGS.showBossTelegraphs,
+    };
+  } catch {
+    return { ...DEFAULT_GAME_VIEW_SETTINGS };
+  }
+}
 import { audioEngine } from '../utils/audio';
 import { MossyChestModal, MossyInGameReward } from './MossyChestModal';
 import { SkillSimulatorCanvas } from './SpritePreview';
@@ -223,6 +276,7 @@ const HERO_HUD_THEMES: Record<HeroId, HeroHudTheme> = {
 
 interface GameViewProps {
   persistState: PersistentState;
+  gameMode?: GameMode;
   onUpdateState: (updater: (prev: PersistentState) => PersistentState) => void;
   onFinishRun: (
     runCoins: number,
@@ -234,7 +288,10 @@ interface GameViewProps {
     runDiamonds?: number,
     runGachaKeys?: number,
     runDefeatedBosses?: Record<string, number>,
-    lootedVehiclePlates?: VehicleArmorPlateSlot[]
+    lootedVehiclePlates?: VehicleArmorPlateSlot[],
+    runSummary?: Omit<RunMatchSummary, 'createdAtMs'>,
+    runDarkSteel?: number,
+    bossRushCleared?: boolean
   ) => void;
   onExitLobby: (
     runCoins: number,
@@ -246,7 +303,9 @@ interface GameViewProps {
     runDiamonds?: number,
     runGachaKeys?: number,
     runDefeatedBosses?: Record<string, number>,
-    lootedVehiclePlates?: VehicleArmorPlateSlot[]
+    lootedVehiclePlates?: VehicleArmorPlateSlot[],
+    runSummary?: Omit<RunMatchSummary, 'createdAtMs'>,
+    runDarkSteel?: number
   ) => void;
   onToggleFullscreen: () => void;
   onToggleSound: () => void;
@@ -254,6 +313,7 @@ interface GameViewProps {
 
 export const GameView: React.FC<GameViewProps> = ({
   persistState,
+  gameMode = 'survival',
   onUpdateState,
   onFinishRun,
   onExitLobby,
@@ -293,6 +353,69 @@ export const GameView: React.FC<GameViewProps> = ({
   });
   const [joystickDragging, setJoystickDragging] = useState(false);
   const [quickSwapTab, setQuickSwapTab] = useState<'gun' | 'vehicle' | 'hero' | null>(null);
+  const [viewSettings, setViewSettings] = useState<GameViewSettings>(() => loadGameViewSettings());
+  const viewSettingsRef = useRef<GameViewSettings>(viewSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [utilityMenuOpen, setUtilityMenuOpen] = useState(false);
+  const [fpsDisplay, setFpsDisplay] = useState(60);
+  const recordedRunRef = useRef(false);
+
+  const buildRunSummary = useCallback((sess: GameSession): Omit<RunMatchSummary, 'createdAtMs'> => {
+    const entries = Object.values(sess.damageStats || {}).filter((d) => d.totalDmg > 0);
+    entries.sort((a, b) => b.totalDmg - a.totalDmg);
+    const totalDmg = entries.reduce((acc, r) => acc + r.totalDmg, 0);
+    const dur = Math.max(1, sess.elapsed);
+    return {
+      heroId: sess.heroId,
+      biomeId: sess.biomeId,
+      mode: sess.gameMode || 'survival',
+      difficulty: sess.difficulty,
+      wave: Math.max(1, sess.wave),
+      elapsedSec: Math.round(sess.elapsed),
+      kills: sess.kills,
+      bossKills: sess.bossKills,
+      totalDmg: Math.round(totalDmg),
+      overallDps: Math.round(totalDmg / dur),
+      topWeaponLabel: entries[0]?.label || 'Vũ khí chính',
+      perfectDodges: sess.perfectDodgeCount || 0,
+      towerFloor: sess.gameMode === 'endless_tower' ? Math.max(1, sess.towerFloor || 1) : 0,
+      titleLabel: getTitleById(persistRef.current.equippedTitleId)?.label || '',
+    };
+  }, []);
+
+  const updateViewSettings = useCallback((patch: Partial<GameViewSettings>) => {
+    setViewSettings((prev) => {
+      const next: GameViewSettings = { ...prev, ...patch };
+      viewSettingsRef.current = next;
+      try {
+        window.localStorage.setItem(VIEW_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
+  const adjustZoom = useCallback(
+    (delta: number) => {
+      setViewSettings((prev) => {
+        const nextZoom = Math.round(Math.max(0.65, Math.min(1.8, prev.cameraZoom + delta)) * 100) / 100;
+        const next = { ...prev, cameraZoom: nextZoom };
+        viewSettingsRef.current = next;
+        try {
+          window.localStorage.setItem(VIEW_SETTINGS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    viewSettingsRef.current = viewSettings;
+  }, [viewSettings]);
 
   const lastBossSigRef = useRef<string>('');
   const lastBgmModeRef = useRef<'normal' | 'boss' | 'phase2'>('normal');
@@ -325,7 +448,8 @@ export const GameView: React.FC<GameViewProps> = ({
       lastBgmModeRef.current = 'normal';
       audioEngine.stopBgm();
       const sess = sessionRef.current;
-      if (sess) {
+      if (sess && !recordedRunRef.current) {
+        recordedRunRef.current = true;
         onFinishRun(
           finalCoins,
           sess.elapsed,
@@ -336,7 +460,10 @@ export const GameView: React.FC<GameViewProps> = ({
           finalDiamonds ?? sess.runDiamonds,
           finalGachaKeys ?? sess.runGachaKeys,
           sess.defeatedBosses,
-          sess.lootedVehiclePlates
+          sess.lootedVehiclePlates,
+          buildRunSummary(sess),
+          sess.runDarkSteel || 0,
+          !!sess.bossRushVictory
         );
       }
       setEndModal('gameover');
@@ -348,9 +475,11 @@ export const GameView: React.FC<GameViewProps> = ({
     inputRef.current.moveVec = { x: 0, y: 0, active: false };
     joystickTouchIdRef.current = null;
     setJoystickDragging(false);
+    recordedRunRef.current = false;
+    setUtilityMenuOpen(false);
     audioEngine.setBgmMode('normal');
     lastBgmModeRef.current = 'normal';
-    const sess = createGameSession(persistRef.current, persistRef.current.selectedHeroId);
+    const sess = createGameSession(persistRef.current, persistRef.current.selectedHeroId, gameMode);
     sessionRef.current = sess;
     setLevelUpState(null);
     setEndModal(null);
@@ -358,7 +487,7 @@ export const GameView: React.FC<GameViewProps> = ({
     if (persistRef.current.soundEnabled) {
       audioEngine.startBgm();
     }
-  }, []);
+  }, [gameMode]);
 
   const handleSelectLevelSkill = useCallback((offer: SkillOffer, bypassGuard = false) => {
     if (!bypassGuard && performance.now() - levelUpOpenedAtRef.current < 320) return;
@@ -426,10 +555,20 @@ export const GameView: React.FC<GameViewProps> = ({
     let rafId = 0;
     let lastTime = performance.now();
     let hudTick = 0;
+    let fpsFrames = 0;
+    let fpsAccum = 0;
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      const rawDt = Math.max(0.001, (now - lastTime) / 1000);
+      const dt = Math.min(0.05, rawDt);
       lastTime = now;
+      fpsFrames += 1;
+      fpsAccum += rawDt;
+      if (fpsAccum >= 0.35) {
+        setFpsDisplay(Math.min(240, Math.round(fpsFrames / fpsAccum)));
+        fpsFrames = 0;
+        fpsAccum = 0;
+      }
 
       const canvas = canvasRef.current;
       const container = containerRef.current;
@@ -441,6 +580,7 @@ export const GameView: React.FC<GameViewProps> = ({
         const dpr = Math.min(2, window.devicePixelRatio || 1);
         const viewW = Math.max(320, Math.floor(rect.width));
         const viewH = Math.max(240, Math.floor(rect.height));
+        const curZoom = Math.max(0.65, Math.min(1.8, viewSettingsRef.current.cameraZoom || 1.12));
 
         // Update world aim coordinates (true First-Person steering vs Top-Down cursor world coords)
         if (inputRef.current.aim.active) {
@@ -456,9 +596,9 @@ export const GameView: React.FC<GameViewProps> = ({
             inputRef.current.aim.worldY = sess.player.y + Math.sin(sess.player.aimAngle) * 260;
           } else {
             inputRef.current.aim.worldX =
-              sess.player.x + (inputRef.current.aim.screenX - rect.left - viewW / 2);
+              sess.player.x + (inputRef.current.aim.screenX - rect.left - viewW / 2) / curZoom;
             inputRef.current.aim.worldY =
-              sess.player.y + (inputRef.current.aim.screenY - rect.top - viewH / 2);
+              sess.player.y + (inputRef.current.aim.screenY - rect.top - viewH / 2) / curZoom;
           }
         }
 
@@ -468,7 +608,7 @@ export const GameView: React.FC<GameViewProps> = ({
           if (ctx) {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.imageSmoothingEnabled = false;
-            renderGameSession(ctx, sess, viewW, viewH, persistRef.current, inputRef.current);
+            renderGameSession(ctx, sess, viewW, viewH, persistRef.current, inputRef.current, viewSettingsRef.current);
           }
         } catch (combatErr) {
           console.error('Recovered from combat frame anomaly:', combatErr);
@@ -556,7 +696,9 @@ export const GameView: React.FC<GameViewProps> = ({
       } else if (key === '3') {
         setWeaponMode(sess, persistRef.current, 'shield', callbacksRef.current);
       } else if (key === 'e') {
-        triggerDash(sess, persistRef.current, inputRef.current);
+        triggerDash(sess, persistRef.current, inputRef.current, callbacksRef.current);
+      } else if (key === 'v') {
+        triggerComboFinisher(sess, persistRef.current, callbacksRef.current);
       } else if (e.code === 'Space') {
         e.preventDefault();
         triggerVehicleSpecial(sess, persistRef.current, inputRef.current, callbacksRef.current);
@@ -583,6 +725,12 @@ export const GameView: React.FC<GameViewProps> = ({
             attackPotions: Math.max(0, (prev.attackPotions || 0) - 1),
           }));
         });
+      } else if (key === 'y') {
+        triggerPetActiveSkill(sess, persistRef.current, callbacksRef.current);
+      } else if (key === 'u') {
+        const nextForm = cyclePetFormation(sess, persistRef.current, callbacksRef.current);
+        persistRef.current = { ...persistRef.current, petFormation: nextForm };
+        onUpdateState((prev) => ({ ...prev, petFormation: nextForm }));
       } else if (key === 'p') {
         const nextView = toggleCameraViewMode(sess);
         showToast(nextView === 'character_pov' ? 'Góc nhìn: Thứ Nhất (FPS)' : 'Góc nhìn: Toàn cảnh');
@@ -819,7 +967,14 @@ export const GameView: React.FC<GameViewProps> = ({
       }}
       className="relative w-full h-full bg-[#4c7f47] overflow-hidden"
     >
-      <canvas ref={canvasRef} className="block w-full h-full pixel-canvas" />
+      <canvas
+        ref={canvasRef}
+        className="block w-full h-full pixel-canvas"
+        onWheel={(e) => {
+          if (endModal || levelUpState || settingsOpen || mossyChestOpen) return;
+          adjustZoom(e.deltaY < 0 ? 0.08 : -0.08);
+        }}
+      />
 
       {/* Full-Screen 5s Deep Snow Ice Crystal Freeze Overlay + Frost & Flame Vignettes */}
       {hud && hud.frozenTimer > 0 && (
@@ -1062,6 +1217,16 @@ export const GameView: React.FC<GameViewProps> = ({
                           <span className="text-[#ffe066] font-extrabold">{formatTimer(hud.elapsed)}</span>
                           <span className="text-white/25">·</span>
                           <span className="text-[#95f985] font-bold">W{hud.wave}</span>
+                          {hud.gameMode === 'boss_rush' && (
+                            <span className="px-1.5 py-0.2 rounded bg-rose-600/85 text-white text-[9px] font-black tracking-wide border border-rose-300/70">
+                              BOSS {Math.min(hud.bossRushTotal || 25, (hud.bossRushIndex || 0) + (hud.bossRushVictory ? 0 : 1))}/{hud.bossRushTotal || 25}
+                            </span>
+                          )}
+                          {hud.gameMode === 'endless_tower' && (
+                            <span className="px-1.5 py-0.2 rounded bg-fuchsia-600/85 text-white text-[9px] font-black tracking-wide border border-fuchsia-300/70">
+                              TẦNG {Math.max(1, hud.towerFloor || 1)} ({hud.towerKillsOnFloor || 0}/{hud.towerKillsNeeded || 15})
+                            </span>
+                          )}
                           <span className="hidden sm:inline text-white/25">·</span>
                           <span className="hidden sm:inline text-[#ffa8a8] font-bold">{hud.kills} Hạ</span>
                         </div>
@@ -1161,6 +1326,49 @@ export const GameView: React.FC<GameViewProps> = ({
                 </div>
               );
             })()}
+
+            {/* Compact Companion Pet Live Status Strip */}
+            {hud.petStatus && (
+              <div className="hud-glass rounded-lg px-2.5 py-1.5 border border-[#38bdf8]/40 flex items-center gap-2 max-w-[300px] sm:max-w-[340px]">
+                <div className="w-6 h-6 rounded-md bg-[#0b3954] border border-[#74c0fc]/50 flex items-center justify-center text-xs shrink-0">
+                  🐾
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                    <span className="truncate text-[#e0f2fe]">
+                      {hud.petStatus.name}{' '}
+                      <span className="text-[#ffd43b] font-mono-num">Lv.{hud.petStatus.level || 1}</span>
+                    </span>
+                    <span className="font-mono-num shrink-0" style={{ color: hud.petStatus.alive ? hud.petStatus.glowColor : '#ff8787' }}>
+                      {hud.petStatus.alive
+                        ? `${Math.round(hud.petStatus.hp)}/${Math.round(hud.petStatus.maxHp)}`
+                        : `Hồi ${hud.petStatus.respawnTimer.toFixed(0)}s`}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-black/60 rounded-full overflow-hidden mt-0.5">
+                    <div
+                      className="h-full transition-all duration-150"
+                      style={{
+                        width: `${hud.petStatus.alive ? Math.max(0, Math.min(100, (hud.petStatus.hp / Math.max(1, hud.petStatus.maxHp)) * 100)) : 0}%`,
+                        backgroundColor: hud.petStatus.alive ? hud.petStatus.glowColor : '#ff4d4f',
+                      }}
+                    />
+                  </div>
+                </div>
+                <button
+                  onClick={() => sessionRef.current && triggerPetActiveSkill(sessionRef.current, persistRef.current, callbacksRef.current)}
+                  disabled={!hud.petStatus.alive || hud.petStatus.skillCd > 0}
+                  className={`px-2 py-1 rounded text-[9px] font-black border shrink-0 cursor-pointer ${
+                    !hud.petStatus.alive || hud.petStatus.skillCd > 0
+                      ? 'bg-black/45 border-white/10 text-[#868e96]'
+                      : 'bg-[#0284c7] border-[#bae6fd] text-white'
+                  }`}
+                  title={`${hud.petStatus.skillName} [Y]`}
+                >
+                  {hud.petStatus.skillCd > 0 ? `${hud.petStatus.skillCd.toFixed(1)}s` : '[Y] CHIÊU'}
+                </button>
+              </div>
+            )}
 
             {/* Compact Tactical Status Strip */}
             <div className="hidden sm:flex flex-col gap-1 max-w-[300px] lg:max-w-[410px]">
@@ -1655,66 +1863,27 @@ export const GameView: React.FC<GameViewProps> = ({
             );
           })()}
 
-          {/* Right Controls & Tactical Mini-Radar */}
-          <div className="pointer-events-auto flex flex-col items-end gap-2 max-w-[46vw] sm:max-w-none">
-            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-              {(hud.runArmorFragments > 0 || hud.lootedArmorsCount > 0) && (
-                <div className="hud-glass px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg flex items-center gap-1 text-xs border-[#b15cff]/50">
-                  <Hammer className="w-3.5 h-3.5 text-[#e599f7]" />
-                  <span className="font-mono-num text-[#e599f7] font-bold">
-                    {hud.runArmorFragments}
-                    {hud.lootedArmorsCount > 0 ? ` (+${hud.lootedArmorsCount})` : ''}
-                  </span>
-                </div>
-              )}
-              {persistState.selectedHeroId === 'abyss_sovereign' && (
-                <div className="hud-glass px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg flex items-center gap-1 text-xs border-[#ff2a4b]/50">
-                  <Skull className="w-3.5 h-3.5 text-[#ff4d6d]" />
-                  <span className="font-mono-num text-[#ffa8a8] font-bold">{hud.runSkulls}</span>
-                </div>
-              )}
-              <div className="hud-glass px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg flex items-center gap-1 text-xs sm:text-sm border-[#22d3ee]/45" title="Kim cương">
-                <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
-                <span className="font-mono-num text-[#67e8f9] font-bold">{hud.totalDiamonds}</span>
-              </div>
-              <div className="hidden sm:flex hud-glass px-2.5 py-1.5 rounded-lg items-center gap-1.5 text-sm border-[#fcc419]/45" title="Chìa Gacha">
-                <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
-                <span className="font-mono-num text-[#ffe066] font-bold">{hud.totalGachaKeys}</span>
-              </div>
-              <div className="hud-glass px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm border-[#ffd43b]/35">
-                <span className="inline-block w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#ffd43b] shadow-[0_0_6px_rgba(255,212,59,0.5)]" />
+          {/* Right Controls (Compact Bar + Collapsible Utility Menu) & Tactical Mini-Radar */}
+          <div className="pointer-events-auto relative flex flex-col items-end gap-2 max-w-[46vw] sm:max-w-none">
+            <div className="flex items-center justify-end gap-1.5">
+              <div className="hud-glass px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 text-xs sm:text-sm border-[#ffd43b]/35" title="Xu vàng">
+                <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#ffd43b] shadow-[0_0_6px_rgba(255,212,59,0.5)]" />
                 <span className="font-mono-num text-[#ffd43b] font-bold">{hud.totalCoins.toLocaleString()}</span>
               </div>
-              <button
-                onClick={() => setShowJoystick((v) => !v)}
-                className={`pixel-btn min-h-[36px] min-w-[36px] p-2 flex items-center justify-center ${
-                  showJoystick ? 'bg-[#1c3229] text-[#69db7c]' : 'bg-[#1c2529] text-[#9cb09e]'
-                }`}
-                title={showJoystick ? 'Ẩn cần gạt ảo' : 'Hiện cần gạt ảo'}
-                aria-label="Cần gạt ảo"
-              >
-                <Gamepad2 className="w-4 h-4" />
-              </button>
-              <button
-                onClick={onToggleSound}
-                className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2529] text-white flex items-center justify-center"
-                title={persistState.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                aria-label="Âm thanh"
-              >
-                {persistState.soundEnabled ? (
-                  <Volume2 className="w-4 h-4" />
-                ) : (
-                  <VolumeX className="w-4 h-4 text-[#ff8787]" />
-                )}
-              </button>
-              <button
-                onClick={onToggleFullscreen}
-                className="hidden sm:flex pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#3b2978] text-white items-center justify-center"
-                title="Toàn màn hình"
-                aria-label="Toàn màn hình"
-              >
-                <Maximize2 className="w-4 h-4" />
-              </button>
+              {viewSettings.showFps && (
+                <div
+                  className={`hud-glass px-2 py-1.5 rounded-lg text-[11px] font-mono-num font-bold border ${
+                    fpsDisplay >= 50
+                      ? 'text-[#69db7c] border-[#51cf66]/40'
+                      : fpsDisplay >= 30
+                      ? 'text-[#ffd43b] border-[#ffd43b]/40'
+                      : 'text-[#ff8787] border-[#ff6b6b]/45'
+                  }`}
+                  title="Tốc độ khung hình (FPS)"
+                >
+                  {fpsDisplay} FPS
+                </div>
+              )}
               <button
                 onClick={togglePause}
                 className="pixel-btn min-h-[36px] min-w-[36px] p-2 bg-[#1c2621] text-white flex items-center justify-center"
@@ -1723,7 +1892,112 @@ export const GameView: React.FC<GameViewProps> = ({
               >
                 <Pause className="w-4 h-4" />
               </button>
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setUtilityMenuOpen((v) => !v);
+                }}
+                className={`pixel-btn min-h-[36px] min-w-[36px] p-2 flex items-center justify-center ${
+                  utilityMenuOpen ? 'bg-[#1d3557] text-[#67e8f9] ring-1 ring-[#22d3ee]/60' : 'bg-[#1c2529] text-[#d0ebff]'
+                }`}
+                title="Tiện ích & Tài nguyên"
+                aria-label="Mở menu tiện ích"
+              >
+                {utilityMenuOpen ? <X className="w-4 h-4" /> : <MoreVertical className="w-4 h-4" />}
+              </button>
             </div>
+
+            {utilityMenuOpen && (
+              <div className="hud-glass rounded-xl p-2.5 border border-white/20 bg-[#0c1317]/95 shadow-2xl flex flex-col gap-2 min-w-[205px] z-30">
+                <div className="grid grid-cols-2 gap-1.5 text-xs">
+                  <div className="px-2 py-1 rounded-lg bg-black/40 border border-[#22d3ee]/35 flex items-center gap-1.5" title="Kim cương">
+                    <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
+                    <span className="font-mono-num text-[#67e8f9] font-bold">{hud.totalDiamonds}</span>
+                  </div>
+                  <div className="px-2 py-1 rounded-lg bg-black/40 border border-[#fcc419]/35 flex items-center gap-1.5" title="Chìa Gacha">
+                    <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
+                    <span className="font-mono-num text-[#ffe066] font-bold">{hud.totalGachaKeys}</span>
+                  </div>
+                  {(hud.runArmorFragments > 0 || hud.lootedArmorsCount > 0) && (
+                    <div className="px-2 py-1 rounded-lg bg-black/40 border border-[#b15cff]/40 flex items-center gap-1.5 col-span-2">
+                      <Hammer className="w-3.5 h-3.5 text-[#e599f7]" />
+                      <span className="font-mono-num text-[#e599f7] font-bold">
+                        {hud.runArmorFragments} mảnh{hud.lootedArmorsCount > 0 ? ` (+${hud.lootedArmorsCount} giáp)` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {persistState.selectedHeroId === 'abyss_sovereign' && (
+                    <div className="px-2 py-1 rounded-lg bg-black/40 border border-[#ff2a4b]/40 flex items-center gap-1.5 col-span-2">
+                      <Skull className="w-3.5 h-3.5 text-[#ff4d6d]" />
+                      <span className="font-mono-num text-[#ffa8a8] font-bold">{hud.runSkulls} đầu lâu</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between rounded-lg bg-black/40 border border-white/10 overflow-hidden">
+                  <button
+                    onClick={() => adjustZoom(-0.1)}
+                    className="px-2.5 py-1.5 text-[#bfd0c6] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    title="Thu nhỏ camera"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-[11px] font-mono-num font-bold text-[#e5dbff]">
+                    Zoom {Math.round(viewSettings.cameraZoom * 100)}%
+                  </span>
+                  <button
+                    onClick={() => adjustZoom(0.1)}
+                    className="px-2.5 py-1.5 text-[#bfd0c6] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    title="Phóng to camera"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setSettingsOpen((v) => !v);
+                      setUtilityMenuOpen(false);
+                    }}
+                    className={`pixel-btn min-h-[36px] p-1.5 flex items-center justify-center ${
+                      settingsOpen ? 'bg-[#3b2978] text-[#ffd43b]' : 'bg-[#1c2529] text-[#d0ebff]'
+                    }`}
+                    title="Cài đặt hiển thị"
+                  >
+                    <Settings className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setShowJoystick((v) => !v)}
+                    className={`pixel-btn min-h-[36px] p-1.5 flex items-center justify-center ${
+                      showJoystick ? 'bg-[#1c3229] text-[#69db7c]' : 'bg-[#1c2529] text-[#9cb09e]'
+                    }`}
+                    title="Cần gạt ảo"
+                  >
+                    <Gamepad2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={onToggleSound}
+                    className="pixel-btn min-h-[36px] p-1.5 bg-[#1c2529] text-white flex items-center justify-center"
+                    title={persistState.soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+                  >
+                    {persistState.soundEnabled ? (
+                      <Volume2 className="w-4 h-4" />
+                    ) : (
+                      <VolumeX className="w-4 h-4 text-[#ff8787]" />
+                    )}
+                  </button>
+                  <button
+                    onClick={onToggleFullscreen}
+                    className="pixel-btn min-h-[36px] p-1.5 bg-[#3b2978] text-white flex items-center justify-center"
+                    title="Toàn màn hình"
+                  >
+                    <Maximize2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Tactical Radar */}
             <div
@@ -2199,7 +2473,7 @@ export const GameView: React.FC<GameViewProps> = ({
           {/* [E] Dash */}
           <button
             onClick={() => {
-              if (sessionRef.current) triggerDash(sessionRef.current, persistRef.current, inputRef.current);
+              if (sessionRef.current) triggerDash(sessionRef.current, persistRef.current, inputRef.current, callbacksRef.current);
             }}
             disabled={hud.dashCd > 0}
             className={`relative overflow-hidden rounded-xl border px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[66px] sm:min-w-[76px] touch-manipulation select-none transition-all cursor-pointer active:scale-95 ${
@@ -2223,6 +2497,24 @@ export const GameView: React.FC<GameViewProps> = ({
               {hud.dashCd > 0 ? `${hud.dashCd.toFixed(1)}s` : 'SẴN SÀNG'}
             </span>
           </button>
+
+          {/* [V] Combo Finisher (shown when combo >= 15 and ready) */}
+          {hud.comboFinisherReady && (
+            <button
+              onClick={() => {
+                if (sessionRef.current) triggerComboFinisher(sessionRef.current, persistRef.current, callbacksRef.current);
+              }}
+              className="relative overflow-hidden rounded-xl border border-[#ffe066] px-2.5 sm:px-3 py-2 flex flex-col items-center min-w-[70px] bg-gradient-to-b from-[#ff922b] via-[#fa5252] to-[#a61e4d] text-white shadow-[0_0_20px_rgba(255,212,59,0.65)] animate-pulse cursor-pointer active:scale-95"
+              title="Combo Kết Liễu (Phím V)"
+            >
+              <div className="flex items-center gap-1 text-[11px] font-black">
+                <span className="tactical-kbd text-[10px] px-1 py-0 bg-black/30 text-[#ffe066] border-[#ffe066]/60">V</span>
+                <Flame className="w-3.5 h-3.5 text-[#ffe066]" />
+              </div>
+              <span className="text-[9.5px] sm:text-[10px] font-black mt-1">KẾT LIỄU</span>
+              <span className="font-mono-num text-[9.5px] font-bold text-[#ffe066] mt-0.5">x{hud.comboKills}</span>
+            </button>
+          )}
           </div>
         </div>
       )}
@@ -2230,6 +2522,25 @@ export const GameView: React.FC<GameViewProps> = ({
       {/* Full-Screen Blinding Flash during Phase 2 Ascension Transformation */}
       {hud?.phase2Transforming && (
         <div className="pointer-events-none fixed inset-0 z-40 bg-white/55 animate-pulse" />
+      )}
+
+      {/* Boss Phase 2 Dramatic Transition Banner */}
+      {hud?.bossPhase2Banner && (
+        <div
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none transition-opacity duration-200"
+          style={{ opacity: Math.min(1, hud.bossPhase2Banner.ratio * 2.2) }}
+        >
+          <div
+            className="px-6 py-2 rounded-lg border-2 bg-black/85 font-arcade text-sm sm:text-lg font-black tracking-widest uppercase shadow-2xl animate-pulse"
+            style={{
+              borderColor: hud.bossPhase2Banner.color,
+              color: hud.bossPhase2Banner.color,
+              boxShadow: `0 0 28px ${hud.bossPhase2Banner.color}80`,
+            }}
+          >
+            ⚠ {hud.bossPhase2Banner.text} ⚠
+          </div>
+        </div>
       )}
 
       {/* Sky Summons ([Z][X][C]), Ultra Special ([V]), Corpse Arms ([F][T]) & Instant Quick-Swap Slots (Guns / Vehicles / Heroes) */}
@@ -2285,6 +2596,34 @@ export const GameView: React.FC<GameViewProps> = ({
             >
               [V] 👑 {hud.ultraSpecialCd > 0 ? `${hud.ultraSpecialCd.toFixed(1)}s` : 'TUYỆT KỸ'}
             </button>
+            {hud.petStatus && (
+              <>
+                <button
+                  onClick={() => sessionRef.current && triggerPetActiveSkill(sessionRef.current, persistRef.current, callbacksRef.current)}
+                  disabled={!hud.petStatus.alive || hud.petStatus.skillCd > 0}
+                  className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer active:scale-95 ${
+                    !hud.petStatus.alive || hud.petStatus.skillCd > 0
+                      ? 'bg-black/45 border-white/10 text-[#868e96]'
+                      : 'bg-[#0b3954] border-[#74c0fc] text-[#e7f5ff]'
+                  }`}
+                  title={`${hud.petStatus.name} — ${hud.petStatus.skillName} [Y]`}
+                >
+                  [Y] 🐾 {!hud.petStatus.alive ? `${hud.petStatus.respawnTimer.toFixed(0)}s` : hud.petStatus.skillCd > 0 ? `${hud.petStatus.skillCd.toFixed(1)}s` : 'PET CHIÊU'}
+                </button>
+                <button
+                  onClick={() => {
+                    if (!sessionRef.current) return;
+                    const nextForm = cyclePetFormation(sessionRef.current, persistRef.current, callbacksRef.current);
+                    persistRef.current = { ...persistRef.current, petFormation: nextForm };
+                    onUpdateState((prev) => ({ ...prev, petFormation: nextForm }));
+                  }}
+                  className="px-2 py-1 rounded-lg border border-[#63e6be]/60 bg-[#0f2e2b] text-[#c3fae8] text-[10px] font-bold cursor-pointer active:scale-95"
+                  title="Đổi đội hình Pet theo nhân vật [U]"
+                >
+                  [U] {getPetFormationMeta(hud.petStatus.formation).icon} {getPetFormationMeta(hud.petStatus.formation).shortLabel}
+                </button>
+              </>
+            )}
             <button
               onClick={() =>
                 sessionRef.current &&
@@ -2507,6 +2846,26 @@ export const GameView: React.FC<GameViewProps> = ({
         </div>
       )}
 
+      {/* Boss Rush Gauntlet Banner */}
+      {hud?.bossRushBanner && (
+        <div
+          className="pointer-events-none fixed top-28 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-2xl border-2 border-[#ff8787] bg-gradient-to-r from-rose-950/95 via-amber-950/95 to-rose-950/95 text-[#ffe066] text-xs sm:text-sm font-black tracking-wide shadow-[0_0_28px_rgba(244,63,94,0.55)] whitespace-nowrap"
+          style={{ opacity: Math.min(1, hud.bossRushBanner.ratio * 2.5) }}
+        >
+          ⚔️ {hud.bossRushBanner.text}
+        </div>
+      )}
+
+      {/* Endless Tower Celebratory Floor Banner */}
+      {hud?.towerFloorBanner && (
+        <div
+          className="pointer-events-none fixed top-28 left-1/2 -translate-x-1/2 z-30 px-5 py-2.5 rounded-2xl border-2 border-[#fbbf24] bg-gradient-to-r from-fuchsia-950/95 via-amber-950/95 to-fuchsia-950/95 text-[#ffe066] text-xs sm:text-sm font-black tracking-wide shadow-[0_0_28px_rgba(217,70,239,0.55)] whitespace-nowrap"
+          style={{ opacity: Math.min(1, hud.towerFloorBanner.ratio * 2.5) }}
+        >
+          🗼 {hud.towerFloorBanner.text}
+        </div>
+      )}
+
       {/* Toast Notification */}
       {toastMsg && (
         <div className="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-30 hud-glass rounded-xl border border-[#ffd43b]/45 px-4 py-2 text-[#ffe066] text-xs sm:text-sm font-bold whitespace-nowrap shadow-2xl">
@@ -2712,22 +3071,177 @@ export const GameView: React.FC<GameViewProps> = ({
         />
       )}
 
+      {/* In-Battle Display & Camera Settings Modal */}
+      {settingsOpen && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-md vip-glass-card p-5 text-left flex flex-col gap-3.5 max-h-[88vh] overflow-y-auto custom-scroll">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Settings className="w-5 h-5 text-[#ffd43b]" />
+                <h3 className="font-arcade text-lg font-bold text-[#ffd43b]">CÀI ĐẶT HIỂN THỊ</h3>
+              </div>
+              <button
+                onClick={() => setSettingsOpen(false)}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                aria-label="Đóng cài đặt"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3 text-xs">
+              <div className="pixel-panel-soft p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#e5dbff]">Độ Zoom Camera</span>
+                  <span className="font-mono-num font-bold text-[#ffd43b]">{Math.round(viewSettings.cameraZoom * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={65}
+                  max={180}
+                  step={1}
+                  value={Math.round(viewSettings.cameraZoom * 100)}
+                  onChange={(e) => updateViewSettings({ cameraZoom: Number(e.target.value) / 100 })}
+                  className="w-full accent-[#ffd43b] cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] text-[#9cb09e] font-mono-num">
+                  <span>65% (Rộng)</span>
+                  <span>112% (Chuẩn)</span>
+                  <span>180% (Cận)</span>
+                </div>
+              </div>
+
+              <div className="pixel-panel-soft p-3 flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#d0ebff]">Kích thước Nhân vật</span>
+                  <span className="font-mono-num font-bold text-[#74c0fc]">{Math.round(viewSettings.heroScale * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={100}
+                  max={160}
+                  step={2}
+                  value={Math.round(viewSettings.heroScale * 100)}
+                  onChange={(e) => updateViewSettings({ heroScale: Number(e.target.value) / 100 })}
+                  className="w-full accent-[#74c0fc] cursor-pointer"
+                />
+              </div>
+
+              <div className="pixel-panel-soft p-3 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#e5dbff]">Độ đậm Sương mù động</span>
+                  <span className="font-mono-num font-bold text-[#d0bfff]">{Math.round(viewSettings.fogIntensity * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(viewSettings.fogIntensity * 100)}
+                  onChange={(e) => updateViewSettings({ fogIntensity: Number(e.target.value) / 100 })}
+                  className="w-full accent-[#b197fc] cursor-pointer"
+                  disabled={!viewSettings.dynamicFogEnabled}
+                />
+              </div>
+
+              <div className="pixel-panel-soft p-3 flex flex-col gap-2">
+                {(
+                  [
+                    ['showFps', 'Hiển thị bộ đo FPS'],
+                    ['dynamicFogEnabled', 'Hiệu ứng sương mù động'],
+                    ['skyCycleEnabled', 'Đổi màu bầu trời theo thời gian'],
+                    ['screenShakeEnabled', 'Rung màn hình khi nổ / chiêu'],
+                    ['showDamageNumbers', 'Hiện số sát thương bay'],
+                    ['showBossTelegraphs', 'Vùng cảnh báo chiêu Boss'],
+                  ] as Array<[keyof GameViewSettings, string]>
+                ).map(([key, label]) => {
+                  const active = Boolean(viewSettings[key]);
+                  return (
+                    <div key={key} className="flex items-center justify-between py-0.5">
+                      <span className="font-semibold text-[#e6fcf5]">{label}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.uiClick();
+                          updateViewSettings({ [key]: !active } as Partial<GameViewSettings>);
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#2b8a3e] border-[#69db7c]/70 text-white'
+                            : 'bg-[#1a221d] border-white/15 text-[#9cb09e]'
+                        }`}
+                      >
+                        {active ? 'BẬT' : 'TẮT'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.uiClick();
+                  updateViewSettings({ ...DEFAULT_GAME_VIEW_SETTINGS });
+                }}
+                className="pixel-btn flex-1 py-2 bg-[#2e383c] text-white text-xs font-bold"
+              >
+                MẶC ĐỊNH
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="pixel-btn flex-1 py-2 bg-[#51cf66] text-[#111412] text-xs font-bold"
+              >
+                XONG
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Pause / Game Over Modal */}
       {endModal && hud && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-30 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg max-h-[90vh] vip-glass-card p-5 sm:p-6 text-center flex flex-col gap-4 my-auto">
+          <div className="w-full max-w-xl max-h-[90vh] vip-glass-card p-5 sm:p-6 text-center flex flex-col gap-3.5 my-auto overflow-y-auto custom-scroll">
             <div className="border-b border-white/10 pb-3">
               <div className="text-[11px] font-mono-num uppercase tracking-widest text-[#9cb09e]">
-                {endModal === 'paused' ? 'CHIẾN DỊCH ĐANG TẠM DỪNG' : 'BÁO CÁO CHIẾN TRƯỜNG'}
+                {endModal === 'paused'
+                  ? 'CHIẾN DỊCH ĐANG TẠM DỪNG'
+                  : hud.bossRushVictory
+                  ? 'PHÁ ĐẢO TOÀN BỘ 25 BOSS'
+                  : 'BÁO CÁO CHIẾN TRƯỜNG'}
               </div>
-              <h2 className="font-arcade text-2xl sm:text-3xl text-[#ffd43b] font-bold mt-0.5">
-                {endModal === 'paused' ? 'TẠM DỪNG' : 'KẾT THÚC TRẬN ĐẤU'}
+              <h2
+                className={`font-arcade text-2xl sm:text-3xl font-bold mt-0.5 ${
+                  hud.bossRushVictory ? 'text-[#51cf66]' : 'text-[#ffd43b]'
+                }`}
+              >
+                {endModal === 'paused'
+                  ? 'TẠM DỪNG'
+                  : hud.bossRushVictory
+                  ? '🏆 CHIẾN THẮNG BOSS RUSH!'
+                  : 'KẾT THÚC TRẬN ĐẤU'}
               </h2>
+              {hud.bossRushVictory && (
+                <div className="mt-1.5 inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-950/70 border border-emerald-400/50 text-xs font-bold text-emerald-200">
+                  <span>⏱ Thời gian hoàn thành: {formatTimer(hud.elapsed)}</span>
+                  {(persistState.bestBossRushTimeSec || 0) > 0 && (
+                    <span className="text-[#ffd43b]">
+                      · Kỷ lục: {formatTimer(persistState.bestBossRushTimeSec || 0)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 text-left font-mono-num shrink-0">
               <div className="vip-stat-tile p-2.5">
-                <div className="text-[10px] text-[#9cb09e]">Thời gian sống sót</div>
+                <div className="text-[10px] text-[#9cb09e]">
+                  {hud.bossRushVictory ? 'Thời gian phá đảo' : 'Thời gian sống sót'}
+                </div>
                 <div className="text-sm sm:text-base font-bold text-white">{formatTimer(hud.elapsed)}</div>
               </div>
               <div className="vip-stat-tile p-2.5">
@@ -2758,6 +3272,37 @@ export const GameView: React.FC<GameViewProps> = ({
                   +{hud.runArmorFragments} Mảnh · +{hud.lootedArmorsCount} Giáp
                 </div>
               </div>
+              <div className="vip-stat-tile p-2.5">
+                <div className="text-[10px] text-[#9cb09e]">Né Hoàn Hảo / Chế độ</div>
+                <div className="text-sm font-bold text-[#66d9e8]">
+                  {hud.perfectDodgeCount || 0} lần ·{' '}
+                  {hud.gameMode === 'boss_rush'
+                    ? `Boss Rush (${hud.bossRushIndex || 0}/${hud.bossRushTotal || 25})`
+                    : hud.gameMode === 'endless_tower'
+                    ? `Tháp T${Math.max(1, hud.towerFloor || 1)}`
+                    : 'Sinh Tồn'}
+                </div>
+              </div>
+              {hud.gameMode === 'boss_rush' && (
+                <div className="col-span-2 pixel-panel-soft p-2.5 flex items-center justify-between border border-rose-400/45 bg-rose-950/35">
+                  <span className="text-xs text-rose-200 font-bold">
+                    Tiến độ Boss Rush: {hud.bossRushIndex || 0}/{hud.bossRushTotal || 25} Boss
+                  </span>
+                  <span className="text-sm font-black text-amber-300">
+                    +{(hud.runDarkSteel || 0).toLocaleString()} ĐÁ HẮC THIẾT
+                  </span>
+                </div>
+              )}
+              {hud.gameMode === 'endless_tower' && (
+                <div className="col-span-2 pixel-panel-soft p-2.5 flex items-center justify-between border border-fuchsia-400/40 bg-fuchsia-950/35">
+                  <span className="text-xs text-fuchsia-200 font-bold">
+                    Tháp Vô Tận · Tầng {Math.max(1, hud.towerFloor || 1)}
+                  </span>
+                  <span className="text-sm font-black text-fuchsia-300">
+                    +{(hud.runDarkSteel || 0).toLocaleString()} ĐÁ HẮC THIẾT
+                  </span>
+                </div>
+              )}
               {persistState.selectedHeroId === 'abyss_sovereign' && (
                 <div className="col-span-2 pixel-panel-soft p-2.5 flex items-center justify-between">
                   <span className="text-xs text-[#9cb09e]">Đầu lâu thu thập:</span>
@@ -2765,6 +3310,66 @@ export const GameView: React.FC<GameViewProps> = ({
                 </div>
               )}
             </div>
+
+            {hud.dpsBreakdown && hud.dpsBreakdown.length > 0 && (() => {
+              const totalDmgAll = hud.dpsBreakdown.reduce((acc, row) => acc + row.totalDmg, 0);
+              const durSec = Math.max(1, hud.elapsed);
+              const overallDps = Math.round(totalDmgAll / durSec);
+              const catLabel: Record<string, string> = {
+                weapon: 'Vũ khí',
+                skill: 'Kỹ năng',
+                pet: 'Pet',
+                vehicle: 'Xe',
+                other: 'Khác',
+              };
+              return (
+                <div className="pixel-panel-soft p-3 text-left flex flex-col gap-2 min-h-0">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#ffd43b]">
+                      <BarChart3 className="w-3.5 h-3.5" />
+                      <span>THỐNG KÊ SÁT THƯƠNG (DPS BREAKDOWN)</span>
+                    </div>
+                    <div className="text-[10px] font-mono-num text-[#d0ebff]">
+                      {overallDps.toLocaleString()} DPS · {hud.skyPhaseLabel || 'Bình Minh'}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[10px] font-mono-num text-[#9cb09e]">
+                    <span>Tổng sát thương: <b className="text-white">{totalDmgAll.toLocaleString()}</b></span>
+                    <span>Nguồn: <b className="text-[#ffd43b]">{hud.dpsBreakdown.length}</b></span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 max-h-[24vh] overflow-y-auto custom-scroll pr-1">
+                    {hud.dpsBreakdown.map((row) => {
+                      const pct = totalDmgAll > 0 ? (row.totalDmg / totalDmgAll) * 100 : 0;
+                      const rowDps = Math.round(row.totalDmg / durSec);
+                      return (
+                        <div key={row.key} className="flex flex-col gap-0.5 bg-black/30 rounded-lg px-2 py-1.5 border border-white/5">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: row.color }} />
+                              <span className="font-bold text-white truncate">{row.label}</span>
+                              <span className="text-[9px] text-[#9cb09e] shrink-0">[{catLabel[row.category] || 'Khác'}]</span>
+                            </div>
+                            <span className="font-mono-num text-[10px] font-bold text-[#ffd43b] shrink-0">
+                              {pct.toFixed(1)}%
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{ width: `${Math.min(100, Math.max(2, pct))}%`, backgroundColor: row.color }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[9.5px] font-mono-num text-[#bfd0c6]">
+                            <span>{row.totalDmg.toLocaleString()} DMG · {rowDps.toLocaleString()}/s</span>
+                            <span>{row.hits} hit · Max {row.maxHit.toLocaleString()}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {hud.activeSkills.length > 0 && (
               <div className="pixel-panel-soft p-3 text-left flex flex-col min-h-0 overflow-hidden">
@@ -2948,6 +3553,22 @@ export const GameView: React.FC<GameViewProps> = ({
                     {showJoystick ? 'ĐANG BẬT' : 'ĐANG TẮT'}
                   </button>
                 </div>
+                <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                  <span className="text-xs font-bold text-[#d0ebff] flex items-center gap-1.5">
+                    <Settings className="w-3.5 h-3.5 text-[#ffd43b]" />
+                    <span>Zoom camera ({Math.round(viewSettings.cameraZoom * 100)}%) & Hiển thị</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setSettingsOpen(true);
+                    }}
+                    className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#3b2978] border border-[#b197fc]/60 text-white cursor-pointer hover:bg-[#4c3599]"
+                  >
+                    MỞ CÀI ĐẶT
+                  </button>
+                </div>
               </div>
             )}
 
@@ -2963,7 +3584,8 @@ export const GameView: React.FC<GameViewProps> = ({
               )}
               <button
                 onClick={() => {
-                  if (endModal === 'paused' && sessionRef.current) {
+                  if (endModal === 'paused' && sessionRef.current && !recordedRunRef.current) {
+                    recordedRunRef.current = true;
                     onFinishRun(
                       sessionRef.current.runCoins,
                       sessionRef.current.elapsed,
@@ -2974,7 +3596,9 @@ export const GameView: React.FC<GameViewProps> = ({
                       sessionRef.current.runDiamonds,
                       sessionRef.current.runGachaKeys,
                       sessionRef.current.defeatedBosses,
-                      sessionRef.current.lootedVehiclePlates
+                      sessionRef.current.lootedVehiclePlates,
+                      buildRunSummary(sessionRef.current),
+                      sessionRef.current.runDarkSteel || 0
                     );
                   }
                   initSession();
@@ -2987,6 +3611,8 @@ export const GameView: React.FC<GameViewProps> = ({
               <button
                 onClick={() => {
                   const sess = sessionRef.current;
+                  const summary = sess && !recordedRunRef.current ? buildRunSummary(sess) : undefined;
+                  if (sess && summary) recordedRunRef.current = true;
                   onExitLobby(
                     endModal === 'paused' && sess ? sess.runCoins : 0,
                     sess ? sess.elapsed : 0,
@@ -2997,7 +3623,9 @@ export const GameView: React.FC<GameViewProps> = ({
                     endModal === 'paused' && sess ? sess.runDiamonds : 0,
                     endModal === 'paused' && sess ? sess.runGachaKeys : 0,
                     endModal === 'paused' && sess ? sess.defeatedBosses : undefined,
-                    endModal === 'paused' && sess ? sess.lootedVehiclePlates : []
+                    endModal === 'paused' && sess ? sess.lootedVehiclePlates : [],
+                    summary,
+                    endModal === 'paused' && sess ? sess.runDarkSteel || 0 : 0
                   );
                 }}
                 className="pixel-btn min-h-[44px] flex-1 py-2.5 px-4 bg-[#2e383c] text-white font-bold text-sm"

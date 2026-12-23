@@ -6,6 +6,7 @@ import {
   DARK_SMOKE_COLORS,
   DEFAULT_PERSISTENT_STATE,
   DIFFICULTIES,
+  DEFAULT_PET_UPGRADES,
   getBiomeById,
   getBossArmorById,
   getDifficultyById,
@@ -18,11 +19,14 @@ import {
   getHeroComputedStats,
   getHeroSkinById,
   getPetById,
+  getPetComputedStats,
+  getPetLevelUpgradeCost,
   getVehicleAuxGunById,
   getVehicleById,
   GUNS,
   HERO_STAR_EVOLUTIONS,
   HEROES,
+  PET_MAX_LEVEL,
   PETS,
   SHIELDS,
   SKILL_POOL,
@@ -35,12 +39,18 @@ import {
 } from '../data/gameData';
 import { countClaimableDailyQuests } from '../data/dailyQuestsData';
 import {
+  countClaimableAchievements,
+  countClaimableTowerMilestones,
+  getTitleById,
+} from '../data/progressionData';
+import {
   BiomeId,
   BossVariant,
   DifficultyId,
   EnemyArchetype,
   ExhaustSmokeColorId,
   FacingDir,
+  GameMode,
   GunId,
   HeroId,
   PersistentState,
@@ -54,8 +64,9 @@ import { CodexModal } from './CodexModal';
 import { DailyQuestsModal } from './DailyQuestsModal';
 import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
+import { LeaderboardModal } from './LeaderboardModal';
 import { MossyChestModal } from './MossyChestModal';
-import { PetModal } from './PetModal';
+import { PetModal, PetPreviewCanvas } from './PetModal';
 import { ShopModal, ShopMode } from './ShopModal';
 import { BiomePreviewCanvas, EnemyPreviewCanvas, HeroPreviewCanvas, LoadoutComboPreview, SkillSimulatorCanvas } from './SpritePreview';
 
@@ -93,6 +104,9 @@ interface LobbyProps {
   state: PersistentState;
   onUpdateState: (updater: (prev: PersistentState) => PersistentState) => void;
   onStartGame: () => void;
+  gameMode?: GameMode;
+  onChangeGameMode?: (mode: GameMode) => void;
+  currentUid?: string | null;
   onToggleFullscreen: () => void;
   accountUser?: {
     displayName: string;
@@ -123,6 +137,9 @@ export const Lobby: React.FC<LobbyProps> = ({
   state,
   onUpdateState,
   onStartGame,
+  gameMode = 'survival',
+  onChangeGameMode,
+  currentUid = null,
   onToggleFullscreen,
   accountUser,
   activeAccountSession = null,
@@ -141,6 +158,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [forgeOpen, setForgeOpen] = useState(false);
   const [gachaOpen, setGachaOpen] = useState(false);
   const [petOpen, setPetOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [darkShopOpen, setDarkShopOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
   const [bestiaryOpen, setBestiaryOpen] = useState(false);
@@ -158,23 +176,9 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [uiVol, setUiVol] = useState(() => Math.round(audioEngine.getUiVolume() * 100));
   const navScrollRef = useRef<HTMLElement | null>(null);
   const claimableQuests = countClaimableDailyQuests(state);
-  const totalKillsCount = state.totalKills || state.bestKills || 0;
-  const totalBossesCount = Object.values(state.defeatedBosses || {}).reduce((a, b) => a + b, 0);
-  const totalGachaCount = state.totalGachaPulls || 0;
-  const claimedAchievementsMap = state.claimedAchievements || {};
-  const claimableAchievementsCount = [
-    { id: 'kill_1', cur: totalKillsCount, target: 50 },
-    { id: 'kill_2', cur: totalKillsCount, target: 250 },
-    { id: 'kill_3', cur: totalKillsCount, target: 1000 },
-    { id: 'kill_4', cur: totalKillsCount, target: 5000 },
-    { id: 'boss_1', cur: totalBossesCount, target: 1 },
-    { id: 'boss_2', cur: totalBossesCount, target: 5 },
-    { id: 'boss_3', cur: totalBossesCount, target: 20 },
-    { id: 'boss_4', cur: totalBossesCount, target: 50 },
-    { id: 'gacha_1', cur: totalGachaCount, target: 3 },
-    { id: 'gacha_2', cur: totalGachaCount, target: 15 },
-    { id: 'gacha_3', cur: totalGachaCount, target: 50 },
-  ].filter((a) => a.cur >= a.target && !claimedAchievementsMap[a.id]).length;
+  const claimableAchievementsCount =
+    countClaimableAchievements(state) + countClaimableTowerMilestones(state);
+  const equippedTitle = getTitleById(state.equippedTitleId);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -286,7 +290,28 @@ export const Lobby: React.FC<LobbyProps> = ({
                 <span>{formatBestTime(state.bestTimeSec)}</span>
                 <span className="text-white/25">·</span>
                 <span>{state.bestKills.toLocaleString()} Hạ gục</span>
+                {(state.bestTowerFloor || 0) > 0 && (
+                  <>
+                    <span className="text-white/25">·</span>
+                    <span className="text-fuchsia-300 font-bold">T{state.bestTowerFloor}</span>
+                  </>
+                )}
+                {(state.bestBossRushTimeSec || 0) > 0 && (
+                  <>
+                    <span className="text-white/25">·</span>
+                    <span className="text-rose-300 font-bold">BR {formatBestTime(state.bestBossRushTimeSec || 0)}</span>
+                  </>
+                )}
               </div>
+            )}
+            {equippedTitle && (
+              <span
+                className={`hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold whitespace-nowrap ${equippedTitle.bgClass} ${equippedTitle.borderClass}`}
+                style={{ color: equippedTitle.color }}
+                title={equippedTitle.desc}
+              >
+                ✦ {equippedTitle.label}
+              </span>
             )}
           </div>
 
@@ -703,6 +728,18 @@ export const Lobby: React.FC<LobbyProps> = ({
               >
                 <Trophy className={`w-3.5 h-3.5 ${claimableAchievementsCount > 0 ? 'text-[#111412]' : 'text-[#ffd43b]'}`} />
                 <span>Vinh Quang{claimableAchievementsCount > 0 ? ` (${claimableAchievementsCount})` : ''}</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setLeaderboardOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-[#122638] hover:bg-[#19344c] border-[#22d3ee]/60 text-[#a5f3fc] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Bảng Xếp Hạng toàn cầu (DPS, Sinh Tồn, Leo Tháp) & Lịch Sử Trận Đấu"
+              >
+                <Trophy className="w-3.5 h-3.5 text-[#22d3ee]" />
+                <span>Xếp Hạng</span>
               </button>
 
               <button
@@ -1675,24 +1712,172 @@ export const Lobby: React.FC<LobbyProps> = ({
                       Lò Rèn &amp; Giáp
                     </button>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
-                    <span className="font-bold text-[#7dd3fc] truncate flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" />
-                      <span className="truncate">
-                        Pet: {getPetById(state.equippedPetId)?.name || 'Chưa mang pet'}
-                      </span>
-                    </span>
-                    <button
-                      onClick={() => {
-                        audioEngine.uiClick();
-                        setPetOpen(true);
-                      }}
-                      className="px-2.5 py-1 rounded-md bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                    >
-                      Trại Pet
-                    </button>
-                  </div>
+                  {(() => {
+                    const eqPet = getPetById(state.equippedPetId);
+                    if (!eqPet) {
+                      return (
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
+                          <span className="font-bold text-[#7dd3fc] truncate flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc] shrink-0" />
+                            <span className="truncate">Pet: Chưa mang pet đồng hành</span>
+                          </span>
+                          <button
+                            onClick={() => {
+                              audioEngine.uiClick();
+                              setPetOpen(true);
+                            }}
+                            className="px-2.5 py-1 rounded-md bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            Chọn / Mua Pet
+                          </button>
+                        </div>
+                      );
+                    }
+                    const pStats = getPetComputedStats(state, eqPet.id);
+                    const curLv = pStats.level || 1;
+                    const isMax = curLv >= PET_MAX_LEVEL;
+                    const lvCost = getPetLevelUpgradeCost(eqPet, curLv);
+                    const canUp = !isMax && state.coins >= lvCost.coins && (state.darkSteel || 0) >= lvCost.darkSteel;
+                    return (
+                      <div className="pt-2 border-t border-white/[0.07] space-y-2">
+                        <div className="flex items-center gap-2.5 bg-[#0b1b26] border border-[#38bdf8]/35 rounded-lg p-2">
+                          <div className="w-12 h-10 rounded bg-black/45 border border-white/10 shrink-0 overflow-hidden">
+                            <PetPreviewCanvas petId={eqPet.id} state={state} width={76} height={60} scale={1.55} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-bold text-xs text-white truncate">{eqPet.name}</span>
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-black font-mono-num bg-amber-500/25 text-amber-200 border border-amber-400/45">
+                                Lv.{curLv}/{PET_MAX_LEVEL}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-[#7dd3fc] truncate">
+                              ⚡ {eqPet.activeSkillName} ({pStats.activeSkillCooldown}s)
+                            </div>
+                            <div className="text-[9px] text-[#9eb2a7] font-mono-num">
+                              HP {pStats.maxHp} · ST {pStats.dmg} · {pStats.evolution.label}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            disabled={!canUp}
+                            onClick={() => {
+                              if (!canUp) return;
+                              audioEngine.upgrade();
+                              onUpdateState((prev) => {
+                                const prevUp = { ...DEFAULT_PET_UPGRADES, ...(prev.petUpgrades?.[eqPet.id] || {}) };
+                                return {
+                                  ...prev,
+                                  coins: prev.coins - lvCost.coins,
+                                  darkSteel: Math.max(0, (prev.darkSteel || 0) - lvCost.darkSteel),
+                                  petUpgrades: {
+                                    ...(prev.petUpgrades || {}),
+                                    [eqPet.id]: {
+                                      ...prevUp,
+                                      level: Math.min(PET_MAX_LEVEL, Math.max(1, Math.floor(prevUp.level || 1)) + 1),
+                                    },
+                                  },
+                                };
+                              });
+                            }}
+                            className={`flex-1 py-1.5 px-2 rounded-md text-[10px] font-black font-mono-num border transition cursor-pointer ${
+                              isMax
+                                ? 'bg-[#2b8a3e]/30 border-[#51cf66]/40 text-[#8ce99a] cursor-default'
+                                : canUp
+                                ? 'bg-gradient-to-r from-[#38bdf8] to-[#a855f7] text-white border-white/50 hover:brightness-110'
+                                : 'bg-white/5 border-white/10 text-[#7d8b95] cursor-not-allowed'
+                            }`}
+                          >
+                            {isMax
+                              ? 'PET CẤP MAX'
+                              : `NÂNG Lv.${curLv + 1} (${lvCost.coins.toLocaleString()} Xu${lvCost.darkSteel > 0 ? `+${lvCost.darkSteel}ĐHT` : ''})`}
+                          </button>
+                          <button
+                            onClick={() => {
+                              audioEngine.uiClick();
+                              setPetOpen(true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-md bg-[#0284c7] hover:bg-[#0369a1] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                          >
+                            Trại Pet
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
+              </div>
+            </div>
+
+            {/* Game Mode Selector: Sinh Tồn vs Boss Rush vs Tháp Vô Tận */}
+            <div className="pixel-panel-soft p-2.5 border border-white/15 bg-[#0c1317]/90">
+              <div className="flex items-center justify-between text-[11px] font-bold mb-1.5 gap-2">
+                <span className="text-[#a5f3fc]">CHẾ ĐỘ CHƠI</span>
+                <span
+                  className={
+                    gameMode === 'boss_rush'
+                      ? 'text-[#ff8787]'
+                      : gameMode === 'endless_tower'
+                      ? 'text-fuchsia-300'
+                      : 'text-[#69db7c]'
+                  }
+                >
+                  {gameMode === 'boss_rush'
+                    ? (state.bestBossRushTimeSec || 0) > 0
+                      ? `25 Boss · Kỷ lục: ${formatBestTime(state.bestBossRushTimeSec || 0)} (${state.bossRushClears || 0} lần)`
+                      : '25 Boss liên hoàn · Thưởng đặc biệt'
+                    : gameMode === 'endless_tower'
+                    ? `Kỷ lục: Tầng ${state.bestTowerFloor || 0} · Đá Hắc Thiết`
+                    : 'Sinh tồn theo màn'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onChangeGameMode?.('survival');
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                    gameMode === 'survival'
+                      ? 'bg-[#2b8a3e] border-[#8ce99a] text-white shadow'
+                      : 'bg-white/[0.04] border-white/10 text-[#b8c9bf] hover:border-white/30'
+                  }`}
+                >
+                  <Swords className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Sinh Tồn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onChangeGameMode?.('boss_rush');
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                    gameMode === 'boss_rush'
+                      ? 'bg-[#c92a2a] border-[#ffa8a8] text-white shadow'
+                      : 'bg-white/[0.04] border-white/10 text-[#b8c9bf] hover:border-white/30'
+                  }`}
+                >
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Boss Rush</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    onChangeGameMode?.('endless_tower');
+                  }}
+                  className={`py-2 px-1.5 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                    gameMode === 'endless_tower'
+                      ? 'bg-[#a21caf] border-[#f0abfc] text-white shadow-[0_0_12px_rgba(217,70,239,0.4)]'
+                      : 'bg-white/[0.04] border-white/10 text-[#e9d5ff] hover:border-fuchsia-400/50'
+                  }`}
+                >
+                  <Crown className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Tháp Vô Tận</span>
+                </button>
               </div>
             </div>
 
@@ -2257,6 +2442,12 @@ export const Lobby: React.FC<LobbyProps> = ({
           onClose={() => setPetOpen(false)}
         />
       )}
+
+      <LeaderboardModal
+        open={leaderboardOpen}
+        onClose={() => setLeaderboardOpen(false)}
+        currentUid={currentUid}
+      />
     </div>
   );
 };

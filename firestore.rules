@@ -98,6 +98,10 @@ service cloud.firestore {
         data.bestKills is number && data.bestKills >= 0 && data.bestKills <= 100000000 &&
         (!('totalKills' in data) || (data.totalKills is number && data.totalKills >= 0 && data.totalKills <= 1000000000)) &&
         (!('totalGachaPulls' in data) || (data.totalGachaPulls is number && data.totalGachaPulls >= 0 && data.totalGachaPulls <= 1000000000)) &&
+        (!('bestTowerFloor' in data) || (data.bestTowerFloor is number && data.bestTowerFloor >= 0 && data.bestTowerFloor <= 10000)) &&
+        (!('bestBossRushTimeSec' in data) || (data.bestBossRushTimeSec is number && data.bestBossRushTimeSec >= 0 && data.bestBossRushTimeSec <= 1000000)) &&
+        (!('bossRushClears' in data) || (data.bossRushClears is number && data.bossRushClears >= 0 && data.bossRushClears <= 100000)) &&
+        (!('totalPerfectDodges' in data) || (data.totalPerfectDodges is number && data.totalPerfectDodges >= 0 && data.totalPerfectDodges <= 1000000)) &&
         (!('attackPotions' in data) || (data.attackPotions is number && data.attackPotions >= 0 && data.attackPotions <= 1000000));
     }
 
@@ -113,7 +117,9 @@ service cloud.firestore {
         isConfigKey(data.selectedBiomeId, 30) &&
         (!('equippedWingId' in data) || isConfigKey(data.equippedWingId, 40)) &&
         (!('equippedPetId' in data) || isConfigKey(data.equippedPetId, 40)) &&
+        (!('petFormation' in data) || data.petFormation in ['orbit', 'vanguard', 'flank', 'guard']) &&
         (!('rememberLoadout' in data) || data.rememberLoadout is bool) &&
+        (!('equippedTitleId' in data) || (data.equippedTitleId is string && data.equippedTitleId.size() <= 40 && data.equippedTitleId.matches('^[a-zA-Z0-9_\\-]*$'))) &&
         (!('difficulty' in data) || data.difficulty in ['easy', 'normal', 'hard', 'super_hard']);
     }
 
@@ -162,6 +168,8 @@ service cloud.firestore {
           (!('claimed' in data.dailyQuests) || (data.dailyQuests.claimed is map && data.dailyQuests.claimed.size() <= 30))
         )) &&
         (!('claimedAchievements' in data) || (data.claimedAchievements is map && data.claimedAchievements.size() <= 60)) &&
+        (!('claimedTowerMilestones' in data) || (data.claimedTowerMilestones is map && data.claimedTowerMilestones.size() <= 30)) &&
+        (!('unlockedTitles' in data) || (data.unlockedTitles is map && data.unlockedTitles.size() <= 40)) &&
         (!('unlockedVehicleArmorPlates' in data) || (data.unlockedVehicleArmorPlates is map && data.unlockedVehicleArmorPlates.size() <= 15)) &&
         (!('equippedVehicleArmorPlates' in data) || (data.equippedVehicleArmorPlates is map && data.equippedVehicleArmorPlates.size() <= 15)) &&
         (!('vehicleArmorPlateLevels' in data) || (data.vehicleArmorPlateLevels is map && data.vehicleArmorPlateLevels.size() <= 15)) &&
@@ -225,7 +233,8 @@ service cloud.firestore {
           'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
           'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
           'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
-          'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petUpgrades', 'petLoadout',
+          'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petFormation', 'petUpgrades', 'petLoadout',
+          'bestTowerFloor', 'bestBossRushTimeSec', 'bossRushClears', 'totalPerfectDodges', 'claimedTowerMilestones', 'unlockedTitles', 'equippedTitleId',
           'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerId) &&
@@ -356,7 +365,8 @@ service cloud.firestore {
                 'unlockedVehicleArmorPlates', 'equippedVehicleArmorPlates', 'vehicleArmorPlateLevels',
                 'unlockedHeroArmorPieces', 'equippedHeroArmorPieces',
                 'attackPotions', 'unlockedWings', 'equippedWingId', 'unlockedHeroPhase2',
-                'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petUpgrades', 'petLoadout',
+                'rememberLoadout', 'heroLoadouts', 'unlockedPets', 'equippedPetId', 'petFormation', 'petUpgrades', 'petLoadout',
+                'bestTowerFloor', 'bestBossRushTimeSec', 'bossRushClears', 'totalPerfectDodges', 'claimedTowerMilestones', 'unlockedTitles', 'equippedTitleId',
                 'updatedAt'
               ])
             )
@@ -408,6 +418,90 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly(['buyerName', 'salePrice', 'handedUsername', 'note', 'updatedAt']);
       allow delete: if isValidId(saleId) && isAdmin();
+    }
+
+    function isValidRunStats(data) {
+      return isConfigKey(data.heroId, 40) &&
+        isConfigKey(data.biomeId, 30) &&
+        data.mode in ['survival', 'boss_rush', 'endless_tower'] &&
+        data.difficulty in ['easy', 'normal', 'hard', 'super_hard'] &&
+        data.wave is number && data.wave >= 1 && data.wave <= 10000 &&
+        data.elapsedSec is number && data.elapsedSec >= 0 && data.elapsedSec <= 1000000 &&
+        data.kills is number && data.kills >= 0 && data.kills <= 10000000 &&
+        data.bossKills is number && data.bossKills >= 0 && data.bossKills <= 100000 &&
+        data.totalDmg is number && data.totalDmg >= 0 && data.totalDmg <= 1000000000000 &&
+        data.overallDps is number && data.overallDps >= 0 && data.overallDps <= 1000000000 &&
+        data.topWeaponLabel is string && data.topWeaponLabel.size() >= 1 && data.topWeaponLabel.size() <= 80 &&
+        data.perfectDodges is number && data.perfectDodges >= 0 && data.perfectDodges <= 100000 &&
+        data.towerFloor is number && data.towerFloor >= 0 && data.towerFloor <= 10000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'entryId', 'ownerUid', 'displayName', 'heroId', 'biomeId', 'mode',
+          'difficulty', 'wave', 'elapsedSec', 'kills', 'bossKills',
+          'totalDmg', 'overallDps', 'topWeaponLabel', 'perfectDodges', 'towerFloor', 'titleLabel', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId', 'ownerUid', 'displayName', 'heroId', 'biomeId', 'mode',
+          'difficulty', 'wave', 'elapsedSec', 'kills', 'bossKills',
+          'totalDmg', 'overallDps', 'topWeaponLabel', 'perfectDodges', 'towerFloor', 'titleLabel', 'createdAt'
+        ]) &&
+        isValidId(data.entryId) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.titleLabel is string && data.titleLabel.size() <= 40 &&
+        isValidRunStats(data);
+    }
+
+    function isValidMatchHistoryEntry(data, expectedOwnerUid) {
+      return data is map &&
+        data.keys().hasAll([
+          'matchId', 'ownerUid', 'heroId', 'biomeId', 'mode',
+          'difficulty', 'wave', 'elapsedSec', 'kills', 'bossKills',
+          'totalDmg', 'overallDps', 'topWeaponLabel', 'perfectDodges', 'towerFloor', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'matchId', 'ownerUid', 'heroId', 'biomeId', 'mode',
+          'difficulty', 'wave', 'elapsedSec', 'kills', 'bossKills',
+          'totalDmg', 'overallDps', 'topWeaponLabel', 'perfectDodges', 'towerFloor', 'createdAt'
+        ]) &&
+        isValidId(data.matchId) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == expectedOwnerUid &&
+        isValidRunStats(data);
+    }
+
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isVerifiedUser() &&
+        isValidId(entryId) &&
+        isValidLeaderboardEntry(incoming()) &&
+        incoming().entryId == entryId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(entryId) && (isAdmin() || (isVerifiedUser() && existing().ownerUid == request.auth.uid));
+    }
+
+    match /users/{userId}/match_history/{matchId} {
+      allow get: if isValidId(userId) && isValidId(matchId) && (isAdmin() || (isVerifiedUser() && isOwner(userId) && (resource == null || existing().ownerUid == request.auth.uid)));
+      allow list: if isAdmin() || (isVerifiedUser() && isOwner(userId) && existing().ownerUid == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidId(matchId) &&
+        isOwner(userId) &&
+        isValidMatchHistoryEntry(incoming(), userId) &&
+        incoming().matchId == matchId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+      allow update, delete: if false;
     }
   }
 }

@@ -341,6 +341,7 @@ export interface GunConfig {
   desc: string;
   isNew?: boolean;
   heroRestricted?: HeroId;
+  biomeAffinity?: BiomeId;
   specialSkill: SpecialSkillInfo;
   activeSkill: SpecialSkillInfo;
 }
@@ -685,8 +686,16 @@ export interface PersistentState {
   heroLoadouts?: Record<string, HeroSavedLoadout>;
   unlockedPets?: Record<string, boolean>;
   equippedPetId?: PetId | 'none';
+  petFormation?: PetFormation;
   petUpgrades?: Record<string, PetUpgradeState>;
   petLoadout?: PetLoadoutState;
+  bestTowerFloor?: number;
+  bestBossRushTimeSec?: number;
+  bossRushClears?: number;
+  totalPerfectDodges?: number;
+  claimedTowerMilestones?: Record<string, boolean>;
+  unlockedTitles?: Record<string, boolean>;
+  equippedTitleId?: string;
 }
 
 export interface WingConfig {
@@ -836,6 +845,17 @@ export interface EnemyEntity {
   bossChainCastRemaining?: number;
   bossChainCastTimer?: number;
   bossShieldTimer?: number;
+  bossReflectShieldTimer?: number;
+  bossReflectCooldown?: number;
+  bossFogCooldown?: number;
+  bossLaserEnergy?: number;
+  bossChargeLaserTimer?: number;
+  bossChargeLaserMax?: number;
+  bossFireLaserTimer?: number;
+  bossFireLaserMax?: number;
+  bossLaserAngle?: number;
+  bossChargeOrbRadius?: number;
+  bossLaserHitTick?: number;
   bossHealTimer?: number;
   bossDashTimer?: number;
   bossDashVx?: number;
@@ -878,6 +898,8 @@ export interface EnemyEntity {
   poisonDps: number;
   stunTimer: number;
   slowTimer: number;
+  biomeFlavor?: BiomeId;
+  biomeTraitTimer?: number;
 }
 
 export interface ProjectileEntity {
@@ -924,6 +946,8 @@ export interface ProjectileEntity {
   color: string;
   glowColor?: string;
   starTier?: number;
+  sourceLabel?: string;
+  sourceCategory?: DamageStatEntry['category'];
   life: number;
   maxLife: number;
   pierce: number;
@@ -1482,6 +1506,42 @@ export interface GameSession {
   spawnEntrance?: SpawnEntranceState | null;
   groundCraters?: GroundCrater[];
   pet?: PetRuntime | null;
+  destructibles?: DestructibleProp[];
+  destructibleTimer?: number;
+  destructibleNextId?: number;
+  bossTelegraphs?: BossTelegraphZone[];
+  bossTelegraphNextId?: number;
+  bossPhase2Banner?: { text: string; color: string; timer: number; maxTimer: number } | null;
+  bossTelegraphSfxCd?: number;
+  weatherFlashAlpha?: number;
+  damageStats?: Record<string, DamageStatEntry>;
+  activeDamageSource?: {
+    key: string;
+    label: string;
+    category: DamageStatEntry['category'];
+    color: string;
+  } | null;
+  bossFogTimer?: number;
+  bossFogMaxTimer?: number;
+  gameMode?: GameMode;
+  hitstopTimer?: number;
+  impactFlashAlpha?: number;
+  impactFlashColor?: string;
+  perfectDodgeCd?: number;
+  perfectDodgeCount?: number;
+  comboFinisherCd?: number;
+  comboFinisherReady?: boolean;
+  runDarkSteel?: number;
+  towerFloor?: number;
+  towerKillsOnFloor?: number;
+  towerKillsNeeded?: number;
+  towerBossSpawned?: boolean;
+  towerFloorBanner?: { text: string; timer: number; maxTimer: number } | null;
+  bossRushIndex?: number;
+  bossRushTotal?: number;
+  bossRushNextTimer?: number;
+  bossRushVictory?: boolean;
+  bossRushBanner?: { text: string; timer: number; maxTimer: number } | null;
 }
 
 export interface RadarBlip {
@@ -1635,6 +1695,66 @@ export interface HudSnapshot {
   attackPotions: number;
   attackPotionCd: number;
   activeWingId?: string;
+  petStatus?: {
+    petId: PetId;
+    name: string;
+    level?: number;
+    tierLabel?: string;
+    hp: number;
+    maxHp: number;
+    alive: boolean;
+    respawnTimer: number;
+    formation: PetFormation;
+    skillName: string;
+    skillCd: number;
+    skillMaxCd: number;
+    glowColor: string;
+  } | null;
+  bossPhase2Banner?: {
+    text: string;
+    color: string;
+    ratio: number;
+  } | null;
+  dpsBreakdown?: DamageStatEntry[];
+  skyPhaseLabel?: string;
+  bossFogActive?: boolean;
+  gameMode?: GameMode;
+  perfectDodgeCount?: number;
+  comboFinisherReady?: boolean;
+  comboFinisherCd?: number;
+  runDarkSteel?: number;
+  towerFloor?: number;
+  towerKillsOnFloor?: number;
+  towerKillsNeeded?: number;
+  towerFloorBanner?: { text: string; ratio: number } | null;
+  bossRushIndex?: number;
+  bossRushTotal?: number;
+  bossRushNextTimer?: number;
+  bossRushVictory?: boolean;
+  bossRushBanner?: { text: string; ratio: number } | null;
+}
+
+export interface DamageStatEntry {
+  key: string;
+  label: string;
+  category: 'weapon' | 'skill' | 'pet' | 'vehicle' | 'other';
+  totalDmg: number;
+  hits: number;
+  crits: number;
+  maxHit: number;
+  color: string;
+}
+
+export interface GameViewSettings {
+  cameraZoom: number;
+  heroScale: number;
+  showFps: boolean;
+  dynamicFogEnabled: boolean;
+  fogIntensity: number;
+  skyCycleEnabled: boolean;
+  screenShakeEnabled: boolean;
+  showDamageNumbers: boolean;
+  showBossTelegraphs: boolean;
 }
 
 export type SkullCommandMode = 'cursor' | 'guard' | 'hunt';
@@ -1664,6 +1784,16 @@ export type PetId =
   | 'frost_wisp'
   | 'solar_phoenix';
 
+export type PetFormation = 'orbit' | 'vanguard' | 'flank' | 'guard';
+
+export type PetActiveSkillKind =
+  | 'rocket_volley'
+  | 'armor_bastion'
+  | 'abyss_vortex'
+  | 'emp_sweep'
+  | 'frost_nova'
+  | 'solar_flare';
+
 export interface PetConfig {
   id: PetId;
   name: string;
@@ -1681,9 +1811,14 @@ export interface PetConfig {
   trimColor: string;
   glowColor: string;
   desc: string;
+  activeSkillName: string;
+  activeSkillKind: PetActiveSkillKind;
+  activeSkillCooldown: number;
+  activeSkillDesc: string;
 }
 
 export interface PetUpgradeState {
+  level?: number;
   rangeLv: number;
   speedLv: number;
   dmgLv: number;
@@ -1741,6 +1876,39 @@ export interface PetRuntime {
   attTick: number;
   hitFlash: number;
   shieldFlash: number;
+  activeSkillCd: number;
+  activeSkillMaxCd: number;
+  activeSkillTimer: number;
+  formation: PetFormation;
+}
+
+export interface DestructibleProp {
+  id: number;
+  kind: 'crate' | 'barrel' | 'crystal' | 'treasure_chest';
+  x: number;
+  y: number;
+  radius: number;
+  hp: number;
+  maxHp: number;
+  biomeId: BiomeId;
+  hitFlash: number;
+  rewardTier: 1 | 2 | 3;
+  phase: number;
+}
+
+export interface BossTelegraphZone {
+  id: number;
+  kind: 'circle' | 'line' | 'ring';
+  x: number;
+  y: number;
+  angle: number;
+  radius: number;
+  length: number;
+  width: number;
+  timer: number;
+  maxTimer: number;
+  color: string;
+  label?: string;
 }
 
 export interface SpawnEntranceState {
@@ -1768,4 +1936,37 @@ export interface GroundCrater {
   life: number;
   maxLife: number;
 }
+
+export type GameMode = 'survival' | 'boss_rush' | 'endless_tower';
+
+export interface RunMatchSummary {
+  heroId: HeroId;
+  biomeId: BiomeId;
+  mode: GameMode;
+  difficulty: DifficultyId;
+  wave: number;
+  elapsedSec: number;
+  kills: number;
+  bossKills: number;
+  totalDmg: number;
+  overallDps: number;
+  topWeaponLabel: string;
+  perfectDodges: number;
+  towerFloor: number;
+  titleLabel?: string;
+  createdAtMs: number;
+}
+
+export interface LeaderboardEntry extends RunMatchSummary {
+  id: string;
+  ownerUid: string;
+  displayName: string;
+  titleLabel?: string;
+}
+
+export interface MatchHistoryEntry extends RunMatchSummary {
+  id: string;
+  ownerUid?: string;
+}
+
 

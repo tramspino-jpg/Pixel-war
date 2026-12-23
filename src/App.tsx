@@ -6,14 +6,16 @@ import { IntroComicModal } from './components/IntroComicModal';
 import { Lobby } from './components/Lobby';
 import { bumpDailyQuestMetric } from './data/dailyQuestsData';
 import { savePersistentState, syncCurrentHeroLoadout, WIZARD_LOCK_FIX_KEY } from './data/gameData';
+import { getTitleById } from './data/progressionData';
 import {
   formatGoogleAuthError,
+  recordMatchAndLeaderboard,
   saveCustomAccountToCloud,
   savePlayerCloudState,
   signInWithGoogle,
   signOutAccount,
 } from './firebase';
-import { BossArmorId, PersistentState, VehicleArmorPlateSlot } from './types/game';
+import { BossArmorId, GameMode, PersistentState, RunMatchSummary, VehicleArmorPlateSlot } from './types/game';
 import {
   ActiveSessionAccountRef,
   getLocalCustomAccountsMap,
@@ -58,6 +60,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
     return initialCloudState;
   });
   const [screen, setScreen] = useState<'lobby' | 'game'>('lobby');
+  const [gameMode, setGameMode] = useState<GameMode>('survival');
   const [syncingCloud, setSyncingCloud] = useState(false);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false);
@@ -302,7 +305,11 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       runDiamonds = 0,
       runGachaKeys = 0,
       runDefeatedBosses?: Record<string, number>,
-      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = [],
+      runDarkSteel = 0,
+      towerFloorReached = 0,
+      perfectDodgesDelta = 0,
+      bossRushCleared = false
     ) => {
       updatePersistState((prev) => {
         const nextArmors = { ...prev.unlockedArmors };
@@ -338,6 +345,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           coins: prev.coins + runCoins,
           diamonds: (prev.diamonds || 0) + runDiamonds,
           gachaKeys: (prev.gachaKeys || 0) + runGachaKeys,
+          darkSteel: (prev.darkSteel || 0) + Math.max(0, Math.floor(runDarkSteel)),
           skulls: prev.skulls + runSkulls,
           armorFragments: (prev.armorFragments || 0) + runArmorFragments,
           unlockedArmors: nextArmors,
@@ -345,6 +353,14 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           equippedVehicleArmorPlates: nextEquippedPlates,
           defeatedBosses: nextDefeatedBosses,
           totalKills: (prev.totalKills || 0) + Math.max(0, Math.floor(kills)),
+          totalPerfectDodges: (prev.totalPerfectDodges || 0) + Math.max(0, Math.floor(perfectDodgesDelta)),
+          bestTowerFloor: Math.max(prev.bestTowerFloor || 0, Math.max(0, Math.floor(towerFloorReached))),
+          bestBossRushTimeSec: bossRushCleared
+            ? (prev.bestBossRushTimeSec || 0) > 0
+              ? Math.min(prev.bestBossRushTimeSec || 0, Math.max(1, Math.floor(elapsedSec)))
+              : Math.max(1, Math.floor(elapsedSec))
+            : prev.bestBossRushTimeSec || 0,
+          bossRushClears: (prev.bossRushClears || 0) + (bossRushCleared ? 1 : 0),
           bestTimeSec: Math.max(prev.bestTimeSec, Math.floor(elapsedSec)),
           bestKills: Math.max(prev.bestKills, kills),
           dailyQuests: bumpDailyQuestMetric(prev, {
@@ -369,7 +385,10 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       runDiamonds = 0,
       runGachaKeys = 0,
       runDefeatedBosses?: Record<string, number>,
-      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = [],
+      runSummary?: Omit<RunMatchSummary, 'createdAtMs'>,
+      runDarkSteel = 0,
+      bossRushCleared = false
     ) => {
       applyRunRewards(
         runCoins,
@@ -381,10 +400,21 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
         runDiamonds,
         runGachaKeys,
         runDefeatedBosses,
-        lootedVehiclePlates
+        lootedVehiclePlates,
+        runDarkSteel,
+        runSummary?.towerFloor || 0,
+        runSummary?.perfectDodges || 0,
+        bossRushCleared
       );
+      if (runSummary) {
+        const equippedLabel = getTitleById(latestStateRef.current.equippedTitleId)?.label || '';
+        void recordMatchAndLeaderboard(
+          { ...runSummary, titleLabel: runSummary.titleLabel || equippedLabel },
+          user?.displayName || accountSession.displayName
+        );
+      }
     },
-    [applyRunRewards]
+    [applyRunRewards, user, accountSession.displayName]
   );
 
   const handleExitLobby = useCallback(
@@ -398,18 +428,23 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       runDiamonds = 0,
       runGachaKeys = 0,
       runDefeatedBosses?: Record<string, number>,
-      lootedVehiclePlates: VehicleArmorPlateSlot[] = []
+      lootedVehiclePlates: VehicleArmorPlateSlot[] = [],
+      runSummary?: Omit<RunMatchSummary, 'createdAtMs'>,
+      runDarkSteel = 0
     ) => {
       if (
         runCoins > 0 ||
         runDiamonds > 0 ||
         runGachaKeys > 0 ||
+        runDarkSteel > 0 ||
         runSkulls > 0 ||
         runArmorFragments > 0 ||
         lootedArmors.length > 0 ||
         lootedVehiclePlates.length > 0 ||
         elapsedSec > 0 ||
         kills > 0 ||
+        (runSummary?.towerFloor || 0) > 0 ||
+        (runSummary?.perfectDodges || 0) > 0 ||
         (runDefeatedBosses && Object.keys(runDefeatedBosses).length > 0)
       ) {
         applyRunRewards(
@@ -422,12 +457,22 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           runDiamonds,
           runGachaKeys,
           runDefeatedBosses,
-          lootedVehiclePlates
+          lootedVehiclePlates,
+          runDarkSteel,
+          runSummary?.towerFloor || 0,
+          runSummary?.perfectDodges || 0
+        );
+      }
+      if (runSummary) {
+        const equippedLabel = getTitleById(latestStateRef.current.equippedTitleId)?.label || '';
+        void recordMatchAndLeaderboard(
+          { ...runSummary, titleLabel: runSummary.titleLabel || equippedLabel },
+          user?.displayName || accountSession.displayName
         );
       }
       setScreen('lobby');
     },
-    [applyRunRewards]
+    [applyRunRewards, user, accountSession.displayName]
   );
 
   const handleToggleSound = useCallback(() => {
@@ -470,6 +515,9 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
           state={persistState}
           onUpdateState={(u) => updatePersistState(u, false)}
           onStartGame={() => setScreen('game')}
+          gameMode={gameMode}
+          onChangeGameMode={setGameMode}
+          currentUid={user?.uid || null}
           onToggleFullscreen={handleToggleFullscreen}
           accountUser={
             user
@@ -494,6 +542,7 @@ const AuthenticatedApp: React.FC<AuthenticatedAppProps> = ({
       ) : (
         <GameView
           persistState={persistState}
+          gameMode={gameMode}
           onUpdateState={(u) => updatePersistState(u, false)}
           onFinishRun={handleFinishRun}
           onExitLobby={handleExitLobby}

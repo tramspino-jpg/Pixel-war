@@ -39,6 +39,7 @@ import {
   WingConfig,
   PetId,
   PetConfig,
+  PetFormation,
   PetUpgradeState,
   PetLoadoutState,
   HeroSavedLoadout,
@@ -4313,6 +4314,61 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { K: '#090204', d: '#1c0408', D: '#36070f', M: '#de122b', m: '#80091a', R: '#ff0d29', H: '#ff4259', r: '#47030d', v: '#ab0c21', Y: '#cc1027', W: '#ff2943' },
     desc: 'Hình thái tối thượng thuần đen bóng tối và đỏ máu của Chúa Tể Hắc Ám!',
   },
+  // Exclusive Endless Tower Milestone Skins (dropWeight: 0 -> cannot drop from Gacha)
+  {
+    id: 'warrior_tower_sentinel',
+    heroId: 'warrior',
+    name: 'Canh Tháp Hắc Thiết',
+    title: 'Độc Quyền Tháp Vô Tận · Tầng 5',
+    rarityLabel: 'ĐỘC QUYỀN THÁP',
+    badgeColor: '#fbbf24',
+    dropWeight: 0,
+    motif: 'cyber',
+    capeColor: '#1e293b',
+    capeDarkColor: '#0f172a',
+    auraColor: '#fbbf24',
+    wingColor: '#f59e0b',
+    trimColor: '#fef08a',
+    eyeColor: '#38bdf8',
+    paletteOverrides: { M: '#334155', m: '#1e293b', R: '#fbbf24', H: '#fef08a', Y: '#38bdf8', D: '#090d16' },
+    desc: 'Trang phục độc quyền trao cho người chinh phục Tầng 5 Tháp Vô Tận.',
+  },
+  {
+    id: 'paladin_tower_monarch',
+    heroId: 'paladin',
+    name: 'Quân Vương Tháp Vô Tận',
+    title: 'Độc Quyền Tháp Vô Tận · Tầng 12',
+    rarityLabel: 'ĐỘC QUYỀN THÁP',
+    badgeColor: '#f59e0b',
+    dropWeight: 0,
+    motif: 'divine',
+    capeColor: '#b45309',
+    capeDarkColor: '#451a03',
+    auraColor: '#fde047',
+    wingColor: '#fbbf24',
+    trimColor: '#ffffff',
+    eyeColor: '#ffffff',
+    paletteOverrides: { M: '#f59e0b', m: '#92400e', R: '#fef08a', H: '#ffffff', Y: '#fde047', D: '#291505' },
+    desc: 'Trang phục hoàng gia độc quyền khi vượt qua Tầng 12 Tháp Vô Tận.',
+  },
+  {
+    id: 'abyss_tower_sovereign',
+    heroId: 'abyss_sovereign',
+    name: 'Đỉnh Tháp Hư Không',
+    title: 'Độc Quyền Tháp Vô Tận · Tầng 20',
+    rarityLabel: 'TỐI THƯỢNG THÁP',
+    badgeColor: '#e879f9',
+    dropWeight: 0,
+    motif: 'cosmic',
+    capeColor: '#581c87',
+    capeDarkColor: '#1e1b4b',
+    auraColor: '#e879f9',
+    wingColor: '#a855f7',
+    trimColor: '#f0abfc',
+    eyeColor: '#38bdf8',
+    paletteOverrides: { K: '#090312', d: '#1e1033', D: '#3b0764', M: '#c026d3', m: '#701a75', R: '#e879f9', H: '#f5d0fe', r: '#4a044e', v: '#9333ea', Y: '#38bdf8', W: '#ffffff' },
+    desc: 'Hình thái tinh vân hư không tối thượng chỉ dành cho Chúa Tể vượt Tầng 20 Tháp Vô Tận.',
+  },
 ];
 
 interface SkinSkillMetaEntry {
@@ -4682,6 +4738,30 @@ const SKIN_SKILL_CUSTOM_META: Record<string, SkinSkillMetaEntry> = {
     passiveSummary: 'Mỗi 2.5s phóng 6 tinh cầu hỗn mang truy kích Boss.',
     cooldownSec: 7.5,
     dmgMult: 16.5,
+  },
+  warrior_tower_sentinel: {
+    name: 'Pháo Đài Hắc Thiết',
+    passiveName: 'Mảnh Tháp Vô Tận',
+    activeSummary: 'Phóng 14 mũi giáo hắc thiết xuyên giáp & tăng tốc 3s (x7.4 ST).',
+    passiveSummary: 'Mỗi 3.1s phóng 4 tia thép hoàng kim.',
+    cooldownSec: 8.6,
+    dmgMult: 7.4,
+  },
+  paladin_tower_monarch: {
+    name: 'Ánh Sáng Đỉnh Tháp',
+    passiveName: 'Vương Miện Thánh Quang',
+    activeSummary: 'Giáng 12 cột thánh quang hoàng kim & hồi +22% HP (x9.8 ST).',
+    passiveSummary: 'Mỗi 2.9s phóng kiếm ánh sáng truy kích.',
+    cooldownSec: 8.2,
+    dmgMult: 9.8,
+  },
+  abyss_tower_sovereign: {
+    name: 'Hư Không Vĩnh Cửu',
+    passiveName: 'Ấn Ký Vô Tận',
+    activeSummary: 'Mở cổng hư không quét 24 tia tinh vân khắp bản đồ (x15.8 ST).',
+    passiveSummary: 'Mỗi 2.5s bắn 6 mảnh hư không đuổi Boss.',
+    cooldownSec: 7.6,
+    dmgMult: 15.8,
   },
 };
 
@@ -5444,6 +5524,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     solar_phoenix: false,
   },
   equippedPetId: 'none',
+  petFormation: 'orbit',
   petUpgrades: {},
   petLoadout: {
     equippedGunId: 'none',
@@ -5467,7 +5548,42 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
       greaves: false,
     },
   },
+  bestTowerFloor: 0,
+  bestBossRushTimeSec: 0,
+  bossRushClears: 0,
+  totalPerfectDodges: 0,
+  claimedTowerMilestones: {},
+  unlockedTitles: {},
+  equippedTitleId: '',
 };
+
+export const BOSS_RUSH_ORDER: BossVariant[] = [
+  'overlord',
+  'shadow_blade',
+  'lich_king',
+  'venom_hydra',
+  'inferno_titan',
+  'sand_pharaoh',
+  'forest_ancient_king',
+  'plague_monarch',
+  'frost_emperor',
+  'flame_lord',
+  'blood_valkyrie',
+  'iron_juggernaut',
+  'thunder_colossus',
+  'abyss_kraken',
+  'mech_annihilator',
+  'void_emperor',
+  'boss_fire_dragon',
+  'storm_dragon',
+  'boss_grand_knight',
+  'fallen_celestial',
+  'solar_seraph',
+  'chronos_reaper',
+  'sky_fire_dragon',
+  'void_leviathan',
+  'demon_king',
+];
 
 const STORAGE_KEY = 'lands_of_blight_save_v2';
 const WARRIOR_FIX_KEY = 'lands_of_blight_warrior_fix_v1';
@@ -5821,6 +5937,10 @@ export function loadPersistentState(): PersistentState {
         parsed.equippedPetId && parsed.equippedPetId !== 'none' && PETS.some((p) => p.id === parsed.equippedPetId)
           ? parsed.equippedPetId
           : 'none',
+      petFormation:
+        parsed.petFormation && ['orbit', 'vanguard', 'flank', 'guard'].includes(parsed.petFormation)
+          ? parsed.petFormation
+          : 'orbit',
       petUpgrades: objOrEmpty<Record<string, PetUpgradeState>>(parsed.petUpgrades) as Record<string, PetUpgradeState>,
       petLoadout: (() => {
         const raw = objOrEmpty<Partial<PetLoadoutState>>(parsed.petLoadout);
@@ -5858,6 +5978,37 @@ export function loadPersistentState(): PersistentState {
           ),
         };
       })(),
+      bestTowerFloor:
+        typeof parsed.bestTowerFloor === 'number' && Number.isFinite(parsed.bestTowerFloor)
+          ? Math.max(0, Math.floor(parsed.bestTowerFloor))
+          : 0,
+      bestBossRushTimeSec:
+        typeof parsed.bestBossRushTimeSec === 'number' && Number.isFinite(parsed.bestBossRushTimeSec)
+          ? Math.max(0, Math.floor(parsed.bestBossRushTimeSec))
+          : 0,
+      bossRushClears:
+        typeof parsed.bossRushClears === 'number' && Number.isFinite(parsed.bossRushClears)
+          ? Math.max(0, Math.floor(parsed.bossRushClears))
+          : 0,
+      totalPerfectDodges:
+        typeof parsed.totalPerfectDodges === 'number' && Number.isFinite(parsed.totalPerfectDodges)
+          ? Math.max(0, Math.floor(parsed.totalPerfectDodges))
+          : 0,
+      claimedTowerMilestones: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.claimedTowerMilestones)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        {}
+      ),
+      unlockedTitles: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedTitles)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (typeof v === 'boolean') acc[k] = v;
+          return acc;
+        },
+        {}
+      ),
+      equippedTitleId: typeof parsed.equippedTitleId === 'string' ? parsed.equippedTitleId.slice(0, 40) : '',
     };
 
     if (!localStorage.getItem(WARRIOR_FIX_KEY)) {
@@ -6394,7 +6545,10 @@ export function setEquippedMeleeInVehicleSlots(
 // PET SYSTEM (Mini-Vehicle & Flying Pets — Full Hero-Grade Gear & Upgrades)
 // ============================================================================
 
+export const PET_MAX_LEVEL = 20;
+
 export const DEFAULT_PET_UPGRADES: PetUpgradeState = {
+  level: 1,
   rangeLv: 1,
   speedLv: 1,
   dmgLv: 1,
@@ -6426,6 +6580,117 @@ export const DEFAULT_PET_LOADOUT: PetLoadoutState = {
   },
 };
 
+export const PET_FORMATIONS: Array<{
+  id: PetFormation;
+  name: string;
+  shortLabel: string;
+  desc: string;
+  icon: string;
+  color: string;
+}> = [
+  {
+    id: 'orbit',
+    name: 'Quay Quanh',
+    shortLabel: 'Quay',
+    desc: 'Pet xoay đều quanh nhân vật, bao phủ 360° mọi hướng.',
+    icon: '🔄',
+    color: '#74c0fc',
+  },
+  {
+    id: 'vanguard',
+    name: 'Tiên Phong',
+    shortLabel: 'Trước',
+    desc: 'Pet dẫn đầu phía trước theo hướng ngắm, dọn quái mở đường.',
+    icon: '⚔️',
+    color: '#ff922b',
+  },
+  {
+    id: 'flank',
+    name: 'Hai Bên',
+    shortLabel: 'Cánh',
+    desc: 'Pet di chuyển sát cánh sườn, hỗ trợ hỏa lực chéo góc.',
+    icon: '🪽',
+    color: '#63e6be',
+  },
+  {
+    id: 'guard',
+    name: 'Hộ Vệ',
+    shortLabel: 'Thủ',
+    desc: 'Pet bám sát phía sau để chắn đòn & phản sát thương cận chiến.',
+    icon: '🛡️',
+    color: '#ffd43b',
+  },
+];
+
+export function getPetFormationMeta(id?: PetFormation | null) {
+  return PET_FORMATIONS.find((f) => f.id === id) || PET_FORMATIONS[0];
+}
+
+export const GUN_BIOME_AFFINITY: Record<GunId, BiomeId> = {
+  pistol_silver: 'forest',
+  shotgun_storm: 'desert',
+  smg_viper: 'forest',
+  flame_blaster: 'inferno',
+  plasma_cannon: 'abyss_sanctum',
+  railgun_hyper: 'desert',
+  gatling_vulcan: 'forest',
+  cryo_launcher: 'ice',
+  homing_missile: 'desert',
+  tesla_coil: 'ocean',
+  flamethrower_continuous: 'inferno',
+  laser_cannon_super: 'ocean',
+  abyss_reaper_cannon: 'abyss_sanctum',
+  shock_baton: 'ocean',
+  cryo_laser_beam: 'ice',
+  void_katana: 'abyss_sanctum',
+};
+
+export function getGunBiomeAffinity(gunId: GunId): BiomeId {
+  return GUN_BIOME_AFFINITY[gunId] || 'inferno';
+}
+
+export const BIOME_ENEMY_TRAIT_META: Record<
+  BiomeId,
+  { label: string; color: string; auraColor: string; effectDesc: string }
+> = {
+  inferno: {
+    label: 'Hỏa Ngục',
+    color: '#ff6b35',
+    auraColor: 'rgba(255, 107, 53, 0.35)',
+    effectDesc: 'Quái bốc lửa gây bỏng ngắn & vũ khí Hỏa tăng +25% ST',
+  },
+  ice: {
+    label: 'Hàn Băng',
+    color: '#74c0fc',
+    auraColor: 'rgba(116, 192, 252, 0.35)',
+    effectDesc: 'Quái phát sương lạnh làm chậm nhẹ & vũ khí Băng tăng +25% ST',
+  },
+  ocean: {
+    label: 'Lôi Triều',
+    color: '#22d3ee',
+    auraColor: 'rgba(34, 211, 238, 0.35)',
+    effectDesc: 'Quái lướt sóng nhanh & vũ khí Điện/Laser tăng +25% ST',
+  },
+  desert: {
+    label: 'Bão Cát',
+    color: '#f59f00',
+    auraColor: 'rgba(245, 159, 0, 0.35)',
+    effectDesc: 'Quái tăng tốc theo gió cát & vũ khí Tầm Xa tăng +25% ST',
+  },
+  abyss_sanctum: {
+    label: 'Huyết Vực',
+    color: '#ff1e3c',
+    auraColor: 'rgba(255, 30, 60, 0.38)',
+    effectDesc: 'Quái phóng tia huyết lực & vũ khí Hắc Ám tăng +25% ST',
+  },
+  forest: {
+    label: 'Cổ Lâm',
+    color: '#51cf66',
+    auraColor: 'rgba(81, 207, 102, 0.34)',
+    effectDesc: 'Quái tự hồi nhẹ theo thời gian & vũ khí Liên Thanh tăng +25% ST',
+  },
+};
+
 export const PETS: PetConfig[] = [
   {
     id: 'mini_buggy',
@@ -6444,6 +6709,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#ffd43b',
     glowColor: '#ffa94d',
     desc: 'Chiếc xe địa hình mini chạy theo bạn, có thể lắp súng từ kho, khiên, cưa, gai & toàn bộ giáp!',
+    activeSkillName: 'Loạt Tên Lửa Mini',
+    activeSkillKind: 'rocket_volley',
+    activeSkillCooldown: 8.5,
+    activeSkillDesc: 'Phóng 8 quả tên lửa mini đuổi mục tiêu gây nổ diện rộng quanh kẻ địch.',
   },
   {
     id: 'mini_tank',
@@ -6462,6 +6731,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#74c0fc',
     glowColor: '#339af0',
     desc: 'Xe tăng mini siêu trâu với giáp thép dày, càn quét quái bằng cưa/gai & pháo chủ lực!',
+    activeSkillName: 'Khiên Pháo Đài',
+    activeSkillKind: 'armor_bastion',
+    activeSkillCooldown: 11.0,
+    activeSkillDesc: 'Kích hoạt khiên năng lượng cho cả Pet & Hero, hồi 20% HP Pet và đẩy lùi quái gần.',
   },
   {
     id: 'abyss_rover',
@@ -6480,6 +6753,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#ff1833',
     glowColor: '#ff1e3c',
     desc: 'Chiến xa bóng tối đen đỏ bọc thép gai, sát thương bạo phát và hồi sinh siêu nhanh!',
+    activeSkillName: 'Hố Đen Huyết Vực',
+    activeSkillKind: 'abyss_vortex',
+    activeSkillCooldown: 12.0,
+    activeSkillDesc: 'Tạo hố đen đỏ hút toàn bộ quái gần vào tâm & bùng nổ sát thương vực thẳm.',
   },
   {
     id: 'sky_drone',
@@ -6498,6 +6775,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#e0f2fe',
     glowColor: '#7dd3fc',
     desc: 'Pet bay lơ lửng cực nhanh quanh bạn, tự khóa mục tiêu xa và bắn đạn từ kho súng!',
+    activeSkillName: 'Xung Điện Từ EMP',
+    activeSkillKind: 'emp_sweep',
+    activeSkillCooldown: 9.0,
+    activeSkillDesc: 'Bung sóng EMP xóa đạn địch quanh Pet, làm choáng ngắn & giật sét chuỗi quái.',
   },
   {
     id: 'frost_wisp',
@@ -6516,6 +6797,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#ffffff',
     glowColor: '#a5d8ff',
     desc: 'Tinh linh bay phát sáng với tầm bắn cực xa, lắp cánh/khiên/gai bay quét sạch quái!',
+    activeSkillName: 'Bão Tuyết Băng Giá',
+    activeSkillKind: 'frost_nova',
+    activeSkillCooldown: 10.5,
+    activeSkillDesc: 'Nổ vòng băng rộng đóng băng cứng quái vật trong 2.4s & phóng 10 mảnh băng.',
   },
   {
     id: 'solar_phoenix',
@@ -6534,6 +6819,10 @@ export const PETS: PetConfig[] = [
     trimColor: '#fff3bf',
     glowColor: '#ffd43b',
     desc: 'Chiến cơ Phượng Hoàng thần thoại bay siêu tốc, mang được đủ bộ vũ khí VIP như nhân vật chính!',
+    activeSkillName: 'Bùng Nổ Mặt Trời',
+    activeSkillKind: 'solar_flare',
+    activeSkillCooldown: 11.5,
+    activeSkillDesc: 'Tỏa 16 tia lửa thần mặt trời 360°, thiêu đốt quái & buff tăng sát thương cho Pet.',
   },
 ];
 
@@ -6542,9 +6831,19 @@ export function getPetById(id?: string | null): PetConfig | null {
   return PETS.find((p) => p.id === id) || null;
 }
 
+export function getPetEvolutionTier(level: number): { tier: number; label: string; color: string } {
+  const lv = Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(level || 1)));
+  if (lv >= 20) return { tier: 5, label: 'Tối Thượng', color: '#e879f9' };
+  if (lv >= 15) return { tier: 4, label: 'Bậc IV · Thần Thoại', color: '#fbbf24' };
+  if (lv >= 10) return { tier: 3, label: 'Bậc III · Tinh Anh', color: '#38bdf8' };
+  if (lv >= 5) return { tier: 2, label: 'Bậc II · Chiến Đấu', color: '#51cf66' };
+  return { tier: 1, label: 'Bậc I · Đồng Hành', color: '#cbd5e1' };
+}
+
 export function getPetUpgradeState(st: PersistentState, petId: PetId): PetUpgradeState {
   const raw = st.petUpgrades?.[petId];
   return {
+    level: Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(raw?.level || 1))),
     rangeLv: Math.max(1, raw?.rangeLv || 1),
     speedLv: Math.max(1, raw?.speedLv || 1),
     dmgLv: Math.max(1, raw?.dmgLv || 1),
@@ -6592,7 +6891,15 @@ export function getPetLoadoutState(st: PersistentState): PetLoadoutState {
   };
 }
 
-export type PetStatKey = keyof PetUpgradeState;
+export type PetStatKey = Exclude<keyof PetUpgradeState, 'level'>;
+
+export function getPetLevelUpgradeCost(pet: PetConfig, currentLevel: number): { coins: number; darkSteel: number } {
+  const lv = Math.max(1, Math.floor(currentLevel || 1));
+  const baseCoins = Math.max(2500, Math.round(pet.unlockCostCoins * 0.14));
+  const coins = Math.round(baseCoins * Math.pow(1.36, lv - 1));
+  const darkSteel = lv >= 5 ? Math.max(1, Math.floor((lv - 3) / 2)) : 0;
+  return { coins, darkSteel };
+}
 
 export function getPetUpgradeCost(pet: PetConfig, key: PetStatKey, currentLv: number): number {
   const base = Math.max(1200, Math.round(pet.unlockCostCoins * 0.08));
@@ -6604,12 +6911,21 @@ export function getPetComputedStats(st: PersistentState, petId: PetId) {
   const pet = getPetById(petId) || PETS[0];
   const up = getPetUpgradeState(st, pet.id);
   const lo = getPetLoadoutState(st);
+  const petLevel = Math.max(1, Math.min(PET_MAX_LEVEL, Math.floor(up.level || 1)));
+  const evo = getPetEvolutionTier(petLevel);
+  const lvHpMult = 1 + (petLevel - 1) * 0.12;
+  const lvDmgMult = 1 + (petLevel - 1) * 0.1;
+  const activeSkillDmgMult = 1 + (petLevel - 1) * 0.08;
+  const activeSkillCooldown = Math.max(
+    pet.activeSkillCooldown * 0.55,
+    Math.round(pet.activeSkillCooldown * (1 - (petLevel - 1) * 0.024) * 10) / 10
+  );
 
-  let maxHp = pet.baseHp + (up.hpLv - 1) * Math.round(pet.baseHp * 0.24 + 55);
-  let dmg = pet.baseDmg + (up.dmgLv - 1) * Math.round(pet.baseDmg * 0.2 + 8);
-  let speed = pet.baseSpeed + (up.speedLv - 1) * 18;
-  let range = pet.baseRange + (up.rangeLv - 1) * 28;
-  let armorPct = pet.baseArmor + (up.armorLv - 1) * 0.025;
+  let maxHp = Math.round((pet.baseHp + (up.hpLv - 1) * Math.round(pet.baseHp * 0.24 + 55)) * lvHpMult);
+  let dmg = Math.round((pet.baseDmg + (up.dmgLv - 1) * Math.round(pet.baseDmg * 0.2 + 8)) * lvDmgMult);
+  let speed = pet.baseSpeed + (up.speedLv - 1) * 18 + (petLevel - 1) * 6;
+  let range = pet.baseRange + (up.rangeLv - 1) * 28 + (petLevel - 1) * 8;
+  let armorPct = pet.baseArmor + (up.armorLv - 1) * 0.025 + (petLevel - 1) * 0.01;
   let reflectMult = up.reflectLv * 0.2;
 
   // Equipped Shield
@@ -6674,6 +6990,10 @@ export function getPetComputedStats(st: PersistentState, petId: PetId) {
 
   return {
     pet,
+    level: petLevel,
+    evolution: evo,
+    activeSkillDmgMult,
+    activeSkillCooldown,
     upgrades: up,
     loadout: lo,
     maxHp: Math.max(120, Math.round(maxHp)),

@@ -428,6 +428,11 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Currently equipped PetId or none."
         },
+        "petFormation": {
+          "type": "string",
+          "enum": ["orbit", "vanguard", "flank", "guard"],
+          "description": "Active companion pet formation."
+        },
         "petUpgrades": {
           "type": "object",
           "description": "Map of PetId -> stat upgrade levels."
@@ -435,6 +440,37 @@
         "petLoadout": {
           "type": "object",
           "description": "Currently equipped gear loadout for the active pet."
+        },
+        "bestTowerFloor": {
+          "type": "number",
+          "description": "Highest Endless Tower floor reached."
+        },
+        "bestBossRushTimeSec": {
+          "type": "number",
+          "description": "Fastest Boss Rush 25-boss completion time in seconds (0 if never cleared)."
+        },
+        "bossRushClears": {
+          "type": "number",
+          "description": "Total number of completed Boss Rush runs."
+        },
+        "totalPerfectDodges": {
+          "type": "number",
+          "description": "Cumulative perfect dodge counters performed."
+        },
+        "claimedTowerMilestones": {
+          "type": "object",
+          "description": "Map of Tower milestone ID -> claimed boolean."
+        },
+        "unlockedTitles": {
+          "type": "object",
+          "description": "Map of Title ID -> unlocked boolean."
+        },
+        "equippedTitleId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Equipped exclusive player title ID or empty string."
         },
         "createdAt": {
           "type": "string",
@@ -644,6 +680,92 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public shared combat DPS leaderboard record without any PII.",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "heroId": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "biomeId": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["survival", "boss_rush", "endless_tower"] },
+        "difficulty": { "type": "string", "enum": ["easy", "normal", "hard", "super_hard"] },
+        "wave": { "type": "number" },
+        "elapsedSec": { "type": "number" },
+        "kills": { "type": "number" },
+        "bossKills": { "type": "number" },
+        "totalDmg": { "type": "number" },
+        "overallDps": { "type": "number" },
+        "topWeaponLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "perfectDodges": { "type": "number" },
+        "towerFloor": { "type": "number" },
+        "titleLabel": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "entryId",
+        "ownerUid",
+        "displayName",
+        "heroId",
+        "biomeId",
+        "mode",
+        "difficulty",
+        "wave",
+        "elapsedSec",
+        "kills",
+        "bossKills",
+        "totalDmg",
+        "overallDps",
+        "topWeaponLabel",
+        "perfectDodges",
+        "towerFloor",
+        "titleLabel",
+        "createdAt"
+      ]
+    },
+    "MatchHistoryEntry": {
+      "title": "MatchHistoryEntry",
+      "description": "Private per-user match history record.",
+      "type": "object",
+      "properties": {
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "heroId": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "biomeId": { "type": "string", "minLength": 1, "maxLength": 30, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["survival", "boss_rush", "endless_tower"] },
+        "difficulty": { "type": "string", "enum": ["easy", "normal", "hard", "super_hard"] },
+        "wave": { "type": "number" },
+        "elapsedSec": { "type": "number" },
+        "kills": { "type": "number" },
+        "bossKills": { "type": "number" },
+        "totalDmg": { "type": "number" },
+        "overallDps": { "type": "number" },
+        "topWeaponLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "perfectDodges": { "type": "number" },
+        "towerFloor": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "matchId",
+        "ownerUid",
+        "heroId",
+        "biomeId",
+        "mode",
+        "difficulty",
+        "wave",
+        "elapsedSec",
+        "kills",
+        "bossKills",
+        "totalDmg",
+        "overallDps",
+        "topWeaponLabel",
+        "perfectDodges",
+        "towerFloor",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -662,6 +784,14 @@
     "/account_sales/{saleId}": {
       "schema": { "$ref": "#/entities/AccountSale" },
       "description": "Admin-only sales and account handover records."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public shared combat DPS leaderboard entries (no PII)."
+    },
+    "/users/{userId}/match_history/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchHistoryEntry" },
+      "description": "Private per-user match history records."
     }
   }
 }

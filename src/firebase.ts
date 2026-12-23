@@ -18,10 +18,12 @@ import {
   getDocs,
   getFirestore,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import {
@@ -44,13 +46,17 @@ import {
   BiomeId,
   BossArmorId,
   DifficultyId,
+  GameMode,
   GunId,
   HeroId,
+  LeaderboardEntry,
+  MatchHistoryEntry,
   PersistentState,
   PetId,
   PetLoadoutState,
   PetUpgradeState,
   HeroSavedLoadout,
+  RunMatchSummary,
   ShieldId,
   VehicleAuxGunId,
   VehicleId,
@@ -601,12 +607,17 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
       typeof parsed.equippedPetId === 'string' && parsed.equippedPetId !== 'none' && PETS.some((p) => p.id === parsed.equippedPetId)
         ? (parsed.equippedPetId as PetId)
         : 'none',
+    petFormation:
+      typeof parsed.petFormation === 'string' && ['orbit', 'vanguard', 'flank', 'guard'].includes(parsed.petFormation)
+        ? (parsed.petFormation as 'orbit' | 'vanguard' | 'flank' | 'guard')
+        : 'orbit',
     petUpgrades: (() => {
       const rawMap = objOrEmpty<Record<string, unknown>>(parsed.petUpgrades);
       const out: Record<string, PetUpgradeState> = {};
       for (const [petKey, v] of Object.entries(rawMap).slice(0, 20)) {
         const up = objOrEmpty<Partial<PetUpgradeState>>(v);
         out[petKey.slice(0, 40)] = {
+          level: clampIntRange(up.level, 1, 20, 1),
           rangeLv: clampIntRange(up.rangeLv, 0, 99, 0),
           speedLv: clampIntRange(up.speedLv, 0, 99, 0),
           dmgLv: clampIntRange(up.dmgLv, 0, 99, 0),
@@ -630,6 +641,16 @@ function sanitizeSingleState(raw: unknown, includeAccountSlots: boolean): Persis
         equippedHeroArmorPieces: clampMergedBoolMap(DEFAULT_PET_LOADOUT.equippedHeroArmorPieces, rawPetL.equippedHeroArmorPieces, 15),
       };
     })(),
+    bestTowerFloor: clampNum(parsed.bestTowerFloor, 10000, 0),
+    bestBossRushTimeSec: clampNum(parsed.bestBossRushTimeSec, 1000000, 0),
+    bossRushClears: clampNum(parsed.bossRushClears, 100000, 0),
+    totalPerfectDodges: clampNum(parsed.totalPerfectDodges, 1000000, 0),
+    claimedTowerMilestones: clampBoolMap(parsed.claimedTowerMilestones, 30),
+    unlockedTitles: clampBoolMap(parsed.unlockedTitles, 40),
+    equippedTitleId:
+      typeof parsed.equippedTitleId === 'string' && /^[a-zA-Z0-9_-]{0,40}$/.test(parsed.equippedTitleId)
+        ? parsed.equippedTitleId
+        : '',
   };
 }
 
@@ -819,8 +840,16 @@ export async function savePlayerCloudState(uid: string, state: PersistentState):
     heroLoadouts: clean.heroLoadouts || {},
     unlockedPets: clean.unlockedPets || {},
     equippedPetId: clean.equippedPetId || 'none',
+    petFormation: clean.petFormation || 'orbit',
     petUpgrades: clean.petUpgrades || {},
     petLoadout: clean.petLoadout || {},
+    bestTowerFloor: clean.bestTowerFloor ?? 0,
+    bestBossRushTimeSec: clean.bestBossRushTimeSec ?? 0,
+    bossRushClears: clean.bossRushClears ?? 0,
+    totalPerfectDodges: clean.totalPerfectDodges ?? 0,
+    claimedTowerMilestones: clean.claimedTowerMilestones || {},
+    unlockedTitles: clean.unlockedTitles || {},
+    equippedTitleId: clean.equippedTitleId || '',
     updatedAt: serverTimestamp(),
   };
 
@@ -1161,8 +1190,16 @@ export async function adminUpdateCloudUserSave(targetUid: string, nextState: Per
       heroLoadouts: clean.heroLoadouts || {},
       unlockedPets: clean.unlockedPets || {},
       equippedPetId: clean.equippedPetId || 'none',
+      petFormation: clean.petFormation || 'orbit',
       petUpgrades: clean.petUpgrades || {},
       petLoadout: clean.petLoadout || {},
+      bestTowerFloor: clean.bestTowerFloor ?? 0,
+      bestBossRushTimeSec: clean.bestBossRushTimeSec ?? 0,
+      bossRushClears: clean.bossRushClears ?? 0,
+      totalPerfectDodges: clean.totalPerfectDodges ?? 0,
+      claimedTowerMilestones: clean.claimedTowerMilestones || {},
+      unlockedTitles: clean.unlockedTitles || {},
+      equippedTitleId: clean.equippedTitleId || '',
       updatedAt: serverTimestamp(),
     });
     return true;
@@ -1204,4 +1241,255 @@ export async function adminRecordAccountSaleCloud(sale: {
     return false;
   }
 }
+
+const MATCH_HISTORY_LOCAL_KEY = 'lob_match_history_v1';
+const MAX_LOCAL_HISTORY = 30;
+const VALID_RULE_DIFFICULTIES = new Set<DifficultyId>(['easy', 'normal', 'hard', 'super_hard']);
+
+function clampFinite(val: number, min: number, max: number): number {
+  if (!Number.isFinite(val)) return min;
+  return Math.min(max, Math.max(min, val));
+}
+
+function normalizeRunSummary(raw: Omit<RunMatchSummary, 'createdAtMs'>): RunMatchSummary {
+  const heroId = String(raw.heroId || 'warrior').slice(0, 40) as HeroId;
+  const biomeId = String(raw.biomeId || 'inferno').slice(0, 30) as BiomeId;
+  const mode: GameMode =
+    raw.mode === 'boss_rush'
+      ? 'boss_rush'
+      : raw.mode === 'endless_tower'
+      ? 'endless_tower'
+      : 'survival';
+  const difficulty: DifficultyId = VALID_RULE_DIFFICULTIES.has(raw.difficulty) ? raw.difficulty : 'normal';
+  const topLabelClean = String(raw.topWeaponLabel || 'Vũ khí chính').trim().slice(0, 80) || 'Vũ khí chính';
+  const titleLabelClean = String(raw.titleLabel || '').trim().slice(0, 40);
+  return {
+    heroId,
+    biomeId,
+    mode,
+    difficulty,
+    wave: Math.floor(clampFinite(raw.wave, 1, 10000)),
+    elapsedSec: Math.round(clampFinite(raw.elapsedSec, 0, 1000000)),
+    kills: Math.floor(clampFinite(raw.kills, 0, 10000000)),
+    bossKills: Math.floor(clampFinite(raw.bossKills, 0, 100000)),
+    totalDmg: Math.round(clampFinite(raw.totalDmg, 0, 1000000000000)),
+    overallDps: Math.round(clampFinite(raw.overallDps, 0, 1000000000)),
+    topWeaponLabel: topLabelClean,
+    perfectDodges: Math.floor(clampFinite(raw.perfectDodges, 0, 100000)),
+    towerFloor: Math.floor(clampFinite(raw.towerFloor ?? 0, 0, 10000)),
+    titleLabel: titleLabelClean,
+    createdAtMs: Date.now(),
+  };
+}
+
+export function loadLocalMatchHistory(): MatchHistoryEntry[] {
+  try {
+    const raw = window.localStorage.getItem(MATCH_HISTORY_LOCAL_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x): x is MatchHistoryEntry => x && typeof x === 'object' && typeof x.id === 'string')
+      .slice(0, MAX_LOCAL_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalMatchHistory(items: MatchHistoryEntry[]) {
+  try {
+    window.localStorage.setItem(MATCH_HISTORY_LOCAL_KEY, JSON.stringify(items.slice(0, MAX_LOCAL_HISTORY)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export async function recordMatchAndLeaderboard(
+  rawSummary: Omit<RunMatchSummary, 'createdAtMs'>,
+  fallbackDisplayName?: string
+): Promise<MatchHistoryEntry | null> {
+  const clean = normalizeRunSummary(rawSummary);
+  if (clean.elapsedSec < 5 && clean.kills === 0 && clean.totalDmg === 0) {
+    return null;
+  }
+
+  const runId = `run_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const localEntry: MatchHistoryEntry = {
+    id: runId,
+    ownerUid: auth.currentUser?.uid,
+    ...clean,
+  };
+  const existing = loadLocalMatchHistory();
+  saveLocalMatchHistory([localEntry, ...existing].slice(0, MAX_LOCAL_HISTORY));
+
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return localEntry;
+  }
+  if (clean.elapsedSec < 5 || (clean.totalDmg <= 0 && clean.kills <= 0)) {
+    return localEntry;
+  }
+
+  const runStatsPayload = {
+    heroId: clean.heroId,
+    biomeId: clean.biomeId,
+    mode: clean.mode,
+    difficulty: clean.difficulty,
+    wave: clean.wave,
+    elapsedSec: clean.elapsedSec,
+    kills: clean.kills,
+    bossKills: clean.bossKills,
+    totalDmg: clean.totalDmg,
+    overallDps: clean.overallDps,
+    topWeaponLabel: clean.topWeaponLabel,
+    perfectDodges: clean.perfectDodges,
+    towerFloor: clean.towerFloor,
+    createdAt: serverTimestamp(),
+  };
+
+  try {
+    await ensureUserDocExists(user);
+    const historyPath = `users/${user.uid}/match_history/${runId}`;
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'match_history', runId), {
+        matchId: runId,
+        ownerUid: user.uid,
+        ...runStatsPayload,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, historyPath);
+    }
+
+    const rawName = (user.displayName || fallbackDisplayName || 'Chiến Thần').trim();
+    const displayName = (rawName.length >= 1 ? rawName : 'Chiến Thần').slice(0, 60);
+    const lbPath = `leaderboard/${runId}`;
+    try {
+      await setDoc(doc(db, 'leaderboard', runId), {
+        entryId: runId,
+        ownerUid: user.uid,
+        displayName,
+        titleLabel: clean.titleLabel || '',
+        ...runStatsPayload,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, lbPath);
+    }
+  } catch (err) {
+    console.warn('Cloud match/leaderboard sync degraded to local:', err);
+  }
+
+  return localEntry;
+}
+
+export type LeaderboardSortKey = 'dps' | 'survival' | 'tower';
+
+export async function fetchLeaderboardEntries(
+  modeFilter: 'all' | GameMode = 'all',
+  sortBy: LeaderboardSortKey = 'dps'
+): Promise<{
+  entries: LeaderboardEntry[];
+  cloudAvailable: boolean;
+}> {
+  if (!auth.currentUser) {
+    return { entries: [], cloudAvailable: false };
+  }
+  try {
+    const lbRef = collection(db, 'leaderboard');
+    const orderField =
+      sortBy === 'survival' ? 'elapsedSec' : sortBy === 'tower' ? 'towerFloor' : 'overallDps';
+    const snap = await getDocs(query(lbRef, orderBy(orderField, 'desc'), limit(80)));
+    const all: LeaderboardEntry[] = [];
+    for (const d of snap.docs) {
+      const data = d.data();
+      const mode: GameMode =
+        data.mode === 'boss_rush'
+          ? 'boss_rush'
+          : data.mode === 'endless_tower'
+          ? 'endless_tower'
+          : 'survival';
+      if (modeFilter !== 'all' && mode !== modeFilter) continue;
+      const towerFloor = Number(data.towerFloor || 0);
+      if (sortBy === 'tower' && towerFloor <= 0 && mode !== 'endless_tower') continue;
+      all.push({
+        id: d.id,
+        ownerUid: String(data.ownerUid || ''),
+        displayName: String(data.displayName || 'Chiến Thần'),
+        titleLabel: String(data.titleLabel || '').slice(0, 40),
+        heroId: String(data.heroId || 'warrior') as HeroId,
+        biomeId: String(data.biomeId || 'inferno') as BiomeId,
+        mode,
+        difficulty: String(data.difficulty || 'normal') as DifficultyId,
+        wave: Number(data.wave || 1),
+        elapsedSec: Number(data.elapsedSec || 0),
+        kills: Number(data.kills || 0),
+        bossKills: Number(data.bossKills || 0),
+        totalDmg: Number(data.totalDmg || 0),
+        overallDps: Number(data.overallDps || 0),
+        topWeaponLabel: String(data.topWeaponLabel || 'Vũ khí chính'),
+        perfectDodges: Number(data.perfectDodges || 0),
+        towerFloor,
+        createdAtMs: toMillisSafe(data.createdAt),
+      });
+    }
+    return { entries: all.slice(0, 40), cloudAvailable: true };
+  } catch (err) {
+    console.warn('Fetch leaderboard failed:', err);
+    return { entries: [], cloudAvailable: false };
+  }
+}
+
+export async function fetchUserMatchHistory(): Promise<{
+  entries: MatchHistoryEntry[];
+  fromCloud: boolean;
+}> {
+  const local = loadLocalMatchHistory();
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    return { entries: local, fromCloud: false };
+  }
+  try {
+    const histRef = collection(db, 'users', user.uid, 'match_history');
+    const snap = await getDocs(query(histRef, where('ownerUid', '==', user.uid), limit(30)));
+    const cloud: MatchHistoryEntry[] = [];
+    for (const d of snap.docs) {
+      const data = d.data();
+      cloud.push({
+        id: d.id,
+        ownerUid: String(data.ownerUid || user.uid),
+        heroId: String(data.heroId || 'warrior') as HeroId,
+        biomeId: String(data.biomeId || 'inferno') as BiomeId,
+        mode:
+          data.mode === 'boss_rush'
+            ? 'boss_rush'
+            : data.mode === 'endless_tower'
+            ? 'endless_tower'
+            : 'survival',
+        difficulty: String(data.difficulty || 'normal') as DifficultyId,
+        wave: Number(data.wave || 1),
+        elapsedSec: Number(data.elapsedSec || 0),
+        kills: Number(data.kills || 0),
+        bossKills: Number(data.bossKills || 0),
+        totalDmg: Number(data.totalDmg || 0),
+        overallDps: Number(data.overallDps || 0),
+        topWeaponLabel: String(data.topWeaponLabel || 'Vũ khí chính'),
+        perfectDodges: Number(data.perfectDodges || 0),
+        towerFloor: Number(data.towerFloor || 0),
+        createdAtMs: toMillisSafe(data.createdAt),
+      });
+    }
+    cloud.sort((a, b) => b.createdAtMs - a.createdAtMs);
+    const mergedMap = new Map<string, MatchHistoryEntry>();
+    for (const item of [...cloud, ...local]) {
+      if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
+    }
+    const merged = Array.from(mergedMap.values())
+      .sort((a, b) => b.createdAtMs - a.createdAtMs)
+      .slice(0, MAX_LOCAL_HISTORY);
+    return { entries: merged, fromCloud: true };
+  } catch (err) {
+    console.warn('Fetch cloud match history failed, falling back to local:', err);
+    return { entries: local, fromCloud: false };
+  }
+}
+
 

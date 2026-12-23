@@ -9,6 +9,8 @@ import {
   getEquippedVehicleStats,
   getGearSkinById,
   getGearSkins,
+  getGunBiomeAffinity,
+  BIOME_ENEMY_TRAIT_META,
   getGunById,
   getGunComputedStats,
   getGunExtraCopyCost,
@@ -151,12 +153,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   const [garageFilter, setGarageFilter] = useState<'all' | 'tanks' | 'cars'>('all');
   const [shopSearch, setShopSearch] = useState('');
   const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'locked'>('all');
+  const [gunCategoryFilter, setGunCategoryFilter] = useState<'all' | 'melee' | 'aoe' | 'rapid' | 'biome'>('all');
+  const [shieldCategoryFilter, setShieldCategoryFilter] = useState<'all' | 'reflect' | 'tank' | 'bash'>('all');
+  const [compareEnabled, setCompareEnabled] = useState(true);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [headerAdminCode, setHeaderAdminCode] = useState('');
 
   useEffect(() => {
     setShopSearch('');
     setOwnershipFilter('all');
+    setGunCategoryFilter('all');
+    setShieldCategoryFilter('all');
   }, [mode]);
 
   useEffect(() => {
@@ -1867,7 +1874,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                 </div>
               </div>
 
-              {/* Search & Ownership Filter Bar for Guns */}
+              {/* Search, Quick Category & Stat Compare Bar for Guns */}
               <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
@@ -1893,6 +1900,46 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       {f.label}
                     </button>
                   ))}
+                  <span className="w-px h-5 bg-white/10 mx-1 hidden sm:inline-block" />
+                  {(
+                    [
+                      { id: 'all', label: 'Mọi loại' },
+                      { id: 'melee', label: 'Cận chiến' },
+                      { id: 'aoe', label: 'Nổ / AoE' },
+                      { id: 'rapid', label: 'Tốc bắn' },
+                      { id: 'biome', label: 'Hợp bản đồ' },
+                    ] as Array<{ id: 'all' | 'melee' | 'aoe' | 'rapid' | 'biome'; label: string }>
+                  ).map((cf) => (
+                    <button
+                      key={cf.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setGunCategoryFilter(cf.id);
+                      }}
+                      className={`px-2.5 py-1.5 rounded text-[11px] font-bold cursor-pointer transition-colors ${
+                        gunCategoryFilter === cf.id
+                          ? 'bg-[#38d9a9] text-[#111412]'
+                          : 'bg-[#1a2520] text-[#b4c7b8] hover:bg-[#26342e]'
+                      }`}
+                    >
+                      {cf.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setCompareEnabled((v) => !v);
+                    }}
+                    className={`px-2.5 py-1.5 rounded text-[11px] font-bold border cursor-pointer transition-colors ${
+                      compareEnabled
+                        ? 'bg-[#1c334a] border-[#74c0fc] text-[#d0ebff]'
+                        : 'bg-[#1a2520] border-white/15 text-[#9cb09e]'
+                    }`}
+                  >
+                    ⚖ So sánh: {compareEnabled ? 'BẬT' : 'TẮT'}
+                  </button>
                 </div>
                 <div className="relative flex-1 min-w-[200px] max-w-xs">
                   <Search className="w-3.5 h-3.5 text-[#9cb09e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1908,10 +1955,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
               {(() => {
                 const q = shopSearch.trim().toLowerCase();
+                const curBiome = state.selectedBiomeId || 'inferno';
+                const eqGunStats = state.equippedGunId && state.equippedGunId !== 'none'
+                  ? getGunComputedStats(state, state.equippedGunId as GunId)
+                  : null;
                 const filteredGuns = GUNS.filter((gun) => {
                   const unl = !!state.unlockedGuns?.[gun.id];
                   if (ownershipFilter === 'owned' && !unl) return false;
                   if (ownershipFilter === 'locked' && unl) return false;
+                  if (gunCategoryFilter === 'melee' && !gun.isMelee) return false;
+                  if (gunCategoryFilter === 'aoe' && !(gun.aoeRadius || gun.pellets >= 3)) return false;
+                  if (gunCategoryFilter === 'rapid' && gun.fireRateMult < 1.25) return false;
+                  if (gunCategoryFilter === 'biome' && getGunBiomeAffinity(gun.id) !== curBiome) return false;
                   if (!q) return true;
                   return `${gun.name} ${gun.tag} ${gun.desc}`.toLowerCase().includes(q);
                 });
@@ -1923,6 +1978,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   );
                 }
                 return filteredGuns.map((gun) => {
+                  const affBiome = getGunBiomeAffinity(gun.id);
+                  const affMeta = BIOME_ENEMY_TRAIT_META[affBiome];
+                  const isAffActive = affBiome === curBiome;
                 const unlocked = !!state.unlockedGuns?.[gun.id];
                 const ownedCount = getGunOwnedCount(state, gun.id);
                 const remainingCount = getGunRemainingCount(state, gun.id);
@@ -2047,6 +2105,58 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           <span className="text-[#ffe066]">
                             Chiêu LV.{skillLv} (x{gStats.skillMult.toFixed(2)})
                           </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-mono-num">
+                          <span
+                            className="px-1.5 py-0.5 rounded border font-bold"
+                            style={{
+                              borderColor: `${affMeta.color}80`,
+                              color: affMeta.color,
+                              backgroundColor: isAffActive ? `${affMeta.color}22` : 'rgba(0,0,0,0.35)',
+                            }}
+                          >
+                            {isAffActive ? `★ +25% ST (${affMeta.label})` : `Hệ: ${affMeta.label}`}
+                          </span>
+                          {compareEnabled && eqGunStats && !equipped && (
+                            <>
+                              {Math.abs(gStats.dmgMult - eqGunStats.dmgMult) >= 0.01 && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border font-bold ${
+                                    gStats.dmgMult > eqGunStats.dmgMult
+                                      ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]'
+                                      : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'
+                                  }`}
+                                >
+                                  ST {gStats.dmgMult > eqGunStats.dmgMult ? '+' : ''}
+                                  {(gStats.dmgMult - eqGunStats.dmgMult).toFixed(2)}
+                                </span>
+                              )}
+                              {Math.abs(gStats.fireRateMult - eqGunStats.fireRateMult) >= 0.01 && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border font-bold ${
+                                    gStats.fireRateMult > eqGunStats.fireRateMult
+                                      ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]'
+                                      : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'
+                                  }`}
+                                >
+                                  Tốc {gStats.fireRateMult > eqGunStats.fireRateMult ? '+' : ''}
+                                  {(gStats.fireRateMult - eqGunStats.fireRateMult).toFixed(2)}
+                                </span>
+                              )}
+                              {gStats.pierce !== eqGunStats.pierce && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded border font-bold ${
+                                    gStats.pierce > eqGunStats.pierce
+                                      ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]'
+                                      : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'
+                                  }`}
+                                >
+                                  Xuyên {gStats.pierce > eqGunStats.pierce ? '+' : ''}
+                                  {gStats.pierce - eqGunStats.pierce}
+                                </span>
+                              )}
+                            </>
+                          )}
                         </div>
                       </div>
 
@@ -2633,6 +2743,20 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       <span>{f.label}</span>
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setCompareEnabled((v) => !v);
+                    }}
+                    className={`px-2.5 py-1.5 rounded text-[11px] font-bold border cursor-pointer transition-colors ${
+                      compareEnabled
+                        ? 'bg-[#1c334a] border-[#74c0fc] text-[#d0ebff]'
+                        : 'bg-[#1a2520] border-white/15 text-[#9cb09e]'
+                    }`}
+                  >
+                    ⚖ So sánh: {compareEnabled ? 'BẬT' : 'TẮT'}
+                  </button>
                   <span className="w-px h-5 bg-white/10 mx-1 hidden sm:inline-block" />
                   {(
                     [
@@ -2911,6 +3035,31 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                             Tốc Lv.{vStats.speedLv} · Chiêu x{vStats.skillMult.toFixed(2)}
                           </span>
                         </div>
+                        {compareEnabled && !equipped && (() => {
+                          const eqV = getVehicleComputedStats(state, state.equippedVehicleId);
+                          const hpD = vStats.hpBonus - eqV.hpBonus;
+                          const dmgD = vStats.dmgMult - eqV.dmgMult;
+                          const spdD = vStats.speedBonus - eqV.speedBonus;
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-mono-num">
+                              {hpD !== 0 && (
+                                <span className={`px-1.5 py-0.5 rounded border font-bold ${hpD > 0 ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                  HP {hpD > 0 ? `+${hpD}` : hpD}
+                                </span>
+                              )}
+                              {Math.abs(dmgD) >= 0.01 && (
+                                <span className={`px-1.5 py-0.5 rounded border font-bold ${dmgD > 0 ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                  ST {dmgD > 0 ? `+${dmgD.toFixed(2)}` : dmgD.toFixed(2)}
+                                </span>
+                              )}
+                              {spdD !== 0 && (
+                                <span className={`px-1.5 py-0.5 rounded border font-bold ${spdD > 0 ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                  Tốc {spdD > 0 ? `+${spdD}` : spdD}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                         {veh.isTank && (
                           <div className="mt-1 text-[10px] font-bold text-[#74c0fc]">
                             Tháp Pháo Đa Đạn: x{veh.tankAmmoBonus?.toFixed(1) || '3.0'} ST · Chui vô (+26% Giáp) / Ngó lên (+25% Sức Mạnh)
@@ -3432,7 +3581,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             </>
           ) : (
             <>
-              {/* Search & Ownership Filter Bar for Shields */}
+              {/* Search, Quick Filter & Compare Bar for Shields */}
               <div className="col-span-full flex flex-wrap items-center justify-between gap-2 bg-[#16201c] border border-white/15 rounded-lg p-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(
@@ -3458,6 +3607,45 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                       {f.label}
                     </button>
                   ))}
+                  <span className="w-px h-5 bg-white/10 mx-1 hidden sm:inline-block" />
+                  {(
+                    [
+                      { id: 'all', label: 'Mọi loại' },
+                      { id: 'reflect', label: 'Phản ST' },
+                      { id: 'tank', label: 'Giáp cao' },
+                      { id: 'bash', label: 'Đẩy lùi rộng' },
+                    ] as Array<{ id: 'all' | 'reflect' | 'tank' | 'bash'; label: string }>
+                  ).map((sf) => (
+                    <button
+                      key={sf.id}
+                      type="button"
+                      onClick={() => {
+                        audioEngine.uiClick();
+                        setShieldCategoryFilter(sf.id);
+                      }}
+                      className={`px-2.5 py-1.5 rounded text-[11px] font-bold cursor-pointer transition-colors ${
+                        shieldCategoryFilter === sf.id
+                          ? 'bg-[#ffd43b] text-[#111412]'
+                          : 'bg-[#1a2520] text-[#b4c7b8] hover:bg-[#26342e]'
+                      }`}
+                    >
+                      {sf.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setCompareEnabled((v) => !v);
+                    }}
+                    className={`px-2.5 py-1.5 rounded text-[11px] font-bold border cursor-pointer transition-colors ${
+                      compareEnabled
+                        ? 'bg-[#1c334a] border-[#74c0fc] text-[#d0ebff]'
+                        : 'bg-[#1a2520] border-white/15 text-[#9cb09e]'
+                    }`}
+                  >
+                    ⚖ So sánh: {compareEnabled ? 'BẬT' : 'TẮT'}
+                  </button>
                 </div>
                 <div className="relative flex-1 min-w-[200px] max-w-xs">
                   <Search className="w-3.5 h-3.5 text-[#9cb09e] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -3473,10 +3661,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
               {(() => {
                 const q = shopSearch.trim().toLowerCase();
+                const eqShieldStats = state.equippedShieldId && state.equippedShieldId !== 'none'
+                  ? getShieldComputedStats(state, state.equippedShieldId as ShieldId)
+                  : null;
                 const filteredShields = SHIELDS.filter((sh) => {
                   const unl = !!state.unlockedShields?.[sh.id];
                   if (ownershipFilter === 'owned' && !unl) return false;
                   if (ownershipFilter === 'locked' && unl) return false;
+                  if (shieldCategoryFilter === 'reflect' && sh.reflectDmgMult < 1.2) return false;
+                  if (shieldCategoryFilter === 'tank' && sh.armorBonus < 0.2) return false;
+                  if (shieldCategoryFilter === 'bash' && sh.bashRadius < 95) return false;
                   if (!q) return true;
                   return `${sh.name} ${sh.tag} ${sh.desc}`.toLowerCase().includes(q);
                 });
@@ -3574,6 +3768,25 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                           </span>
                           <span className="text-[#ffe066]">Đẩy lùi {shStats.bashRadius}px</span>
                         </div>
+                        {compareEnabled && eqShieldStats && !equipped && (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-mono-num">
+                            {Math.round((shStats.armorBonus - eqShieldStats.armorBonus) * 100) !== 0 && (
+                              <span className={`px-1.5 py-0.5 rounded border font-bold ${shStats.armorBonus > eqShieldStats.armorBonus ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                Giáp {shStats.armorBonus > eqShieldStats.armorBonus ? '+' : ''}{Math.round((shStats.armorBonus - eqShieldStats.armorBonus) * 100)}%
+                              </span>
+                            )}
+                            {shStats.hpBonus !== eqShieldStats.hpBonus && (
+                              <span className={`px-1.5 py-0.5 rounded border font-bold ${shStats.hpBonus > eqShieldStats.hpBonus ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                HP {shStats.hpBonus > eqShieldStats.hpBonus ? '+' : ''}{shStats.hpBonus - eqShieldStats.hpBonus}
+                              </span>
+                            )}
+                            {Math.abs(shStats.reflectMult - eqShieldStats.reflectMult) >= 0.05 && (
+                              <span className={`px-1.5 py-0.5 rounded border font-bold ${shStats.reflectMult > eqShieldStats.reflectMult ? 'bg-[#173624] border-[#51cf66]/60 text-[#8ce99a]' : 'bg-[#3b1518] border-[#ff6b6b]/60 text-[#ffa8a8]'}`}>
+                                Phản {shStats.reflectMult > eqShieldStats.reflectMult ? '+' : ''}{(shStats.reflectMult - eqShieldStats.reflectMult).toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {renderGearSkinSelector('shield', sh.id, unlocked)}
