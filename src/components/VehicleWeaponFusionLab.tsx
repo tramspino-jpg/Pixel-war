@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Crown, Lock, Plus, Sparkles, Trash2, Wrench, Zap } from 'lucide-react';
+import { BookOpen, Check, Crown, Lock, Plus, Sparkles, Trash2, Wrench, Zap } from 'lucide-react';
 import {
   buildBlueprintFusion,
   buildVehicleWeaponFusionPreview,
+  getFusionCodexBonus,
   getGunById,
   getVehicleById,
   getVehicleWeaponFusionCost,
@@ -21,6 +22,7 @@ interface VehicleWeaponFusionLabProps {
   state: PersistentState;
   onUpdateState: (updater: (prev: PersistentState) => PersistentState) => void;
   variant?: 'full' | 'compact';
+  onOpenCodex?: () => void;
 }
 
 const TIER_STYLES: Record<'A' | 'S' | 'SS' | 'SSS', string> = {
@@ -34,6 +36,7 @@ export const VehicleWeaponFusionLab: React.FC<VehicleWeaponFusionLabProps> = ({
   state,
   onUpdateState,
   variant = 'full',
+  onOpenCodex,
 }) => {
   const unlockedVehicles = useMemo(
     () => VEHICLES.filter((v) => state.unlockedVehicles?.[v.id]),
@@ -65,6 +68,7 @@ export const VehicleWeaponFusionLab: React.FC<VehicleWeaponFusionLabProps> = ({
 
   const fusions = state.vehicleWeaponFusions || [];
   const activeId = state.activeVehicleWeaponFusionId || null;
+  const codexBonus = useMemo(() => getFusionCodexBonus(state), [state]);
   const fusionCost = getVehicleWeaponFusionCost(state, safeVehId, safeGunId);
   const preview = useMemo(
     () => buildVehicleWeaponFusionPreview(state, safeVehId, safeGunId, customName),
@@ -146,6 +150,10 @@ export const VehicleWeaponFusionLab: React.FC<VehicleWeaponFusionLabProps> = ({
       equippedGunId: created.gunId,
       vehicleWeaponFusions: [created, ...(prev.vehicleWeaponFusions || [])].slice(0, MAX_VEHICLE_WEAPON_FUSIONS),
       activeVehicleWeaponFusionId: created.id,
+      unlockedFusionBlueprints: {
+        ...(prev.unlockedFusionBlueprints || {}),
+        [bp.id]: true,
+      },
     }));
     showStatus(`Chế tạo thành công Siêu Phương Tiện [${bp.tier}] ${created.name}!`, 'ok');
   };
@@ -269,6 +277,20 @@ export const VehicleWeaponFusionLab: React.FC<VehicleWeaponFusionLabProps> = ({
               <span>Hợp Thể Tự Do</span>
             </button>
           </div>
+
+          {onOpenCodex && (
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.uiClick();
+                onOpenCodex();
+              }}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#172836] hover:bg-[#1f394d] border border-[#22d3ee]/60 text-[#67e8f9] flex items-center gap-1 cursor-pointer transition-all"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
+              <span>Fusion Codex ({codexBonus.unlockedCount}/{codexBonus.totalCount})</span>
+            </button>
+          )}
 
           {variant === 'compact' && (
             <button

@@ -15,6 +15,7 @@ import {
   getEquippedMeleeId,
   getEquippedShieldStats,
   getEquippedVehicleStats,
+  getFusionCodexBonus,
   getGunById,
   getHeroById,
   getHeroComputedStats,
@@ -67,6 +68,7 @@ import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
 import { LeaderboardModal } from './LeaderboardModal';
 import { LoadoutPresetsBar } from './LoadoutPresetsBar';
+import { FusionCodexModal } from './FusionCodexModal';
 import { VehicleWeaponFusionLab } from './VehicleWeaponFusionLab';
 import { MossyChestModal } from './MossyChestModal';
 import { PetModal, PetPreviewCanvas } from './PetModal';
@@ -164,6 +166,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [darkShopOpen, setDarkShopOpen] = useState(false);
   const [codexOpen, setCodexOpen] = useState(false);
+  const [fusionCodexOpen, setFusionCodexOpen] = useState(false);
   const [bestiaryOpen, setBestiaryOpen] = useState(false);
   const [dailyQuestsOpen, setDailyQuestsOpen] = useState(false);
   const [codexFilter, setCodexFilter] = useState<HeroId | 'shared' | 'bestiary'>('warrior');
@@ -183,12 +186,14 @@ export const Lobby: React.FC<LobbyProps> = ({
   const claimableAchievementsCount =
     countClaimableAchievements(state) + countClaimableTowerMilestones(state);
   const equippedTitle = getTitleById(state.equippedTitleId);
+  const fusionCodexSummary = getFusionCodexBonus(state);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (achievementModalOpen) setAchievementModalOpen(false);
       else if (dailyQuestsOpen) setDailyQuestsOpen(false);
+      else if (fusionCodexOpen) setFusionCodexOpen(false);
       else if (bestiaryOpen) setBestiaryOpen(false);
       else if (codexOpen) setCodexOpen(false);
       else if (darkShopOpen) setDarkShopOpen(false);
@@ -196,7 +201,7 @@ export const Lobby: React.FC<LobbyProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [achievementModalOpen, dailyQuestsOpen, bestiaryOpen, codexOpen, darkShopOpen, audioMixerOpen]);
+  }, [achievementModalOpen, dailyQuestsOpen, fusionCodexOpen, bestiaryOpen, codexOpen, darkShopOpen, audioMixerOpen]);
 
   const curHero = getHeroById(state.selectedHeroId);
   const isUnlocked = !!state.unlockedHeroes?.[curHero.id];
@@ -882,6 +887,14 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <BookOpen className="w-3.5 h-3.5 text-[#8ce99a]" />
                   <span>Sổ Kỹ Năng</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setFusionCodexOpen(true); }}
+                  className="col-span-2 combat-btn min-h-[40px] px-2.5 py-1.5 bg-gradient-to-r from-[#1f1238] via-[#133245] to-[#2e1e0f] border-[#22d3ee]/65 text-[#e0f2fe] text-[11px] font-black flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#ffd43b]" />
+                  <span>Fusion Codex ({fusionCodexSummary.unlockedCount}/{fusionCodexSummary.totalCount})</span>
+                </button>
                 {onOpenIntroComic && (
                   <button
                     type="button"
@@ -1122,6 +1135,19 @@ export const Lobby: React.FC<LobbyProps> = ({
               >
                 <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
                 <span>Bách Khoa</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.uiClick();
+                  setFusionCodexOpen(true);
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#1f1238] via-[#133245] to-[#2e1e0f] hover:brightness-115 border-[#22d3ee]/65 text-[#e0f2fe] text-xs font-black flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                title="Fusion Codex: Danh sách công thức Siêu Phương Tiện lai & phần thưởng chỉ số vĩnh viễn"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#ffd43b]" />
+                <span>Fusion Codex ({fusionCodexSummary.unlockedCount}/{fusionCodexSummary.totalCount})</span>
               </button>
 
               <button
@@ -1367,7 +1393,12 @@ export const Lobby: React.FC<LobbyProps> = ({
           <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="full" />
 
           {/* Vehicle + Weapon Fusion Lab (Forge brand-new Hybrid Vehicles & Weapons) */}
-          <VehicleWeaponFusionLab state={state} onUpdateState={onUpdateState} variant="full" />
+          <VehicleWeaponFusionLab
+            state={state}
+            onUpdateState={onUpdateState}
+            variant="full"
+            onOpenCodex={() => setFusionCodexOpen(true)}
+          />
         </section>
 
         {/* 02. Selectable 5 Biomes & Terrain Mastery Stats */}
@@ -2297,6 +2328,19 @@ export const Lobby: React.FC<LobbyProps> = ({
         <CodexModal
           state={state}
           onClose={() => setBestiaryOpen(false)}
+        />
+      )}
+
+      {fusionCodexOpen && (
+        <FusionCodexModal
+          state={state}
+          onUpdateState={onUpdateState}
+          onClose={() => setFusionCodexOpen(false)}
+          onJumpToFusionLab={() => {
+            window.setTimeout(() => {
+              document.getElementById('vehicle-fusion-lab')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 60);
+          }}
         />
       )}
 

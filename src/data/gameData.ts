@@ -5738,6 +5738,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
   loadoutPresets: [],
   vehicleWeaponFusions: [],
   activeVehicleWeaponFusionId: null,
+  unlockedFusionBlueprints: {},
   unlockedPets: {
     mini_buggy: false,
     mini_tank: false,
@@ -6209,6 +6210,13 @@ export function loadPersistentState(): PersistentState {
         : [],
       activeVehicleWeaponFusionId:
         typeof parsed.activeVehicleWeaponFusionId === 'string' ? parsed.activeVehicleWeaponFusionId : null,
+      unlockedFusionBlueprints: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedFusionBlueprints)).reduce<Record<string, boolean>>(
+        (acc, [k, v]) => {
+          if (v === true) acc[k] = true;
+          return acc;
+        },
+        {}
+      ),
       unlockedPets: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedPets)).reduce<Record<string, boolean>>(
         (acc, [k, v]) => {
           if (typeof v === 'boolean') acc[k] = v;
@@ -6625,15 +6633,20 @@ export function getGunComputedStats(st: PersistentState, gunId: GunId | 'none') 
 export function getEquippedGunStats(st: PersistentState) {
   const base = getGunComputedStats(st, st.equippedGunId);
   const hybrid = getActiveVehicleWeaponFusion(st);
-  if (!hybrid || base.isEmpty || hybrid.gunId !== st.equippedGunId) return base;
+  const codexFireRate = getFusionCodexBonus(st).fireRateBonus;
+  const withCodexRate =
+    !base.isEmpty && codexFireRate > 0
+      ? { ...base, fireRateMult: base.fireRateMult * (1 + codexFireRate) }
+      : base;
+  if (!hybrid || withCodexRate.isEmpty || hybrid.gunId !== st.equippedGunId) return withCodexRate;
   return {
-    ...base,
-    dmgMult: base.dmgMult * (1 + hybrid.dmgPct * 0.45),
-    fireRateMult: base.fireRateMult * (1 + hybrid.fireRatePct),
-    critBonus: base.critBonus + hybrid.critBonus,
-    aoeRadius: Math.round(base.aoeRadius * (1 + hybrid.aoePct)),
-    bulletColor: hybrid.secondaryColor || base.bulletColor,
-    bulletGlowColor: hybrid.primaryColor || base.bulletGlowColor,
+    ...withCodexRate,
+    dmgMult: withCodexRate.dmgMult * (1 + hybrid.dmgPct * 0.45),
+    fireRateMult: withCodexRate.fireRateMult * (1 + hybrid.fireRatePct),
+    critBonus: withCodexRate.critBonus + hybrid.critBonus,
+    aoeRadius: Math.round(withCodexRate.aoeRadius * (1 + hybrid.aoePct)),
+    bulletColor: hybrid.secondaryColor || withCodexRate.bulletColor,
+    bulletGlowColor: hybrid.primaryColor || withCodexRate.bulletGlowColor,
     hybrid,
   };
 }
@@ -6958,6 +6971,122 @@ export function buildBlueprintFusion(bp: SuperVehicleBlueprint): VehicleWeaponFu
   };
 }
 
+export interface FusionCodexRewardStats {
+  dmgPctBonus: number;
+  hpBonus: number;
+  speedBonus: number;
+  critBonus: number;
+  armorBonus: number;
+  fireRateBonus: number;
+}
+
+export interface FusionCodexMilestone {
+  count: number;
+  title: string;
+  color: string;
+  desc: string;
+  bonus: FusionCodexRewardStats;
+}
+
+export const FUSION_CODEX_MILESTONES: FusionCodexMilestone[] = [
+  {
+    count: 1,
+    title: 'Tân Binh Hợp Thể',
+    color: '#38bdf8',
+    desc: '+4% Sát Thương · +40 HP',
+    bonus: { dmgPctBonus: 0.04, hpBonus: 40, speedBonus: 0, critBonus: 0, armorBonus: 0, fireRateBonus: 0 },
+  },
+  {
+    count: 3,
+    title: 'Kỹ Sư Quang Phổ',
+    color: '#a78bfa',
+    desc: '+6% Tốc Bắn · +4% Chí Mạng · +2% Giáp',
+    bonus: { dmgPctBonus: 0, hpBonus: 0, speedBonus: 0, critBonus: 0.04, armorBonus: 0.02, fireRateBonus: 0.06 },
+  },
+  {
+    count: 5,
+    title: 'Đại Sư Siêu Xe',
+    color: '#f59e0b',
+    desc: '+10% Sát Thương · +120 HP · +10 Tốc Độ',
+    bonus: { dmgPctBonus: 0.1, hpBonus: 120, speedBonus: 10, critBonus: 0, armorBonus: 0, fireRateBonus: 0 },
+  },
+  {
+    count: 8,
+    title: 'Đế Vương Hợp Thể',
+    color: '#ffd43b',
+    desc: '+16% Sát Thương · +220 HP · +6% Chí Mạng · +5% Giáp · +15 Tốc Độ',
+    bonus: { dmgPctBonus: 0.16, hpBonus: 220, speedBonus: 15, critBonus: 0.06, armorBonus: 0.05, fireRateBonus: 0 },
+  },
+];
+
+export function getBlueprintCodexReward(tier: SuperVehicleBlueprint['tier']): FusionCodexRewardStats {
+  if (tier === 'SSS') {
+    return { dmgPctBonus: 0.04, hpBonus: 45, speedBonus: 2, critBonus: 0.02, armorBonus: 0.01, fireRateBonus: 0.02 };
+  }
+  if (tier === 'SS') {
+    return { dmgPctBonus: 0.03, hpBonus: 30, speedBonus: 1, critBonus: 0.01, armorBonus: 0.01, fireRateBonus: 0.01 };
+  }
+  return { dmgPctBonus: 0.02, hpBonus: 20, speedBonus: 0, critBonus: 0, armorBonus: 0.01, fireRateBonus: 0 };
+}
+
+export function isFusionBlueprintUnlocked(st: PersistentState, bp: SuperVehicleBlueprint): boolean {
+  if (st.unlockedFusionBlueprints?.[bp.id]) return true;
+  return (st.vehicleWeaponFusions || []).some(
+    (f) => f.blueprintId === bp.id || (f.vehicleId === bp.vehicleId && f.gunId === bp.gunId)
+  );
+}
+
+export function getFusionCodexBonus(st: PersistentState): FusionCodexRewardStats & {
+  unlockedCount: number;
+  totalCount: number;
+  reachedMilestones: number;
+} {
+  let unlockedCount = 0;
+  let dmgPctBonus = 0;
+  let hpBonus = 0;
+  let speedBonus = 0;
+  let critBonus = 0;
+  let armorBonus = 0;
+  let fireRateBonus = 0;
+
+  for (const bp of SUPER_VEHICLE_BLUEPRINTS) {
+    if (!isFusionBlueprintUnlocked(st, bp)) continue;
+    unlockedCount += 1;
+    const r = getBlueprintCodexReward(bp.tier);
+    dmgPctBonus += r.dmgPctBonus;
+    hpBonus += r.hpBonus;
+    speedBonus += r.speedBonus;
+    critBonus += r.critBonus;
+    armorBonus += r.armorBonus;
+    fireRateBonus += r.fireRateBonus;
+  }
+
+  let reachedMilestones = 0;
+  for (const m of FUSION_CODEX_MILESTONES) {
+    if (unlockedCount >= m.count) {
+      reachedMilestones += 1;
+      dmgPctBonus += m.bonus.dmgPctBonus;
+      hpBonus += m.bonus.hpBonus;
+      speedBonus += m.bonus.speedBonus;
+      critBonus += m.bonus.critBonus;
+      armorBonus += m.bonus.armorBonus;
+      fireRateBonus += m.bonus.fireRateBonus;
+    }
+  }
+
+  return {
+    unlockedCount,
+    totalCount: SUPER_VEHICLE_BLUEPRINTS.length,
+    reachedMilestones,
+    dmgPctBonus: Number(dmgPctBonus.toFixed(4)),
+    hpBonus: Math.round(hpBonus),
+    speedBonus: Math.round(speedBonus),
+    critBonus: Number(critBonus.toFixed(4)),
+    armorBonus: Number(armorBonus.toFixed(4)),
+    fireRateBonus: Number(fireRateBonus.toFixed(4)),
+  };
+}
+
 export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   const base = getHeroById(heroId);
   const stars = st.heroStars[heroId] || 0;
@@ -6969,6 +7098,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   const heroForge = getForgeBonusStats(heroForgeLv);
   const skinCfg = getHeroSkinById(st.equippedSkins?.[heroId]);
   const heroArmorBonus = getHeroArmorPiecesBonus(st);
+  const fusionCodexBonus = getFusionCodexBonus(st);
 
   const maxHp = Math.round(
     base.maxHp +
@@ -6978,7 +7108,8 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       (armorCfg?.hpBonus || 0) +
       heroForge.hpAdd +
       (skinCfg?.hpBonus || 0) +
-      heroArmorBonus.hpBonus
+      heroArmorBonus.hpBonus +
+      fusionCodexBonus.hpBonus
   );
   const speed = Math.round(
     base.speed +
@@ -6987,11 +7118,12 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       (armorCfg?.speedBonus || 0) +
       heroForge.speedAdd +
       (skinCfg?.speedBonus || 0) +
-      heroArmorBonus.speedBonus
+      heroArmorBonus.speedBonus +
+      fusionCodexBonus.speedBonus
   );
   const baseDmg = Math.round(
     (base.baseDmg + stars * (heroId === 'abyss_sovereign' ? 28 : heroId === 'eclipse_valkyrie' ? 16 : heroId === 'celestial_god' ? 14 : heroId === 'warrior' ? 8 : 6)) *
-      (1 + (armorCfg?.dmgMultBonus || 0) + heroForge.dmgMultAdd + (skinCfg?.dmgPctBonus || 0) + heroArmorBonus.dmgPctBonus)
+      (1 + (armorCfg?.dmgMultBonus || 0) + heroForge.dmgMultAdd + (skinCfg?.dmgPctBonus || 0) + heroArmorBonus.dmgPctBonus + fusionCodexBonus.dmgPctBonus)
   );
   const critChance = Math.min(
     0.94,
@@ -6999,7 +7131,8 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       stars * (heroId === 'thief' || heroId === 'abyss_sovereign' || heroId === 'eclipse_valkyrie' ? 0.04 : 0.025) +
       gunStats.critBonus +
       heroForgeLv * 0.015 +
-      (skinCfg?.critBonus || 0)
+      (skinCfg?.critBonus || 0) +
+      fusionCodexBonus.critBonus
   );
   const armorPct = Math.min(
     0.85,
@@ -7008,7 +7141,8 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       (armorCfg?.armorBonus || 0) +
       heroForge.armorAdd +
       (skinCfg?.armorBonus || 0) +
-      heroArmorBonus.armorBonus
+      heroArmorBonus.armorBonus +
+      fusionCodexBonus.armorBonus
   );
   const perLevelDmgBonus = heroId === 'abyss_sovereign' ? 0.72 : heroId === 'wizard' ? 0.55 : 0.28;
   const expMult =

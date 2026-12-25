@@ -720,6 +720,7 @@ export interface PersistentState {
   loadoutPresets?: SavedLoadoutPreset[];
   vehicleWeaponFusions?: VehicleWeaponFusion[];
   activeVehicleWeaponFusionId?: string | null;
+  unlockedFusionBlueprints?: Record<string, boolean>;
 }
 
 export interface VehicleWeaponFusion {
@@ -1304,6 +1305,11 @@ export interface RoadPickupEntity {
   bobPhase: number;
   val?: number;
   armorId?: BossArmorId;
+  spawnAge?: number;
+  vx?: number;
+  vy?: number;
+  z?: number;
+  vz?: number;
 }
 
 export type CasingStyle =

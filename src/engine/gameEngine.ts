@@ -79,6 +79,7 @@ import {
   DestructibleProp,
   BossTelegraphZone,
   ActiveShrineMod,
+  RoadPickupEntity,
   RolledSkillPerk,
   ShrineChoiceOption,
   ShrineOfferState,
@@ -710,6 +711,155 @@ function pushFloatingTextSafe(session: GameSession, ft: GameSession['floatingTex
 function pushParticleSafe(session: GameSession, pt: GameSession['particles'][number]) {
   if (session.particles.length >= getQualityParticleCap()) return;
   session.particles.push(pt);
+}
+
+function getPickupPalette(type: RoadPickupEntity['type']): [string, string, string] {
+  switch (type) {
+    case 'coin_jackpot':
+      return ['#ffe066', '#f59f00', '#ffffff'];
+    case 'coin_drop':
+      return ['#ffd43b', '#fab005', '#fff9db'];
+    case 'skull_bone':
+      return ['#ff2a4b', '#fff5f5', '#9b111e'];
+    case 'armor_fragment':
+      return ['#ff922b', '#ffd43b', '#74c0fc'];
+    case 'boss_armor':
+      return ['#ffd43b', '#cc5de8', '#ffffff'];
+    case 'diamond_gem':
+      return ['#22d3ee', '#a5f3fc', '#ffffff'];
+    case 'gacha_key':
+      return ['#ffd43b', '#66d9e8', '#ffffff'];
+    default:
+      return ['#8ce99a', '#51cf66', '#ffffff'];
+  }
+}
+
+function spawnRoadPickupAnimated(
+  session: GameSession,
+  pk: RoadPickupEntity,
+  isBossDrop = false
+) {
+  const ang = Math.random() * Math.PI * 2;
+  const spd = isBossDrop ? 75 + Math.random() * 95 : 42 + Math.random() * 58;
+  const launchVz =
+    pk.type === 'coin_jackpot'
+      ? 225
+      : pk.type === 'armor_fragment' || pk.type === 'boss_armor'
+      ? 215
+      : pk.type === 'skull_bone'
+      ? 185 + Math.random() * 45
+      : pk.type === 'diamond_gem'
+      ? 195
+      : 155 + Math.random() * 35;
+
+  const animated: RoadPickupEntity = {
+    ...pk,
+    spawnAge: 0,
+    vx: pk.vx ?? Math.cos(ang) * spd,
+    vy: pk.vy ?? Math.sin(ang) * spd,
+    z: pk.z ?? 6,
+    vz: pk.vz ?? launchVz,
+  };
+  session.roadPickups.push(animated);
+
+  const [c1, c2, c3] = getPickupPalette(pk.type);
+  const count =
+    pk.type === 'coin_jackpot' || pk.type === 'boss_armor'
+      ? 12
+      : pk.type === 'armor_fragment' || pk.type === 'skull_bone'
+      ? 9
+      : pk.type === 'coin_drop' || pk.type === 'diamond_gem'
+      ? 7
+      : 5;
+
+  for (let i = 0; i < count; i++) {
+    const pa = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+    const pSpd = 38 + Math.random() * (isBossDrop ? 125 : 82);
+    const kind =
+      pk.type === 'armor_fragment' || pk.type === 'boss_armor'
+        ? i % 2 === 0
+          ? 'crit_shard'
+          : 'spark'
+        : pk.type === 'skull_bone'
+        ? i % 3 === 0
+          ? 'smoke'
+          : 'ember'
+        : i % 2 === 0
+        ? 'spark'
+        : 'pixel';
+    pushParticleSafe(session, {
+      x: pk.x,
+      y: pk.y - 4,
+      vx: Math.cos(pa) * pSpd,
+      vy: Math.sin(pa) * pSpd - (35 + Math.random() * 45),
+      size: 2.2 + Math.random() * 2.6,
+      color: i % 3 === 0 ? c3 : i % 2 === 0 ? c1 : c2,
+      life: 0.34 + Math.random() * 0.28,
+      maxLife: 0.62,
+      particleKind: kind,
+    });
+  }
+
+  if (
+    pk.type === 'coin_jackpot' ||
+    pk.type === 'armor_fragment' ||
+    pk.type === 'boss_armor' ||
+    pk.type === 'skull_bone' ||
+    pk.type === 'diamond_gem'
+  ) {
+    pushShockwaveSafe(session, {
+      x: pk.x,
+      y: pk.y,
+      radius: 4,
+      maxRadius: pk.type === 'coin_jackpot' || pk.type === 'boss_armor' ? 56 : 38,
+      life: 0.32,
+      maxLife: 0.32,
+      color: c1,
+      lineWidth: pk.type === 'coin_jackpot' || pk.type === 'boss_armor' ? 3.2 : 2.2,
+    });
+  }
+}
+
+function spawnPickupCollectBurst(
+  session: GameSession,
+  x: number,
+  y: number,
+  type: RoadPickupEntity['type']
+) {
+  const [c1, c2, c3] = getPickupPalette(type);
+  const count =
+    type === 'coin_jackpot' || type === 'boss_armor'
+      ? 14
+      : type === 'armor_fragment' || type === 'skull_bone' || type === 'diamond_gem'
+      ? 10
+      : 7;
+
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+    const spd = 45 + Math.random() * 95;
+    pushParticleSafe(session, {
+      x,
+      y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 40,
+      size: 2 + Math.random() * 2.4,
+      color: i % 3 === 0 ? c3 : i % 2 === 0 ? c1 : c2,
+      life: 0.28 + Math.random() * 0.22,
+      maxLife: 0.5,
+      particleKind: type === 'armor_fragment' ? 'crit_shard' : 'spark',
+    });
+  }
+
+  pushShockwaveSafe(session, {
+    x,
+    y,
+    radius: 5,
+    maxRadius: type === 'coin_jackpot' || type === 'boss_armor' ? 54 : 34,
+    life: 0.24,
+    maxLife: 0.24,
+    color: c1,
+    lineWidth: type === 'coin_jackpot' ? 3 : 2,
+  });
 }
 
 function getEnemyPixelThemeColors(enemy: EnemyEntity): [string, string, string] {
@@ -3231,38 +3381,38 @@ function damageEnemy(
         type: 'god_chest',
         bobPhase: 0,
       });
-      session.roadPickups.push({
+      spawnRoadPickupAnimated(session, {
         x: enemy.x + 26,
         y: enemy.y - 12,
         type: 'coin_jackpot',
         bobPhase: 0.4,
         val: Math.round((250 + session.wave * 95) * lateWaveMult),
-      });
+      }, true);
       const bossSkulls = 2 + Math.min(4, Math.floor(session.wave / 3));
       for (let sk = 0; sk < bossSkulls; sk++) {
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x + (Math.random() - 0.5) * 48,
           y: enemy.y + (Math.random() - 0.5) * 48,
           type: 'skull_bone',
           bobPhase: Math.random() * Math.PI,
           val: 1,
-        });
+        }, true);
       }
-      session.roadPickups.push({
+      spawnRoadPickupAnimated(session, {
         x: enemy.x - 28,
         y: enemy.y + 14,
         type: 'armor_fragment',
         bobPhase: 0.8,
         val: 1,
-      });
+      }, true);
       const droppedArmorId = getBossArmorForBossVariant(enemy.bossVariant);
-      session.roadPickups.push({
+      spawnRoadPickupAnimated(session, {
         x: enemy.x + 28,
         y: enemy.y + 18,
         type: 'boss_armor',
         bobPhase: 1.2,
         armorId: droppedArmorId,
-      });
+      }, true);
       // Roll a Universal Vehicle Armor Plate drop from Boss chest/kill (boosted by Hero Luck & Difficulty!)
       const heroStars = session.heroStars || 0;
       const heroCfg = HEROES.find((h) => h.id === session.heroId);
@@ -3319,7 +3469,7 @@ function damageEnemy(
 
       if (session.kills % 10 === 0) {
         const jackpotVal = Math.round((140 + session.wave * 55) * lateWaveMult * luckCoinMult);
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x,
           y: enemy.y,
           type: 'coin_jackpot',
@@ -3336,7 +3486,7 @@ function damageEnemy(
         });
       } else if (session.kills % 5 === 0) {
         const coinVal = Math.round((40 + session.wave * 18) * lateWaveMult * luckCoinMult);
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x,
           y: enemy.y,
           type: 'coin_drop',
@@ -3348,7 +3498,7 @@ function damageEnemy(
       // Rare Diamond drop from normal mobs & brutes, scaled by hero drop luck
       const diaChance = (enemy.isBrute ? 0.075 : 0.028) * Math.min(3.4, effectiveDropLuck);
       if (Math.random() < diaChance) {
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x + (Math.random() - 0.5) * 14,
           y: enemy.y + (Math.random() - 0.5) * 14,
           type: 'diamond_gem',
@@ -3359,7 +3509,7 @@ function damageEnemy(
 
       const skullChance = session.heroId === 'abyss_sovereign' ? (enemy.isBrute ? 0.55 : 0.34) : 0;
       if (session.wave >= 3 && Math.random() < skullChance) {
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x + (Math.random() - 0.5) * 16,
           y: enemy.y + (Math.random() - 0.5) * 16,
           type: 'skull_bone',
@@ -3367,7 +3517,7 @@ function damageEnemy(
           val: 1,
         });
       } else if (Math.random() < 0.045) {
-        session.roadPickups.push({
+        spawnRoadPickupAnimated(session, {
           x: enemy.x,
           y: enemy.y,
           type: Math.random() < 0.35 ? 'heal_kit' : 'skill_scroll',
@@ -18311,10 +18461,93 @@ export function stepGame(
     }
   }
 
-  // Road Pickups (Coins, Jackpot Coins, Skulls, Heal Kits, Chests & God Chests)
+  // Road Pickups (Coins, Jackpot Coins, Skulls, Armor Fragments, Heal Kits, Chests & God Chests)
   for (let i = session.roadPickups.length - 1; i >= 0; i--) {
     const pk = session.roadPickups[i];
     pk.bobPhase += dt * 5;
+    pk.spawnAge = (pk.spawnAge || 0) + dt;
+
+    // Outward drop drift with smooth drag
+    if (pk.vx || pk.vy) {
+      pk.x += (pk.vx || 0) * dt;
+      pk.y += (pk.vy || 0) * dt;
+      const drag = Math.exp(-4.8 * dt);
+      pk.vx = Math.abs((pk.vx || 0) * drag) < 1.5 ? 0 : (pk.vx || 0) * drag;
+      pk.vy = Math.abs((pk.vy || 0) * drag) < 1.5 ? 0 : (pk.vy || 0) * drag;
+    }
+
+    // Bouncing vertical arc when freshly dropped
+    if ((pk.z || 0) > 0 || (pk.vz || 0) !== 0) {
+      let z = pk.z || 0;
+      let vz = (pk.vz || 0) - 560 * dt;
+      z += vz * dt;
+      if (z <= 0) {
+        z = 0;
+        if (vz < -55) {
+          vz = -vz * 0.42;
+          // Small bounce spark/dust puff on landing
+          if (
+            session.particles.length < MAX_PARTICLES * 0.8 &&
+            (pk.type === 'coin_drop' ||
+              pk.type === 'coin_jackpot' ||
+              pk.type === 'skull_bone' ||
+              pk.type === 'armor_fragment' ||
+              pk.type === 'boss_armor')
+          ) {
+            const [bc] = getPickupPalette(pk.type);
+            for (let bp = 0; bp < 2; bp++) {
+              pushParticleSafe(session, {
+                x: pk.x + (Math.random() - 0.5) * 8,
+                y: pk.y + 3,
+                vx: (Math.random() - 0.5) * 44,
+                vy: -18 - Math.random() * 24,
+                size: 2,
+                color: bc,
+                life: 0.22,
+                maxLife: 0.22,
+                particleKind: 'spark',
+              });
+            }
+          }
+        } else {
+          vz = 0;
+        }
+      }
+      pk.z = z;
+      pk.vz = vz;
+    }
+
+    // Subtle ambient floating particles while resting in world
+    if (
+      session.particles.length < MAX_PARTICLES * 0.78 &&
+      (pk.type === 'coin_drop' ||
+        pk.type === 'coin_jackpot' ||
+        pk.type === 'skull_bone' ||
+        pk.type === 'armor_fragment' ||
+        pk.type === 'diamond_gem')
+    ) {
+      const rate =
+        pk.type === 'coin_jackpot'
+          ? 6.5
+          : pk.type === 'armor_fragment' || pk.type === 'skull_bone'
+          ? 4.2
+          : 2.8;
+      if (Math.random() < dt * rate) {
+        const [ac1, ac2] = getPickupPalette(pk.type);
+        pushParticleSafe(session, {
+          x: pk.x + (Math.random() - 0.5) * 14,
+          y: pk.y - (pk.z || 0) + (Math.random() - 0.5) * 10,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -24 - Math.random() * 26,
+          size: pk.type === 'coin_jackpot' ? 2.6 : 2,
+          color: Math.random() < 0.65 ? ac1 : ac2,
+          life: 0.42 + Math.random() * 0.22,
+          maxLife: 0.64,
+          particleKind: pk.type === 'skull_bone' ? 'ember' : 'spark',
+        });
+      }
+    }
+
     if (pk.type === 'skull_bone' && session.heroId !== 'abyss_sovereign') {
       continue;
     }
@@ -18329,35 +18562,44 @@ export function stepGame(
     const grabDist = isMagneticLoot ? p.radius + 46 : p.radius + 26;
     const d = Math.hypot(p.x - pk.x, p.y - pk.y);
     if (isMagneticLoot && d < p.pickupRadius + 115) {
-      pk.x += ((p.x - pk.x) / Math.max(1, d)) * 420 * dt;
-      pk.y += ((p.y - pk.y) / Math.max(1, d)) * 420 * dt;
+      pk.vx = 0;
+      pk.vy = 0;
+      const pullSpd = 380 + Math.max(0, 1 - d / Math.max(1, p.pickupRadius + 115)) * 180;
+      pk.x += ((p.x - pk.x) / Math.max(1, d)) * pullSpd * dt;
+      pk.y += ((p.y - pk.y) / Math.max(1, d)) * pullSpd * dt;
     } else if (!isMagneticLoot && d < p.pickupRadius + 35) {
       pk.x += ((p.x - pk.x) / Math.max(1, d)) * 180 * dt;
       pk.y += ((p.y - pk.y) / Math.max(1, d)) * 180 * dt;
     }
     if (d < grabDist) {
+      const cx = pk.x;
+      const cy = pk.y - (pk.z || 0);
       if (pk.type === 'diamond_gem') {
         const gain = pk.val || 1;
         session.runDiamonds += gain;
         audioEngine.pickupExp();
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, { x: p.x, y: p.y - 28, text: `+${gain} 💎 KIM CƯƠNG`, color: '#22d3ee', life: 0.9, big: true });
       } else if (pk.type === 'gacha_key') {
         const gain = pk.val || 1;
         session.runGachaKeys += gain;
         audioEngine.upgrade();
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, { x: p.x, y: p.y - 30, text: `+${gain} 🔑 CHÌA GACHA`, color: '#ffd43b', life: 1.0, big: true });
       } else if (pk.type === 'skull_bone') {
         const gain = pk.val || 1;
         session.runSkulls += gain;
         audioEngine.pickupExp();
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, { x: p.x, y: p.y - 26, text: `+${gain} 💀 ĐẦU LÂU`, color: '#ff2a4b', life: 0.75 });
       } else if (pk.type === 'armor_fragment') {
         const gain = pk.val || 1;
         session.runArmorFragments += gain;
         audioEngine.upgrade();
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, { x: p.x, y: p.y - 28, text: `+${gain} ⚒️ MẢNH RÈN GIÁP`, color: '#ff922b', life: 0.95, big: true });
       } else if (pk.type === 'boss_armor') {
@@ -18367,6 +18609,7 @@ export function stepGame(
           session.lootedArmors.push(armId);
         }
         audioEngine.pickupSkill(3);
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, {
           x: p.x,
@@ -18382,6 +18625,7 @@ export function stepGame(
         const gain = Math.round(baseGain * getShrineAggregates(session).coinsMult);
         session.runCoins += gain;
         audioEngine.pickupExp();
+        spawnPickupCollectBurst(session, cx, cy, pk.type);
         swapPop(session.roadPickups, i);
         pushFloatingTextSafe(session, {
           x: p.x,
@@ -19563,51 +19807,130 @@ export function renderGameSession(
     }
   }
 
-  // 4. Road Pickups
+  // 4. Road Pickups (with bouncing drop arc, shrinking ground shadow, pop-in scale & glowing aura rings)
   for (const pk of session.roadPickups) {
     if (pk.x < minCamX || pk.x > maxCamX || pk.y < minCamY || pk.y > maxCamY) continue;
-    const bob = Math.sin(pk.bobPhase) * 4;
+    const zLift = pk.z || 0;
+    const bob = Math.sin(pk.bobPhase) * 4.2 - zLift;
+    const age = pk.spawnAge ?? 1;
+    const popScale = age < 0.28 ? 0.55 + 0.62 * Math.sin((age / 0.28) * Math.PI * 0.75) : 1;
+    const drawY = pk.y - zLift;
+    const isHighlightedLoot =
+      pk.type === 'coin_drop' ||
+      pk.type === 'coin_jackpot' ||
+      pk.type === 'skull_bone' ||
+      pk.type === 'armor_fragment' ||
+      pk.type === 'boss_armor' ||
+      pk.type === 'diamond_gem';
+
+    if (isHighlightedLoot) {
+      const shadowScale = Math.max(0.42, 1 - (zLift + Math.max(0, -Math.sin(pk.bobPhase) * 4)) * 0.016);
+      const pulse = 0.5 + 0.5 * Math.sin(pk.bobPhase * 1.3);
+      const [ac1, ac2] = getPickupPalette(pk.type);
+      ctx.save();
+      // Dynamic ground shadow shrinking as pickup floats upward
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(pk.x, pk.y + 8, (pk.type === 'coin_jackpot' ? 15 : 10) * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Soft radial aura ring (zero shadowBlur!)
+      ctx.strokeStyle = ac1;
+      ctx.globalAlpha = 0.22 + pulse * 0.28;
+      ctx.lineWidth = pk.type === 'coin_jackpot' ? 2.4 : 1.7;
+      ctx.beginPath();
+      ctx.arc(pk.x, drawY + Math.sin(pk.bobPhase) * 4.2, (pk.type === 'coin_jackpot' ? 18 : 13) + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      // Crisp twinkling star glint
+      if (pulse > 0.72) {
+        const gSize = (pulse - 0.72) * 18;
+        ctx.globalAlpha = (pulse - 0.72) * 3.1;
+        ctx.fillStyle = ac2;
+        const gx = pk.x + (pk.type === 'coin_jackpot' ? 8 : 6);
+        const gy = drawY + Math.sin(pk.bobPhase) * 4.2 - 8;
+        ctx.fillRect(gx - gSize * 0.5, gy - 0.8, gSize, 1.6);
+        ctx.fillRect(gx - 0.8, gy - gSize * 0.5, 1.6, gSize);
+      }
+      ctx.restore();
+    }
+
     if (pk.type === 'skull_bone') {
-      drawSkullPickup(ctx, pk.x, pk.y, pk.bobPhase);
+      ctx.save();
+      if (popScale !== 1) {
+        ctx.translate(pk.x, drawY);
+        ctx.scale(popScale, popScale);
+        drawSkullPickup(ctx, 0, 0, pk.bobPhase);
+      } else {
+        drawSkullPickup(ctx, pk.x, drawY, pk.bobPhase);
+      }
+      ctx.restore();
     } else if (pk.type === 'diamond_gem') {
-      drawDiamondPickup(ctx, pk.x, pk.y, pk.bobPhase);
+      ctx.save();
+      if (popScale !== 1) {
+        ctx.translate(pk.x, drawY);
+        ctx.scale(popScale, popScale);
+        drawDiamondPickup(ctx, 0, 0, pk.bobPhase);
+      } else {
+        drawDiamondPickup(ctx, pk.x, drawY, pk.bobPhase);
+      }
+      ctx.restore();
     } else if (pk.type === 'gacha_key') {
-      drawGachaKeyPickup(ctx, pk.x, pk.y, pk.bobPhase);
+      drawGachaKeyPickup(ctx, pk.x, drawY, pk.bobPhase);
     } else if (pk.type === 'armor_fragment') {
-      drawArmorFragmentPickup(ctx, pk.x, pk.y, pk.bobPhase);
+      ctx.save();
+      if (popScale !== 1) {
+        ctx.translate(pk.x, drawY);
+        ctx.scale(popScale, popScale);
+        drawArmorFragmentPickup(ctx, 0, 0, pk.bobPhase);
+      } else {
+        drawArmorFragmentPickup(ctx, pk.x, drawY, pk.bobPhase);
+      }
+      ctx.restore();
     } else if (pk.type === 'boss_armor') {
-      drawBossArmorPickup(ctx, pk.x, pk.y, pk.bobPhase, pk.armorId || 'demon_plate');
+      ctx.save();
+      if (popScale !== 1) {
+        ctx.translate(pk.x, drawY);
+        ctx.scale(popScale, popScale);
+        drawBossArmorPickup(ctx, 0, 0, pk.bobPhase, pk.armorId || 'demon_plate');
+      } else {
+        drawBossArmorPickup(ctx, pk.x, drawY, pk.bobPhase, pk.armorId || 'demon_plate');
+      }
+      ctx.restore();
     } else if (pk.type === 'coin_drop') {
       ctx.save();
+      ctx.translate(pk.x, pk.y + bob);
+      const spinX = Math.max(0.45, Math.abs(Math.cos(pk.bobPhase * 0.7)));
+      ctx.scale(popScale * spinX, popScale);
       ctx.fillStyle = '#0b0d0c';
       ctx.beginPath();
-      ctx.arc(pk.x, pk.y + bob, 9, 0, Math.PI * 2);
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffd43b';
       ctx.beginPath();
-      ctx.arc(pk.x, pk.y + bob, 7, 0, Math.PI * 2);
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff9db';
-      ctx.fillRect(pk.x - 2, pk.y - 4 + bob, 3, 7);
+      ctx.fillRect(-2, -4, 3, 7);
       ctx.restore();
     } else if (pk.type === 'coin_jackpot') {
       ctx.save();
+      ctx.translate(pk.x, pk.y + bob);
+      ctx.scale(popScale, popScale);
       ctx.fillStyle = 'rgba(255, 212, 59, 0.25)';
       ctx.beginPath();
-      ctx.arc(pk.x, pk.y + bob, 18, 0, Math.PI * 2);
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
       ctx.fill();
       for (let c = -1; c <= 1; c++) {
         ctx.fillStyle = '#0b0d0c';
         ctx.beginPath();
-        ctx.arc(pk.x + c * 6, pk.y + bob + (c === 0 ? -3 : 2), 9, 0, Math.PI * 2);
+        ctx.arc(c * 6, c === 0 ? -3 : 2, 9, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = c === 0 ? '#ffe066' : '#f59f00';
         ctx.beginPath();
-        ctx.arc(pk.x + c * 6, pk.y + bob + (c === 0 ? -3 : 2), 7, 0, Math.PI * 2);
+        ctx.arc(c * 6, c === 0 ? -3 : 2, 7, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(pk.x - 1, pk.y - 7 + bob, 2, 4);
+      ctx.fillRect(-1, -7, 2, 4);
       ctx.restore();
     } else if (pk.type === 'god_chest') {
       ctx.save();
@@ -23109,7 +23432,7 @@ function renderFirstPersonGameSession(
   }
 
   for (const pk of session.roadPickups) {
-    const pr = toScreen(pk.x, pk.y, 8 + Math.sin(pk.bobPhase) * 4);
+    const pr = toScreen(pk.x, pk.y, 8 + (pk.z || 0) + Math.sin(pk.bobPhase) * 4);
     if (!pr) continue;
     items.push({
       fwd: pr.fwd,
@@ -23120,6 +23443,8 @@ function renderFirstPersonGameSession(
         ctx.scale(sc, sc);
         if (pk.type === 'skull_bone') {
           drawSkullPickup(ctx, 0, 0, pk.bobPhase);
+        } else if (pk.type === 'armor_fragment') {
+          drawArmorFragmentPickup(ctx, 0, 0, pk.bobPhase);
         } else if (pk.type === 'diamond_gem') {
           drawDiamondPickup(ctx, 0, 0, pk.bobPhase);
         } else if (pk.type === 'gacha_key') {
