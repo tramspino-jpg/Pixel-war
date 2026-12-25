@@ -718,6 +718,32 @@ export interface PersistentState {
   unlockedTitles?: Record<string, boolean>;
   equippedTitleId?: string;
   loadoutPresets?: SavedLoadoutPreset[];
+  vehicleWeaponFusions?: VehicleWeaponFusion[];
+  activeVehicleWeaponFusionId?: string | null;
+}
+
+export interface VehicleWeaponFusion {
+  id: string;
+  name: string;
+  vehicleId: VehicleId;
+  gunId: GunId;
+  tier?: 'A' | 'S' | 'SS' | 'SSS';
+  blueprintId?: string;
+  primaryColor: string;
+  secondaryColor: string;
+  passiveName: string;
+  passiveDesc: string;
+  combinedSkillName?: string;
+  combinedSkillDesc?: string;
+  passiveKind: 'plasma_bolt' | 'cryo_aura' | 'ember_trail' | 'void_siphon' | 'crit_overcharge' | 'rapid_barrage' | 'shock_ram';
+  dmgPct: number;
+  fireRatePct: number;
+  speedBonus: number;
+  hpBonus: number;
+  armorPct: number;
+  critBonus: number;
+  aoePct: number;
+  createdAt: number;
 }
 
 export interface SavedLoadoutPreset {
@@ -1752,6 +1778,10 @@ export interface HudSnapshot {
   gunReloadPct?: number;
   gunReloading?: boolean;
   gunChamberPct?: number;
+  activeHybridName?: string;
+  activeHybridColorA?: string;
+  activeHybridColorB?: string;
+  activeHybridPassive?: string;
   stamina: number;
   maxStamina: number;
   shieldActive: boolean;

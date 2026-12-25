@@ -67,6 +67,7 @@ import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
 import { LeaderboardModal } from './LeaderboardModal';
 import { LoadoutPresetsBar } from './LoadoutPresetsBar';
+import { VehicleWeaponFusionLab } from './VehicleWeaponFusionLab';
 import { MossyChestModal } from './MossyChestModal';
 import { PetModal, PetPreviewCanvas } from './PetModal';
 import { ShopModal, ShopMode } from './ShopModal';
@@ -775,6 +776,17 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc]" />
                   <span>Pet Đồng Hành ({PETS.length}) &amp; Trang Bị Pet</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.uiClick();
+                    document.getElementById('vehicle-fusion-lab')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  className="col-span-3 combat-btn min-h-[38px] px-2 py-1.5 bg-gradient-to-r from-[#1f1238] via-[#133245] to-[#361d0f] border-[#22d3ee]/70 text-[#e0f2fe] text-[11px] font-black flex items-center justify-center gap-1.5"
+                >
+                  <Flame className="w-3.5 h-3.5 text-[#ffd43b]" />
+                  <span>Hợp Thể Xe &amp; Vũ Khí (Siêu Xe)</span>
+                </button>
               </div>
             )}
 
@@ -1053,6 +1065,18 @@ export const Lobby: React.FC<LobbyProps> = ({
               >
                 <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
                 <span>Lò Rèn</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.uiClick();
+                  document.getElementById('vehicle-fusion-lab')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+                className="combat-btn min-h-[38px] px-3 py-1.5 bg-gradient-to-r from-[#1f1238] via-[#133245] to-[#361d0f] hover:brightness-115 border-[#22d3ee]/65 text-[#e0f2fe] text-xs font-black flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <Flame className="w-3.5 h-3.5 text-[#ffd43b]" />
+                <span>Hợp Thể</span>
               </button>
 
               <button
@@ -1341,6 +1365,9 @@ export const Lobby: React.FC<LobbyProps> = ({
 
           {/* Saved Hero Loadout Presets (Quick Swap up to 6 Named Builds) */}
           <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="full" />
+
+          {/* Vehicle + Weapon Fusion Lab (Forge brand-new Hybrid Vehicles & Weapons) */}
+          <VehicleWeaponFusionLab state={state} onUpdateState={onUpdateState} variant="full" />
         </section>
 
         {/* 02. Selectable 5 Biomes & Terrain Mastery Stats */}

@@ -1094,12 +1094,61 @@ class SoundEngine {
   }
 
   levelUp() {
-    this.sidechainDuck(0.35, 0.65);
-    this.subBassPunch(72, 28, 0.28, 0.26, 0, true);
-    this.tone(392, 'triangle', 0.12, 0.11, 440, 0, true, 'clean', true, -0.4);
-    this.tone(523.25, 'triangle', 0.14, 0.12, 587.33, 0.075, true, 'clean', true, -0.14);
-    this.tone(659.25, 'triangle', 0.16, 0.13, 783.99, 0.15, true, 'clean', true, 0.14);
-    this.tone(783.99, 'sine', 0.36, 0.16, 1046.5, 0.23, true, 'clean', true, 0.36);
+    this.sidechainDuck(0.35, 0.72);
+    this.subBassPunch(76, 28, 0.3, 0.28, 0, true);
+    this.tone(392, 'triangle', 0.14, 0.12, 440, 0, true, 'clean', true, -0.42);
+    this.tone(523.25, 'triangle', 0.16, 0.12, 587.33, 0.07, true, 'clean', true, -0.16);
+    this.tone(659.25, 'triangle', 0.18, 0.13, 783.99, 0.14, true, 'clean', true, 0.16);
+    this.tone(783.99, 'sine', 0.4, 0.16, 1046.5, 0.21, true, 'clean', true, 0.38);
+    // Sparkling high harmonic crown chime
+    this.tone(1567.98, 'sine', 0.34, 0.06, 2093, 0.26, true, 'clean', false, -0.3);
+    this.tone(2093, 'sine', 0.38, 0.055, 2637, 0.32, true, 'clean', false, 0.32);
+  }
+
+  /**
+   * Epic multi-stage forge fanfare when fusing a Vehicle + Weapon into a new Hybrid!
+   */
+  public fusionForge() {
+    if (!this.enabled) return;
+    this.sidechainDuck(0.28, 1.05);
+    // Stage 1: Heavy anvil impact + metallic spark hiss
+    this.subBassPunch(108, 22, 0.44, 0.42, 0, true);
+    this.shapedNoise('debris', 0.22, 0.22, 3100, 'bandpass', 1.8, 1100, 0, true, 'fx', true, -0.2);
+    this.tone(880, 'triangle', 0.28, 0.12, 660, 0.01, true, 'clean', true, -0.35);
+    this.tone(1318.5, 'sine', 0.32, 0.09, 1046.5, 0.02, true, 'clean', false, 0.35);
+    // Stage 2: Arc-weld energy rise
+    this.shapedNoise('white', 0.36, 0.14, 1800, 'bandpass', 2.4, 5400, 0.12, true, 'clean', false, 0.18);
+    this.tone(220, 'sawtooth', 0.34, 0.09, 880, 0.12, true, 'fx', false, -0.25);
+    // Stage 3: Heroic stereo chord lock-in
+    this.subBassPunch(84, 30, 0.48, 0.32, 0.42, true);
+    this.tone(523.25, 'triangle', 0.42, 0.12, 523.25, 0.42, true, 'clean', true, -0.4);
+    this.tone(659.25, 'triangle', 0.45, 0.12, 659.25, 0.46, true, 'clean', true, 0);
+    this.tone(783.99, 'triangle', 0.5, 0.13, 783.99, 0.5, true, 'clean', true, 0.4);
+    this.tone(1046.5, 'sine', 0.62, 0.15, 1046.5, 0.54, true, 'clean', true, 0);
+    this.tone(1567.98, 'sine', 0.52, 0.065, 2093, 0.58, true, 'clean', false, 0.3);
+  }
+
+  /**
+   * Crisp turbine spool + lock-in chime when equipping a forged Hybrid Vehicle-Weapon.
+   */
+  public hybridActivate() {
+    if (!this.enabled) return;
+    this.tone(140, 'sawtooth', 0.22, 0.09, 480, 0, true, 'fx', false, -0.22);
+    this.shapedNoise('pink', 0.2, 0.08, 900, 'bandpass', 2.0, 2600, 0.02, false, 'clean', false, 0.22);
+    this.tone(659.25, 'triangle', 0.16, 0.1, 880, 0.14, true, 'clean', true, -0.28);
+    this.tone(987.77, 'sine', 0.24, 0.12, 1318.5, 0.2, true, 'clean', true, 0.28);
+  }
+
+  /**
+   * Punchy subtle vehicle engine turbo rev on dash or speed boost.
+   */
+  public engineRev(isHybrid = false) {
+    if (!this.enabled) return;
+    this.tone(isHybrid ? 78 : 64, 'sawtooth', 0.16, 0.075, isHybrid ? 175 : 132, 0, false, 'fx', false, 0);
+    this.shapedNoise('pink', 0.14, 0.055, isHybrid ? 1200 : 820, 'bandpass', 1.8, isHybrid ? 2600 : 1500, 0, false, 'fx', false, 0);
+    if (isHybrid) {
+      this.tone(520, 'sine', 0.14, 0.04, 1080, 0.02, false, 'clean', false, 0.22);
+    }
   }
 
   hitEnemy(isCrit = false, pan = 0) {
@@ -1195,12 +1244,14 @@ class SoundEngine {
   }
 
   bossSpawn() {
-    this.sidechainDuck(0.25, 1.0);
-    this.subBassPunch(110, 18, 0.85, 0.5, 0, true);
-    this.tone(98, 'sawtooth', 0.45, 0.22, 45, 0, true, 'fx', true, -0.25);
-    this.tone(146.8, 'sawtooth', 0.42, 0.16, 72, 0.05, true, 'fx', true, 0.25);
+    this.sidechainDuck(0.24, 1.15);
+    this.subBassPunch(110, 18, 0.92, 0.52, 0, true);
+    this.tone(98, 'sawtooth', 0.48, 0.22, 45, 0, true, 'fx', true, -0.32);
+    this.tone(146.8, 'sawtooth', 0.44, 0.16, 72, 0.05, true, 'fx', true, 0.32);
+    this.tone(49, 'sawtooth', 0.65, 0.16, 36.7, 0.04, true, 'fx', true, 0);
     this.noise(0.45, 0.22, 420, 'lowpass', 90, 0, true, 'fx', true);
-    this.tone(82, 'sawtooth', 0.55, 0.2, 38, 0.26, true, 'fx', true);
+    this.tone(82, 'sawtooth', 0.6, 0.21, 38, 0.26, true, 'fx', true, -0.18);
+    this.tone(123.47, 'sawtooth', 0.52, 0.14, 58, 0.3, true, 'fx', false, 0.18);
   }
 
   /**

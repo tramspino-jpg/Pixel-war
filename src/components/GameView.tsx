@@ -708,7 +708,10 @@ export const GameView: React.FC<GameViewProps> = ({
       const canvas = canvasRef.current;
       if (!container || !canvas) return;
       const rect = container.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const qualityPref = viewSettingsRef.current.graphicsQuality || 'balanced';
+      const isCompactViewport = window.innerWidth < 768;
+      const dprCap = qualityPref === 'smooth' ? 1.25 : isCompactViewport ? 1.5 : 2;
+      const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
       const cssW = Math.max(320, Math.floor(rect.width));
       const cssH = Math.max(240, Math.floor(rect.height));
       canvas.width = Math.round(cssW * dpr);
@@ -743,7 +746,10 @@ export const GameView: React.FC<GameViewProps> = ({
       if (canvas && container && sess) {
         const ctx = canvas.getContext('2d', { alpha: false });
         const rect = container.getBoundingClientRect();
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const qualityPref = viewSettingsRef.current.graphicsQuality || 'balanced';
+        const isCompactViewport = window.innerWidth < 768;
+        const dprCap = qualityPref === 'smooth' ? 1.25 : isCompactViewport ? 1.5 : 2;
+        const dpr = Math.min(dprCap, window.devicePixelRatio || 1);
         const viewW = Math.max(320, Math.floor(rect.width));
         const viewH = Math.max(240, Math.floor(rect.height));
         const curZoom = Math.max(0.52, Math.min(1.8, viewSettingsRef.current.cameraZoom || 1.12));
@@ -1977,6 +1983,8 @@ export const GameView: React.FC<GameViewProps> = ({
                   <span>
                     {hud.vehicleDestroyed
                       ? '⚠️ ĐANG ĐI BỘ (XE ĐÃ HƯ · CHẬM & YẾU GIÁP!)'
+                      : hud.activeHybridName
+                      ? `⚡ HỢP THỂ: ${hud.activeHybridName}`
                       : `🛡️ XE TĂNG: ${hud.vehicleName}`}
                   </span>
                   <span>
@@ -1999,6 +2007,17 @@ export const GameView: React.FC<GameViewProps> = ({
                     <div className="hud-bar-flow" style={{ '--hud-flow-dur': tankLow ? '1.3s' : '3.2s' } as React.CSSProperties} />
                   </div>
                 </div>
+                {hud.activeHybridName && !hud.vehicleDestroyed && hud.activeHybridPassive && (
+                  <div
+                    className="relative z-10 mt-1 flex items-center justify-between gap-1.5 px-1.5 py-0.5 rounded bg-black/55 border border-white/15 text-[9.5px] font-black hud-stat-glow"
+                    style={{
+                      color: hud.activeHybridColorA || '#67e8f9',
+                      borderColor: `${hud.activeHybridColorB || hud.activeHybridColorA || '#22d3ee'}66`,
+                    }}
+                  >
+                    <span className="truncate">⚡ [SPACE] {hud.activeHybridPassive}</span>
+                  </div>
+                )}
                 {hud.phase2Active && (
                   <div className="relative z-10 mt-1 text-[9.5px] font-black text-[#ffd43b]">
                     ⚡ ĐANG Ở PHASE 2 THỨC TỈNH!

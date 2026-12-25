@@ -79,6 +79,7 @@ import { ActiveSessionAccountRef, getAdminPasscodeLockoutRemainingSec, verifyAdm
 import { audioEngine } from '../utils/audio';
 import { AdminPanel } from './AdminPanel';
 import { LoadoutPresetsBar } from './LoadoutPresetsBar';
+import { VehicleWeaponFusionLab } from './VehicleWeaponFusionLab';
 import { drawEquippedWingSprite } from '../utils/sprites';
 import {
   GunPreviewCanvas,
@@ -1163,7 +1164,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
         )}
 
         {mode !== 'admin' && (
-          <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="compact" />
+          <div className="space-y-2">
+            <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="compact" />
+            <VehicleWeaponFusionLab state={state} onUpdateState={onUpdateState} variant="compact" />
+          </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 overflow-y-auto custom-scroll pr-1">

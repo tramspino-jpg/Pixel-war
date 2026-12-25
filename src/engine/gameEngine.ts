@@ -3,6 +3,7 @@ import {
   BOSS_RUSH_ORDER,
   BOSS_SKILL_POOLS,
   DARK_SMOKE_COLORS,
+  getActiveVehicleWeaponFusion,
   getAttachmentComputedStats,
   getAwakenedFusionById,
   getBiomeById,
@@ -4158,6 +4159,9 @@ export function triggerDash(
   p.dashCooldown = p.dashMaxCooldown * p.starCdrMult;
   p.invulnTimer = Math.max(p.invulnTimer, 0.3);
   p.dashTrailTimer = 0;
+  if (!session.vehicleDestroyed) {
+    audioEngine.engineRev(!!getActiveVehicleWeaponFusion(persist));
+  }
 
   // Perfect Dodge Counter: trigger when dashing right past an enemy projectile or close enemy!
   const nearProj = session.enemyProjectiles.some((pr) => Math.hypot(pr.x - p.x, pr.y - p.y) <= 98);
@@ -4394,6 +4398,12 @@ export function triggerVehicleSpecial(
   p.vehicleSkillCooldown = p.vehicleSkillMaxCooldown * p.starCdrMult;
   audioEngine.specialSkill();
   session.screenShake = Math.max(session.screenShake, 7);
+
+  // Trigger combined hybrid super-vehicle special skill burst!
+  const activeHybrid = getActiveVehicleWeaponFusion(persist);
+  if (activeHybrid && !session.vehicleDestroyed) {
+    triggerHybridCombinedSkillBurst(session, activeHybrid, dmgBase, cb);
+  }
 
   if (vehId === 'buggy_scout') {
     let dx = p.facingX;
@@ -11414,6 +11424,213 @@ function updateVehicleAttachments(session: GameSession, persist: PersistentState
         damageEnemy(session, t, dmg, true, cb);
         if (++hitCount >= 6) break;
       }
+    }
+  }
+
+  // Live passive combined skill loop for active forged Hybrid Vehicle-Weapons
+  const activeHybrid = getActiveVehicleWeaponFusion(persist);
+  if (activeHybrid && !session.vehicleDestroyed && !session.autoFirePaused) {
+    updateHybridFusionPassive(session, activeHybrid, dmgBase, dt, cb);
+  }
+}
+
+function triggerHybridCombinedSkillBurst(
+  session: GameSession,
+  hybrid: NonNullable<ReturnType<typeof getActiveVehicleWeaponFusion>>,
+  dmgBase: number,
+  cb: EngineCallbacks
+) {
+  const p = session.player;
+  const skillTitle = hybrid.combinedSkillName || hybrid.passiveName;
+  audioEngine.hybridActivate();
+  session.screenShake = Math.max(session.screenShake, 10);
+  session.shockwaves.push({
+    x: p.x,
+    y: p.y,
+    radius: 18,
+    maxRadius: 210,
+    life: 0.42,
+    maxLife: 0.42,
+    color: hybrid.primaryColor,
+    lineWidth: 6,
+  });
+  session.shockwaves.push({
+    x: p.x,
+    y: p.y,
+    radius: 10,
+    maxRadius: 155,
+    life: 0.36,
+    maxLife: 0.36,
+    color: hybrid.secondaryColor,
+    lineWidth: 4,
+  });
+  pushFloatingTextSafe(session, {
+    x: p.x,
+    y: p.y - 40,
+    text: `⚡ ${skillTitle.toUpperCase()}!`,
+    color: hybrid.secondaryColor,
+    life: 1.0,
+    big: true,
+  });
+
+  const projCount = hybrid.tier === 'SSS' ? 10 : hybrid.tier === 'SS' ? 8 : 6;
+  const dmg = Math.round(dmgBase * (hybrid.tier === 'SSS' ? 1.85 : hybrid.tier === 'SS' ? 1.55 : 1.3));
+  for (let i = 0; i < projCount; i++) {
+    const a = p.aimAngle + (i * Math.PI * 2) / projCount;
+    session.projectiles.push({
+      x: p.x + Math.cos(a) * 20,
+      y: p.y + Math.sin(a) * 20,
+      vx: Math.cos(a) * 470,
+      vy: Math.sin(a) * 470,
+      radius: hybrid.tier === 'SSS' ? 10 : 8,
+      dmg,
+      isCrit: true,
+      isFireball: hybrid.passiveKind === 'ember_trail',
+      projKind:
+        hybrid.passiveKind === 'cryo_aura'
+          ? 'cryo_shard'
+          : hybrid.passiveKind === 'void_siphon'
+          ? 'abyss_orb'
+          : hybrid.passiveKind === 'crit_overcharge'
+          ? 'rail_beam'
+          : 'tesla_orb',
+      angle: a,
+      color: i % 2 === 0 ? hybrid.primaryColor : hybrid.secondaryColor,
+      glowColor: hybrid.secondaryColor,
+      starTier: 3,
+      life: 1.05,
+      maxLife: 1.05,
+      pierce: hybrid.tier === 'SSS' ? 6 : 4,
+      aoeRadius: 48,
+      isHoming: hybrid.passiveKind === 'plasma_bolt' || hybrid.passiveKind === 'ember_trail',
+      hitSet: new Set(),
+    });
+  }
+
+  // Bonus signature effect based on hybrid element
+  if (hybrid.passiveKind === 'void_siphon') {
+    const heal = Math.round(p.maxHp * 0.08);
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    pushFloatingTextSafe(session, { x: p.x, y: p.y - 56, text: `+${heal} HP`, color: '#69db7c', life: 0.75 });
+  } else if (hybrid.passiveKind === 'cryo_aura') {
+    for (const e of session.enemies) {
+      if (e.hp > 0 && distSqWithin(e.x, e.y, p.x, p.y, 240)) {
+        e.slowTimer = Math.max(e.slowTimer || 0, e.isBoss ? 1.4 : 3.2);
+        e.stunTimer = Math.max(e.stunTimer || 0, e.isBoss ? 0.35 : 1.15);
+        damageEnemy(session, e, Math.round(dmg * 0.65), false, cb);
+      }
+    }
+  } else if (hybrid.passiveKind === 'shock_ram') {
+    for (const e of session.enemies) {
+      if (e.hp > 0 && distSqWithin(e.x, e.y, p.x, p.y, 220)) {
+        const ka = Math.atan2(e.y - p.y, e.x - p.x);
+        e.x += Math.cos(ka) * (e.isBoss ? 10 : 48);
+        e.y += Math.sin(ka) * (e.isBoss ? 10 : 48);
+        e.stunTimer = Math.max(e.stunTimer, e.isBoss ? 0.3 : 1.1);
+        damageEnemy(session, e, Math.round(dmg * 0.7), true, cb);
+      }
+    }
+  }
+}
+
+function updateHybridFusionPassive(
+  session: GameSession,
+  hybrid: NonNullable<ReturnType<typeof getActiveVehicleWeaponFusion>>,
+  dmgBase: number,
+  dt: number,
+  cb: EngineCallbacks
+) {
+  const p = session.player;
+  const kind = hybrid.passiveKind;
+  const prevT = session.elapsed - dt;
+  const freq =
+    kind === 'ember_trail'
+      ? 0.9
+      : kind === 'rapid_barrage'
+      ? 0.8
+      : kind === 'plasma_bolt'
+      ? 0.62
+      : kind === 'crit_overcharge'
+      ? 0.48
+      : 0.4;
+
+  if (Math.floor(prevT * freq) === Math.floor(session.elapsed * freq)) return;
+
+  const mult = hybrid.tier === 'SSS' ? 1.25 : hybrid.tier === 'SS' ? 1.0 : 0.78;
+  const dmg = Math.max(8, Math.round(dmgBase * mult * (0.75 + hybrid.dmgPct)));
+
+  if (kind === 'cryo_aura' || kind === 'shock_ram' || kind === 'void_siphon') {
+    const r = kind === 'shock_ram' ? 148 : 168;
+    session.shockwaves.push({
+      x: p.x,
+      y: p.y,
+      radius: 16,
+      maxRadius: r,
+      life: 0.34,
+      maxLife: 0.34,
+      color: kind === 'cryo_aura' ? '#38bdf8' : kind === 'void_siphon' ? '#c084fc' : hybrid.primaryColor,
+      lineWidth: 3.5,
+    });
+    let hitAny = false;
+    for (const e of session.enemies) {
+      if (e.hp <= 0 || !distSqWithin(e.x, e.y, p.x, p.y, r + e.radius)) continue;
+      hitAny = true;
+      if (kind === 'cryo_aura') {
+        e.slowTimer = Math.max(e.slowTimer || 0, e.isBoss ? 0.9 : 2.1);
+        e.stunTimer = Math.max(e.stunTimer || 0, e.isBoss ? 0.16 : 0.45);
+      }
+      if (kind === 'shock_ram') {
+        const ka = Math.atan2(e.y - p.y, e.x - p.x);
+        e.x += Math.cos(ka) * (e.isBoss ? 4 : 26);
+        e.y += Math.sin(ka) * (e.isBoss ? 4 : 26);
+      }
+      damageEnemy(session, e, dmg, kind === 'void_siphon', cb);
+    }
+    if (kind === 'void_siphon' && hitAny && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + Math.max(4, Math.round(p.maxHp * 0.025)));
+    }
+  } else if (kind === 'crit_overcharge' || kind === 'plasma_bolt') {
+    let hitCount = 0;
+    const maxTargets = kind === 'crit_overcharge' ? 3 : 4;
+    for (const e of session.enemies) {
+      if (e.hp <= 0 || !distSqWithin(e.x, e.y, p.x, p.y, 280)) continue;
+      pushLightningArcSafe(session, {
+        x1: p.x,
+        y1: p.y - 6,
+        x2: e.x,
+        y2: e.y,
+        life: 0.18,
+        color: hitCount % 2 === 0 ? hybrid.primaryColor : hybrid.secondaryColor,
+      });
+      damageEnemy(session, e, dmg, kind === 'crit_overcharge', cb);
+      if (++hitCount >= maxTargets) break;
+    }
+  } else {
+    // ember_trail / rapid_barrage
+    const count = kind === 'rapid_barrage' ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      const a = kind === 'ember_trail' ? p.aimAngle + Math.PI + (Math.random() - 0.5) * 0.6 : p.aimAngle + (i === 0 ? -0.22 : 0.22);
+      session.projectiles.push({
+        x: p.x + Math.cos(a) * 18,
+        y: p.y + Math.sin(a) * 18,
+        vx: Math.cos(a) * (kind === 'ember_trail' ? 130 : 480),
+        vy: Math.sin(a) * (kind === 'ember_trail' ? 130 : 480),
+        radius: 6.5,
+        dmg: Math.round(dmg * 0.85),
+        isCrit: false,
+        isFireball: kind === 'ember_trail',
+        projKind: kind === 'ember_trail' ? 'dragon_fireball' : 'tesla_orb',
+        angle: a,
+        color: i % 2 === 0 ? hybrid.primaryColor : hybrid.secondaryColor,
+        glowColor: hybrid.secondaryColor,
+        starTier: 2,
+        life: kind === 'ember_trail' ? 0.72 : 0.82,
+        maxLife: kind === 'ember_trail' ? 0.72 : 0.82,
+        pierce: 2,
+        aoeRadius: kind === 'ember_trail' ? 42 : 18,
+        isHoming: kind === 'rapid_barrage',
+        hitSet: new Set(),
+      });
     }
   }
 }
@@ -18549,6 +18766,13 @@ export function getHudSnapshot(
     vehicleMaxHp: Math.round(session.vehicleMaxHp || 1),
     vehicleDestroyed: !!session.vehicleDestroyed,
     vehicleName: vehStats.veh.name,
+    activeHybridName: getActiveVehicleWeaponFusion(persist)?.name,
+    activeHybridColorA: getActiveVehicleWeaponFusion(persist)?.primaryColor,
+    activeHybridColorB: getActiveVehicleWeaponFusion(persist)?.secondaryColor,
+    activeHybridPassive: (() => {
+      const f = getActiveVehicleWeaponFusion(persist);
+      return f?.combinedSkillName || f?.passiveName;
+    })(),
     phase2Active: !!session.phase2Active,
     phase2Available: !!(persist.unlockedHeroPhase2?.[session.heroId] && !session.phase2Active),
     phase2Transforming: session.phase2TransformTimer > 0,
@@ -20406,7 +20630,8 @@ export function renderGameSession(
             : (session.phase2TransformTimer / 0.6) * 86
           : 0;
       const heroOffsetX = facingDir === 'left' || facingDir === 'right' ? -p.facingX * 2 : 0;
-      const isTankVeh = !!getEquippedVehicleStats(persist).veh.isTank;
+      const activeVehRender = getEquippedVehicleStats(persist);
+      const isTankVeh = !!activeVehRender.veh.isTank;
       const onFootNow = !!session.vehicleDestroyed;
       const showVehNow = !hideHeroPreDrop && !onFootNow;
       const showHeroInVeh = !hideHeroPreDrop && (session.phase2Active || session.phase2TransformTimer > 0 || onFootNow || !isTankVeh || !!p.tankHatchOpen);
@@ -20414,6 +20639,73 @@ export function renderGameSession(
       const heroScaleMult = Math.max(1.0, Math.min(1.6, sCfg.heroScale || 1.28));
       const heroScale = (session.phase2Active ? 2.95 : session.phase2TransformTimer > 0 ? 2.82 : 2.42) * heroScaleMult;
       const vehScale = (isTankVeh ? 2.88 : 2.62) * (0.85 + heroScaleMult * 0.22);
+
+      // Hybrid Vehicle-Weapon Dual-Color Underglow Aura & Orbiting Energy Sparks (zero shadowBlur!)
+      const activeHybrid = getActiveVehicleWeaponFusion(persist);
+      if (activeHybrid && showVehNow) {
+        const pulse = 0.5 + 0.5 * Math.sin(session.elapsed * 5.2);
+        const rx = isTankVeh ? 44 : 38;
+        const ry = isTankVeh ? 24 : 20;
+        ctx.save();
+        ctx.translate(p.x, p.y + 10);
+        // Outer soft dual-tone ground halo
+        ctx.globalAlpha = 0.22 + pulse * 0.14;
+        ctx.strokeStyle = activeHybrid.primaryColor;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx + pulse * 4, ry + pulse * 2.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Crisp rotating dual-arc ring
+        const rotBase = session.elapsed * 2.4;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = activeHybrid.primaryColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, rotBase, rotBase + Math.PI * 0.78);
+        ctx.stroke();
+        ctx.strokeStyle = activeHybrid.secondaryColor;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, rotBase + Math.PI, rotBase + Math.PI * 1.78);
+        ctx.stroke();
+
+        // Orbiting hybrid energy motes
+        for (let oi = 0; oi < 2; oi++) {
+          const oa = rotBase * 1.35 + oi * Math.PI;
+          const ox = Math.cos(oa) * (rx + 2);
+          const oy = Math.sin(oa) * (ry + 1.5);
+          ctx.globalAlpha = 0.4;
+          ctx.fillStyle = oi === 0 ? activeHybrid.primaryColor : activeHybrid.secondaryColor;
+          ctx.beginPath();
+          ctx.arc(ox, oy, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ox, oy, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Dynamic Muzzle Ground-Glow Bounce on shot (fast alpha ellipse, zero shadowBlur)
+      if ((session.gunRecoilTimer || 0) > 0 && p.weaponMode === 'gun' && !hideHeroPreDrop) {
+        const gf = Math.min(1, (session.gunRecoilTimer || 0) / 0.088);
+        const gx = p.x + Math.cos(p.aimAngle) * 34;
+        const gy = p.y + 8 + Math.sin(p.aimAngle) * 20;
+        ctx.save();
+        ctx.globalAlpha = gf * 0.34;
+        ctx.fillStyle = activeHybrid?.secondaryColor || session.gunReloadColor || '#ffd43b';
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 24 * gf + 10, 14 * gf + 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = gf * 0.5;
+        ctx.fillStyle = '#fff9db';
+        ctx.beginPath();
+        ctx.ellipse(gx, gy, 10 * gf + 4, 6 * gf + 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (facingDir === 'up') {
         if (showHeroInVeh) {
           drawActiveStanceWeapon();
@@ -20602,14 +20894,18 @@ export function renderGameSession(
           ctx.arc(ringCenterX, ringCenterY, r, startAng, endAng);
           ctx.stroke();
 
-          // Glowing leading spark tip
+          // Glowing leading spark tip (fast dual-circle halo, zero shadowBlur overhead)
           const tipX = ringCenterX + Math.cos(endAng) * r;
           const tipY = ringCenterY + Math.sin(endAng) * r;
-          ctx.fillStyle = '#ffffff';
-          ctx.shadowColor = ringColor;
-          ctx.shadowBlur = 10;
+          ctx.globalAlpha = 0.36;
+          ctx.fillStyle = ringColor;
           ctx.beginPath();
-          ctx.arc(tipX, tipY, 3.0, 0, Math.PI * 2);
+          ctx.arc(tipX, tipY, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.98;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(tipX, tipY, 2.8, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         } else if (flashRem > 0) {

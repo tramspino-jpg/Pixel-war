@@ -38,6 +38,7 @@ import {
   VehicleId,
   VehicleAttachmentConfig,
   VehicleAttachmentId,
+  VehicleWeaponFusion,
   WingConfig,
   PetId,
   PetConfig,
@@ -5735,6 +5736,8 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
   rememberLoadout: true,
   heroLoadouts: {},
   loadoutPresets: [],
+  vehicleWeaponFusions: [],
+  activeVehicleWeaponFusionId: null,
   unlockedPets: {
     mini_buggy: false,
     mini_tank: false,
@@ -6168,6 +6171,44 @@ export function loadPersistentState(): PersistentState {
               updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : Date.now(),
             }))
         : [],
+      vehicleWeaponFusions: Array.isArray(parsed.vehicleWeaponFusions)
+        ? parsed.vehicleWeaponFusions
+            .filter(
+              (item): item is VehicleWeaponFusion =>
+                !!item &&
+                typeof item === 'object' &&
+                typeof (item as VehicleWeaponFusion).id === 'string' &&
+                typeof (item as VehicleWeaponFusion).name === 'string' &&
+                typeof (item as VehicleWeaponFusion).vehicleId === 'string' &&
+                typeof (item as VehicleWeaponFusion).gunId === 'string'
+            )
+            .slice(0, 8)
+            .map((item) => ({
+              id: String(item.id).slice(0, 64),
+              name: String(item.name).trim().slice(0, 34) || 'Chiến Xa Hợp Thể',
+              vehicleId: item.vehicleId,
+              gunId: item.gunId,
+              tier: item.tier === 'SSS' || item.tier === 'SS' || item.tier === 'S' || item.tier === 'A' ? item.tier : undefined,
+              blueprintId: typeof item.blueprintId === 'string' ? item.blueprintId : undefined,
+              primaryColor: typeof item.primaryColor === 'string' ? item.primaryColor : '#ffd43b',
+              secondaryColor: typeof item.secondaryColor === 'string' ? item.secondaryColor : '#38bdf8',
+              passiveName: typeof item.passiveName === 'string' ? item.passiveName : 'Lõi Cộng Hưởng',
+              passiveDesc: typeof item.passiveDesc === 'string' ? item.passiveDesc : 'Tăng mạnh hỏa lực & độ cơ động',
+              combinedSkillName: typeof item.combinedSkillName === 'string' ? item.combinedSkillName : undefined,
+              combinedSkillDesc: typeof item.combinedSkillDesc === 'string' ? item.combinedSkillDesc : undefined,
+              passiveKind: item.passiveKind || 'plasma_bolt',
+              dmgPct: Number.isFinite(item.dmgPct) ? Math.max(0.05, Math.min(0.65, item.dmgPct)) : 0.2,
+              fireRatePct: Number.isFinite(item.fireRatePct) ? Math.max(0.04, Math.min(0.5, item.fireRatePct)) : 0.14,
+              speedBonus: Number.isFinite(item.speedBonus) ? Math.max(4, Math.min(60, item.speedBonus)) : 16,
+              hpBonus: Number.isFinite(item.hpBonus) ? Math.max(20, Math.min(400, item.hpBonus)) : 80,
+              armorPct: Number.isFinite(item.armorPct) ? Math.max(0.02, Math.min(0.22, item.armorPct)) : 0.06,
+              critBonus: Number.isFinite(item.critBonus) ? Math.max(0.02, Math.min(0.2, item.critBonus)) : 0.05,
+              aoePct: Number.isFinite(item.aoePct) ? Math.max(0.05, Math.min(0.5, item.aoePct)) : 0.16,
+              createdAt: typeof item.createdAt === 'number' && Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+            }))
+        : [],
+      activeVehicleWeaponFusionId:
+        typeof parsed.activeVehicleWeaponFusionId === 'string' ? parsed.activeVehicleWeaponFusionId : null,
       unlockedPets: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedPets)).reduce<Record<string, boolean>>(
         (acc, [k, v]) => {
           if (typeof v === 'boolean') acc[k] = v;
@@ -6477,8 +6518,28 @@ export function getVehicleComputedStats(st: PersistentState, vehId: VehicleId) {
   };
 }
 
+export function getActiveVehicleWeaponFusion(st: PersistentState): VehicleWeaponFusion | null {
+  const id = st.activeVehicleWeaponFusionId;
+  if (!id || !st.vehicleWeaponFusions || st.vehicleWeaponFusions.length === 0) return null;
+  const found = st.vehicleWeaponFusions.find((f) => f.id === id);
+  if (!found) return null;
+  if (found.vehicleId !== st.equippedVehicleId) return null;
+  return found;
+}
+
 export function getEquippedVehicleStats(st: PersistentState) {
-  return getVehicleComputedStats(st, st.equippedVehicleId);
+  const base = getVehicleComputedStats(st, st.equippedVehicleId);
+  const hybrid = getActiveVehicleWeaponFusion(st);
+  if (!hybrid || hybrid.vehicleId !== st.equippedVehicleId) return base;
+  const armorCap = base.veh.isTank ? 0.88 : 0.78;
+  return {
+    ...base,
+    armorPct: Math.min(armorCap, base.armorPct + hybrid.armorPct),
+    speedBonus: base.speedBonus + hybrid.speedBonus,
+    hpBonus: base.hpBonus + hybrid.hpBonus,
+    dmgMult: Number((base.dmgMult * (1 + hybrid.dmgPct * 0.55)).toFixed(2)),
+    hybrid,
+  };
 }
 
 export function getGunComputedStats(st: PersistentState, gunId: GunId | 'none') {
@@ -6562,7 +6623,339 @@ export function getGunComputedStats(st: PersistentState, gunId: GunId | 'none') 
 }
 
 export function getEquippedGunStats(st: PersistentState) {
-  return getGunComputedStats(st, st.equippedGunId);
+  const base = getGunComputedStats(st, st.equippedGunId);
+  const hybrid = getActiveVehicleWeaponFusion(st);
+  if (!hybrid || base.isEmpty || hybrid.gunId !== st.equippedGunId) return base;
+  return {
+    ...base,
+    dmgMult: base.dmgMult * (1 + hybrid.dmgPct * 0.45),
+    fireRateMult: base.fireRateMult * (1 + hybrid.fireRatePct),
+    critBonus: base.critBonus + hybrid.critBonus,
+    aoeRadius: Math.round(base.aoeRadius * (1 + hybrid.aoePct)),
+    bulletColor: hybrid.secondaryColor || base.bulletColor,
+    bulletGlowColor: hybrid.primaryColor || base.bulletGlowColor,
+    hybrid,
+  };
+}
+
+export const MAX_VEHICLE_WEAPON_FUSIONS = 8;
+
+export function getVehicleWeaponFusionCost(st: PersistentState, vehicleId: VehicleId, gunId: GunId): number {
+  const vehStars = Math.min(3, Math.max(0, st.vehicleStars?.[vehicleId] || 0));
+  const gunStars = Math.min(3, Math.max(0, st.gunStars?.[gunId] || 0));
+  const existingCount = st.vehicleWeaponFusions?.length || 0;
+  return Math.round(450 + (vehStars + gunStars) * 140 + existingCount * 160);
+}
+
+const HYBRID_PREFIX_BY_GUN: Record<string, { prefix: string; passiveName: string; passiveDesc: string; kind: VehicleWeaponFusion['passiveKind'] }> = {
+  pistol_silver: { prefix: 'Bạc Ưng', passiveName: 'Phát Bắn Xuyên Tâm', passiveDesc: 'Tăng Chí Mạng & Tốc Chạy vượt trội', kind: 'crit_overcharge' },
+  shotgun_storm: { prefix: 'Bão Đạn', passiveName: 'Nòng Pháo Tản Nhiệt', passiveDesc: 'Tăng mạnh Sát Thương nổ gần & Giáp', kind: 'shock_ram' },
+  smg_viper: { prefix: 'Siêu Thanh', passiveName: 'Băng Đạn Liên Hoàn', passiveDesc: 'Tăng Tốc Bắn cực đại & cơ động cao', kind: 'rapid_barrage' },
+  flame_blaster: { prefix: 'Hỏa Ngục', passiveName: 'Vệt Lửa Địa Ngục', passiveDesc: 'Đạn kép lửa + tăng AOE cháy lan', kind: 'ember_trail' },
+  flamethrower_continuous: { prefix: 'Viêm Long', passiveName: 'Lò Phản Ứng Nhiệt', passiveDesc: 'Tăng Giáp nhiệt & thiêu đốt diện rộng', kind: 'ember_trail' },
+  plasma_cannon: { prefix: 'Plasma', passiveName: 'Lõi Plasma Cộng Hưởng', passiveDesc: 'Tăng sát thương năng lượng & AOE', kind: 'plasma_bolt' },
+  railgun_hyper: { prefix: 'Xuyên Không', passiveName: 'Nòng Điện Từ Hyper', passiveDesc: 'Xuyên giáp mạnh + tốc bắn tăng tốc', kind: 'crit_overcharge' },
+  gatling_vulcan: { prefix: 'Vulcan', passiveName: 'Xích Đạn Vô Tận', passiveDesc: 'Mưa đạn liên thanh + tăng Giáp xe', kind: 'rapid_barrage' },
+  cryo_launcher: { prefix: 'Băng Giá', passiveName: 'Vòng Băng Vĩnh Cửu', passiveDesc: 'Khí lạnh bảo vệ + làm chậm kẻ địch', kind: 'cryo_aura' },
+  cryo_laser_beam: { prefix: 'Hàn Quang', passiveName: 'Tia Băng Phản Lực', passiveDesc: 'Đóng băng tức thời & tăng tốc độ', kind: 'cryo_aura' },
+  homing_missile: { prefix: 'Thiên Pháo', passiveName: 'Hỏa Tiễn Tự Dẫn', passiveDesc: 'Tăng mạnh AOE nổ lan & máu xe', kind: 'shock_ram' },
+  tesla_coil: { prefix: 'Lôi Điện', passiveName: 'Cầu Sét Cao Thế', passiveDesc: 'Phóng điện liên tục quanh thân xe', kind: 'plasma_bolt' },
+  laser_cannon_super: { prefix: 'Quang Phổ', passiveName: 'Tụ Quang Thái Dương', passiveDesc: 'Tăng sát thương tia & chí mạng', kind: 'crit_overcharge' },
+  abyss_reaper_cannon: { prefix: 'Hắc Ngục', passiveName: 'Huyết Ấn Hư Không', passiveDesc: 'Bùng nổ sát thương bóng tối & Giáp', kind: 'void_siphon' },
+  shock_baton: { prefix: 'Chấn Động', passiveName: 'Xung Kích Lôi Đình', passiveDesc: 'Đẩy lùi quái & tăng độ cứng xe', kind: 'shock_ram' },
+  void_katana: { prefix: 'Hư Kiếm', passiveName: 'Trảm Ảnh Hư Không', passiveDesc: 'Tốc chạy chớp nhoáng + chí mạng cao', kind: 'void_siphon' },
+};
+
+export function buildVehicleWeaponFusionPreview(
+  st: PersistentState,
+  vehicleId: VehicleId,
+  gunId: GunId,
+  customName?: string
+): VehicleWeaponFusion {
+  const veh = getVehicleById(vehicleId);
+  const gun = getGunById(gunId);
+  const vehLv = st.vehicleLevels?.[vehicleId] || 1;
+  const gunLv = st.gunLevels?.[gunId] || 1;
+  const vehStars = Math.min(3, Math.max(0, st.vehicleStars?.[vehicleId] || 0));
+  const gunStars = Math.min(3, Math.max(0, st.gunStars?.[gunId] || 0));
+  const powerScale = 1 + (vehLv + gunLv - 2) * 0.035 + (vehStars + gunStars) * 0.08;
+
+  const meta = HYBRID_PREFIX_BY_GUN[gun.id] || {
+    prefix: 'Cộng Hưởng',
+    passiveName: 'Lõi Hợp Thể Kép',
+    passiveDesc: 'Tăng đồng bộ hỏa lực, tốc độ & độ bền',
+    kind: 'plasma_bolt' as const,
+  };
+
+  const vehShort = veh.isTank ? 'Thiết Giáp' : veh.name.split(' ')[0] || 'Chiến Xa';
+  const generatedName = `${vehShort} ${meta.prefix}`.trim();
+  const finalName = (customName || '').trim().slice(0, 34) || generatedName;
+
+  return {
+    id: `hyb_${vehicleId}_${gunId}_${Date.now()}`,
+    name: finalName,
+    vehicleId: veh.id,
+    gunId: gun.id,
+    primaryColor: veh.badgeColor || veh.trimColor || '#ffd43b',
+    secondaryColor: gun.bulletColor || gun.badgeColor || '#38bdf8',
+    passiveName: meta.passiveName,
+    passiveDesc: meta.passiveDesc,
+    passiveKind: meta.kind,
+    dmgPct: Number(Math.min(0.55, 0.16 * powerScale).toFixed(2)),
+    fireRatePct: Number(Math.min(0.42, 0.11 * powerScale).toFixed(2)),
+    speedBonus: Math.min(50, Math.round(12 * powerScale)),
+    hpBonus: Math.min(320, Math.round((veh.isTank ? 90 : 58) * powerScale)),
+    armorPct: Number(Math.min(0.18, (veh.isTank ? 0.06 : 0.04) * powerScale).toFixed(2)),
+    critBonus: Number(Math.min(0.16, 0.04 * powerScale).toFixed(2)),
+    aoePct: Number(Math.min(0.42, 0.14 * powerScale).toFixed(2)),
+    createdAt: Date.now(),
+  };
+}
+
+export interface SuperVehicleBlueprint {
+  id: string;
+  name: string;
+  tier: 'S' | 'SS' | 'SSS';
+  vehicleId: VehicleId;
+  gunId: GunId;
+  primaryColor: string;
+  secondaryColor: string;
+  passiveName: string;
+  passiveDesc: string;
+  combinedSkillName: string;
+  combinedSkillDesc: string;
+  passiveKind: VehicleWeaponFusion['passiveKind'];
+  coinCost: number;
+  darkSteelCost: number;
+  armorFragCost: number;
+  dmgPct: number;
+  fireRatePct: number;
+  speedBonus: number;
+  hpBonus: number;
+  armorPct: number;
+  critBonus: number;
+  aoePct: number;
+}
+
+export const SUPER_VEHICLE_BLUEPRINTS: SuperVehicleBlueprint[] = [
+  {
+    id: 'bp_apocalypse_reaper',
+    name: 'Chiến Xa Tận Thế Hắc Ngục',
+    tier: 'SSS',
+    vehicleId: 'tank_apocalypse_king',
+    gunId: 'abyss_reaper_cannon',
+    primaryColor: '#ff1e3c',
+    secondaryColor: '#c084fc',
+    passiveName: 'Huyết Ấn Hư Không',
+    passiveDesc: 'Tự động phát sóng bóng tối hút máu hồi phục mỗi 2.8s',
+    combinedSkillName: 'Thiên Phạt Hắc Ngục',
+    combinedSkillDesc: '[SPACE] Gây nổ Hư Không 360° + phóng lưỡi hái bóng tối & hồi HP',
+    passiveKind: 'void_siphon',
+    coinCost: 3200,
+    darkSteelCost: 8,
+    armorFragCost: 6,
+    dmgPct: 0.42,
+    fireRatePct: 0.24,
+    speedBonus: 26,
+    hpBonus: 260,
+    armorPct: 0.12,
+    critBonus: 0.11,
+    aoePct: 0.34,
+  },
+  {
+    id: 'bp_omega_spectrum',
+    name: 'Pháo Đài Omega Quang Phổ',
+    tier: 'SSS',
+    vehicleId: 'tank_omega_citadel',
+    gunId: 'laser_cannon_super',
+    primaryColor: '#ffd43b',
+    secondaryColor: '#38bdf8',
+    passiveName: 'Tụ Quang Thái Dương',
+    passiveDesc: 'Tia sét chí mạng tự động quét mục tiêu mạnh nhất mỗi 2.2s',
+    combinedSkillName: 'Cực Quang Hủy Diệt',
+    combinedSkillDesc: '[SPACE] Kích hoạt 8 tia sáng quang phổ xuyên thủng toàn màn hình',
+    passiveKind: 'crit_overcharge',
+    coinCost: 3400,
+    darkSteelCost: 9,
+    armorFragCost: 6,
+    dmgPct: 0.45,
+    fireRatePct: 0.26,
+    speedBonus: 24,
+    hpBonus: 280,
+    armorPct: 0.14,
+    critBonus: 0.12,
+    aoePct: 0.32,
+  },
+  {
+    id: 'bp_plasma_hyperion',
+    name: 'Thiết Giáp Plasma Xuyên Không',
+    tier: 'SS',
+    vehicleId: 'tank_plasma_aegis',
+    gunId: 'railgun_hyper',
+    primaryColor: '#22d3ee',
+    secondaryColor: '#818cf8',
+    passiveName: 'Lõi Điện Từ Cộng Hưởng',
+    passiveDesc: 'Tự phóng cầu Plasma tự dẫn xuyên giáp mỗi 1.8s',
+    combinedSkillName: 'Bão Xung Kích Railgun',
+    combinedSkillDesc: '[SPACE] Vòng điện từ đẩy lùi + loạt tia xuyên giáp đa hướng',
+    passiveKind: 'plasma_bolt',
+    coinCost: 2200,
+    darkSteelCost: 5,
+    armorFragCost: 4,
+    dmgPct: 0.34,
+    fireRatePct: 0.22,
+    speedBonus: 24,
+    hpBonus: 190,
+    armorPct: 0.1,
+    critBonus: 0.09,
+    aoePct: 0.26,
+  },
+  {
+    id: 'bp_inferno_salvo',
+    name: 'Hỏa Xa Thiên Pháo Địa Ngục',
+    tier: 'SS',
+    vehicleId: 'tank_inferno_siege',
+    gunId: 'homing_missile',
+    primaryColor: '#ff6b00',
+    secondaryColor: '#ffe066',
+    passiveName: 'Vệt Lửa Phản Lực',
+    passiveDesc: 'Rải than hồng rực cháy sau đuôi xe thiêu đốt quái truy đuổi',
+    combinedSkillName: 'Mưa Hỏa Tiễn Dung Nham',
+    combinedSkillDesc: '[SPACE] Oanh tạc vòng lửa + 6 hỏa tiễn tự dẫn diện rộng',
+    passiveKind: 'ember_trail',
+    coinCost: 2000,
+    darkSteelCost: 4,
+    armorFragCost: 4,
+    dmgPct: 0.32,
+    fireRatePct: 0.19,
+    speedBonus: 22,
+    hpBonus: 175,
+    armorPct: 0.09,
+    critBonus: 0.08,
+    aoePct: 0.3,
+  },
+  {
+    id: 'bp_cryo_valkyrie',
+    name: 'Băng Xa Hàn Quang Vĩnh Cửu',
+    tier: 'SS',
+    vehicleId: 'tank_cryo_glacier',
+    gunId: 'cryo_laser_beam',
+    primaryColor: '#38bdf8',
+    secondaryColor: '#e0f2fe',
+    passiveName: 'Vòng Băng Vĩnh Cửu',
+    passiveDesc: 'Tỏa sóng hàn khí mỗi 2.6s làm chậm & đóng băng quái xung quanh',
+    combinedSkillName: 'Bão Tuyết Tuyệt Đối',
+    combinedSkillDesc: '[SPACE] Đóng băng 360° bán kính rộng + giáp băng phản đòn',
+    passiveKind: 'cryo_aura',
+    coinCost: 1900,
+    darkSteelCost: 4,
+    armorFragCost: 3,
+    dmgPct: 0.29,
+    fireRatePct: 0.2,
+    speedBonus: 20,
+    hpBonus: 180,
+    armorPct: 0.11,
+    critBonus: 0.07,
+    aoePct: 0.28,
+  },
+  {
+    id: 'bp_thunder_mecha',
+    name: 'Chiến Giáp Lôi Thần Cao Thế',
+    tier: 'S',
+    vehicleId: 'mecha_thunder',
+    gunId: 'tesla_coil',
+    primaryColor: '#a78bfa',
+    secondaryColor: '#22d3ee',
+    passiveName: 'Cầu Sét Cao Thế',
+    passiveDesc: 'Tự phóng tia điện giật lan qua tối đa 4 quái gần mỗi 1.6s',
+    combinedSkillName: 'Lồng Sét Liên Hoàn',
+    combinedSkillDesc: '[SPACE] Nổ xung sét + làm choáng toàn bộ kẻ thù lân cận',
+    passiveKind: 'plasma_bolt',
+    coinCost: 1350,
+    darkSteelCost: 2,
+    armorFragCost: 2,
+    dmgPct: 0.25,
+    fireRatePct: 0.18,
+    speedBonus: 26,
+    hpBonus: 130,
+    armorPct: 0.07,
+    critBonus: 0.07,
+    aoePct: 0.22,
+  },
+  {
+    id: 'bp_phantom_plasma',
+    name: 'Phi Thuyền Bóng Ma Plasma',
+    tier: 'S',
+    vehicleId: 'phantom_hover',
+    gunId: 'plasma_cannon',
+    primaryColor: '#34d399',
+    secondaryColor: '#60a5fa',
+    passiveName: 'Bão Đạn Phản Lực',
+    passiveDesc: 'Tự bắn thêm 2 đạn năng lượng nhỏ quanh xe mỗi 1.3s',
+    combinedSkillName: 'Cơn Lốc Quang Tử',
+    combinedSkillDesc: '[SPACE] Phóng loạt 10 cầu plasma xoáy + tăng tốc vượt trội',
+    passiveKind: 'rapid_barrage',
+    coinCost: 1200,
+    darkSteelCost: 2,
+    armorFragCost: 2,
+    dmgPct: 0.24,
+    fireRatePct: 0.22,
+    speedBonus: 32,
+    hpBonus: 115,
+    armorPct: 0.06,
+    critBonus: 0.08,
+    aoePct: 0.2,
+  },
+  {
+    id: 'bp_titan_vulcan',
+    name: 'Siêu Tăng Titan Vulcan',
+    tier: 'S',
+    vehicleId: 'titan_tank',
+    gunId: 'gatling_vulcan',
+    primaryColor: '#f59e0b',
+    secondaryColor: '#ff6b6b',
+    passiveName: 'Xung Kích Thiết Giáp',
+    passiveDesc: 'Phát sóng chấn động đẩy văng quái áp sát mỗi 2.5s',
+    combinedSkillName: 'Mưa Đạn Chấn Động',
+    combinedSkillDesc: '[SPACE] Sóng nổ phá vòng vây + 12 viên Vulcan quét 360°',
+    passiveKind: 'shock_ram',
+    coinCost: 1150,
+    darkSteelCost: 2,
+    armorFragCost: 2,
+    dmgPct: 0.24,
+    fireRatePct: 0.24,
+    speedBonus: 18,
+    hpBonus: 165,
+    armorPct: 0.09,
+    critBonus: 0.06,
+    aoePct: 0.2,
+  },
+];
+
+export function buildBlueprintFusion(bp: SuperVehicleBlueprint): VehicleWeaponFusion {
+  return {
+    id: `hyb_bp_${bp.id}_${Date.now()}`,
+    name: bp.name,
+    tier: bp.tier,
+    blueprintId: bp.id,
+    vehicleId: bp.vehicleId,
+    gunId: bp.gunId,
+    primaryColor: bp.primaryColor,
+    secondaryColor: bp.secondaryColor,
+    passiveName: bp.passiveName,
+    passiveDesc: bp.passiveDesc,
+    combinedSkillName: bp.combinedSkillName,
+    combinedSkillDesc: bp.combinedSkillDesc,
+    passiveKind: bp.passiveKind,
+    dmgPct: bp.dmgPct,
+    fireRatePct: bp.fireRatePct,
+    speedBonus: bp.speedBonus,
+    hpBonus: bp.hpBonus,
+    armorPct: bp.armorPct,
+    critBonus: bp.critBonus,
+    aoePct: bp.aoePct,
+    createdAt: Date.now(),
+  };
 }
 
 export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
