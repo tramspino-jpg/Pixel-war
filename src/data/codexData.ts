@@ -215,6 +215,24 @@ export const HERO_CODEX_ENTRIES: Record<HeroId, HeroCodexEntry> = {
     signatureSkillName: 'Hố Đen Hư Vô Tận Thế [Q]',
     signatureSkillDesc: 'Mở cánh cổng hắc ám khổng lồ hút toàn bộ quái vật và boss vào trung tâm, gây sát thương nghiền nát liên tục trong 5 giây.',
   },
+  eclipse_valkyrie: {
+    id: 'eclipse_valkyrie',
+    name: 'CHIẾN THẦN NHẬT THỰC',
+    title: 'Nữ Thần Song Dạng Thái Dương & Nguyệt Thực',
+    role: 'Biến Hình Song Dạng · Giáo Ánh Sáng & Liềm Nhật Thực',
+    origin: 'Vành Nhật Thực Giao Điểm Thiên Giới & Hư Vô',
+    lore: 'Nữ chiến thần tối cao sinh ra tại khoảnh khắc mặt trời và hắc nguyệt giao nhau. Khi mang dạng Thái Dương, cô trút mưa giáo ánh sáng và tích tụ Nhật Thực Năng Lượng; khi kích hoạt [K] Biến Hình sang dạng Nguyệt Thực, cô hóa thân thành chiến thần hắc nguyệt với sát thương, tốc đánh và chí mạng bùng nổ.',
+    tactics: 'Tích lũy năng lượng Nhật Thực qua đòn đánh ở dạng Thái Dương, sau đó nhấn [K] để bùng nổ sóng chấn động xóa đạn, tăng +45% Sát thương và chuyển sang chùm trăng khuyết Nguyệt Thực. Nhấn [K] lần nữa để hồi +14% HP.',
+    unlockRequirement: 'Mở khóa với 520,000 Vàng trong Cửa Hàng',
+    primaryStatHighlights: [
+      { label: 'Máu Cơ Bản', value: '820 HP (Cơ Động)', color: '#ffd43b' },
+      { label: 'Sát Thương', value: '72 Song Kích', color: '#38bdf8' },
+      { label: 'Tốc Độ', value: '232 px/s (Nhanh)', color: '#51cf66' },
+      { label: 'Cơ Chế Riêng', value: 'Biến Hình [K] 2 Dạng', color: '#c084fc' },
+    ],
+    signatureSkillName: 'Phán Quyết Nhật Thực [Q] & Biến Hình [K]',
+    signatureSkillDesc: 'Giáng mưa giáo Thái Dương & Hắc Nguyệt 16 hướng, đồng thời sạc đầy năng lượng để kích hoạt trạng thái Nguyệt Thực bá đạo.',
+  },
 };
 
 export const GUN_CODEX_ENTRIES: Record<GunId, GunCodexEntry> = {

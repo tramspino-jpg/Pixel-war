@@ -1,4 +1,6 @@
 import {
+  AwakenedFusionConfig,
+  AwakenedWeaponId,
   BiomeConfig,
   BiomeId,
   BossArmorConfig,
@@ -43,6 +45,7 @@ import {
   PetUpgradeState,
   PetLoadoutState,
   HeroSavedLoadout,
+  SavedLoadoutPreset,
 } from '../types/game';
 
 export const GACHA_DAILY_LIMIT = 100;
@@ -287,6 +290,12 @@ export function getHeroLuckBonus(heroId: HeroId, stars = 0, unlockCost?: number)
     gachaBonus = 0.12;
     tierName = 'Thần Vương Thánh Quang';
     color = '#ffd43b';
+  } else if (heroId === 'eclipse_valkyrie') {
+    baseDrop = 1.95;
+    baseBuff = 1.95;
+    gachaBonus = 0.1;
+    tierName = 'Chiến Thần Nhật Thực';
+    color = '#c084fc';
   } else if (heroId === 'paladin') {
     baseDrop = 1.65;
     baseBuff = 1.6;
@@ -316,6 +325,8 @@ export function getHeroLuckBonus(heroId: HeroId, stars = 0, unlockCost?: number)
   const perStarMult =
     heroId === 'abyss_sovereign'
       ? 0.22
+      : heroId === 'eclipse_valkyrie'
+      ? 0.16
       : heroId === 'celestial_god'
       ? 0.15
       : heroId === 'paladin'
@@ -2411,6 +2422,7 @@ export const HERO_PHASE2_COSTS: Record<HeroId, { coins: number; diamonds: number
   paladin: { coins: 120000, diamonds: 260, title: 'Thánh Hoàng Kim Quang II', color: '#ffd43b', desc: 'Khi chết bay lên nổ sáng → HP x2.4, +85% Dame, +40% Giáp thánh!' },
   celestial_god: { coins: 240000, diamonds: 450, title: 'Thiên Đế Vô Cực II', color: '#38bdf8', desc: 'Khi chết bay lên nổ sáng → HP x2.5, +110% Dame, +38% Giáp thần!' },
   abyss_sovereign: { coins: 480000, diamonds: 800, title: 'Chúa Tể Hắc Ám Tối Thượng II', color: '#ff1e3c', desc: 'Khi chết bay lên nổ sáng → HP x2.8, +130% Dame, +42% Giáp vực thẳm!' },
+  eclipse_valkyrie: { coins: 340000, diamonds: 580, title: 'Nhật Thực Song Thần Tối Thượng II', color: '#c084fc', desc: 'Khi chết bay lên nổ sáng → HP x2.6, +120% Dame, hồi năng lượng Nhật Thực x2!' },
 };
 
 export const VEHICLE_AUX_GUNS: VehicleAuxGunConfig[] = [
@@ -3189,6 +3201,43 @@ export const HEROES: HeroConfig[] = [
     specialtySkillDesc: 'Triệu hồi Bức Tường Đất Đá Bất Hoại trồi lên từ lòng đất (không tự vỡ trừ khi địch bắn phá) & bung 6 Xúc Tu từ cơ thể chọc nát đối thủ!',
     palette: { helmet: '#0c0b10', visor: '#ff1e3c', tunic: '#14121a', cape: '#3a0611', skin: '#17151c' },
   } as HeroConfig & { upgradeBaseCost?: number },
+  {
+    id: 'eclipse_valkyrie',
+    name: 'CHIẾN THẦN NHẬT THỰC',
+    title: 'Nữ Thần Song Dạng (Thái Dương ↔ Nguyệt Thực)',
+    stars: 0,
+    unlockCost: 520000,
+    upgradeBaseCost: 95000,
+    upgradeCost: 95000,
+    maxHp: 820,
+    speed: 232,
+    baseDmg: 72,
+    critChance: 0.24,
+    weapon: 'Song Kích Nhật Thực',
+    bonusText: 'BIẾN HÌNH [K]: THÁI DƯƠNG ↔ NGUYỆT THỰC\nDẠNG NGUYỆT THỰC +45% DAME · +20% CRIT · +18% TỐC ĐÁNH',
+    desc: 'Chiến thần song dạng đầu tiên có khả năng Biến Hình [K] ngay trong trận! Dạng Thái Dương bắn giáo xuyên sáng & tích Năng lượng Nhật Thực; biến hình sang Nguyệt Thực xóa đạn quanh thân và chém bão trăng khuyết hủy diệt.',
+    exclusiveVehicleId: 'mecha_thunder',
+    exclusiveGunId: 'plasma_cannon',
+    specialSkill: {
+      name: 'Phán Quyết Nhật Thực',
+      keyLabel: 'Q',
+      cooldownSec: 11.5,
+      badgeColor: '#ffd43b',
+      summary: 'Giáng 16 mũi giáo Thái Dương & Hắc Nguyệt nổ lan toàn vùng + sạc ngay 45% Năng Lượng Nhật Thực!',
+    },
+    secondSpecialSkill: {
+      name: 'Hắc Nguyệt Hủy Diệt',
+      keyLabel: 'F',
+      cooldownSec: 15.0,
+      badgeColor: '#c084fc',
+      summary: 'Mở vòng nhật thực nghiền nát bầy quái, phóng 18 lưỡi trăng khuyết & tự động kích hoạt Dạng Nguyệt Thực!',
+    },
+    specialtyBiomeId: 'inferno',
+    specialtyBuffDesc: 'Vùng Sở Trường (ĐỊA NGỤC): +45% Máu Tối Đa, Năng Lượng Nhật Thực sạc nhanh x1.6 & +55% Sát Thương!',
+    specialtySkillName: 'Thiên Hỏa Nhật Thực',
+    specialtySkillDesc: 'Dựng tường dung nham chắn đạn & phóng xúc tu hắc quang đốt cháy toàn bộ kẻ địch áp sát!',
+    palette: { helmet: '#ffd43b', visor: '#38bdf8', tunic: '#1e1b4b', cape: '#f59f00', skin: '#ffe3cc' },
+  } as HeroConfig & { upgradeBaseCost?: number },
 ];
 
 export const HERO_DEFAULT_WEAPONS: Record<
@@ -3236,6 +3285,12 @@ export const HERO_DEFAULT_WEAPONS: Record<
     color: '#ff2a4b',
     desc: 'Vũ khí mặc định hắc ám chém sóng Trảm Đỏ Đen cực rộng & nổ cầu Hắc Ám Vực Sâu.',
     autoSummary: 'Tự động chém sóng Hắc Ám Đỏ rực & phóng cầu Vực Sâu liên hoàn!',
+  },
+  eclipse_valkyrie: {
+    name: 'Song Kích Nhật Thực',
+    color: '#ffd43b',
+    desc: 'Vũ khí biến hóa theo hình thái: Dạng Thái Dương phóng Giáo Ánh Sáng xuyên giáp; Dạng Nguyệt Thực chém bão Trăng Khuyết Đỏ Tím!',
+    autoSummary: 'Tự động phóng Giáo Thái Dương hoặc Bão Trăng Khuyết theo dạng biến hình [K]!',
   },
 };
 
@@ -3537,7 +3592,114 @@ export const SKILL_POOL: LevelSkillConfig[] = [
   { id: 'biome_ice_grip', name: 'Đinh Bám Băng Bắc Cực', tag: 'ĐỊA HÌNH · BĂNG GIÁ', color: '#74c0fc', desc: 'Nâng chỉ số Bám Băng: xóa trượt băng quán tính, hết chậm giá rét & +12% Tốc chạy!', maxStacks: 5, biomeExclusive: 'ice', customEffectKind: 'biome_mastery' },
   { id: 'biome_ocean_fin', name: 'Vây Lướt Sóng Đại Dương', tag: 'ĐỊA HÌNH · BIỂN KHƠI', color: '#38d9a9', desc: 'Nâng chỉ số Lướt Sóng: xóa lực cản nước, kháng dòng hải lưu & +6% Giáp Nước!', maxStacks: 5, biomeExclusive: 'ocean', customEffectKind: 'biome_mastery' },
   { id: 'biome_desert_stride', name: 'Kỹ Năng Đi Trên Cát', tag: 'ĐỊA HÌNH · SA MẠC', color: '#ffd43b', desc: 'Nâng chỉ số Đi Trên Cát: xóa phạt lún cát chậm, miễn nhiễm hố cát lún & +14% Tốc chạy!', maxStacks: 5, biomeExclusive: 'desert', customEffectKind: 'biome_mastery' },
+
+  // === 5 KỸ NĂNG ĐỘC QUYỀN CHO CHIẾN THẦN NHẬT THỰC (ECLIPSE VALKYRIE) ===
+  { id: 'ev_solar_lances', name: 'Thương Quang Thái Dương', tag: 'NHẬT THỰC · 1/5', color: '#ffd43b', desc: 'Định kỳ phóng 8 mũi giáo Thái Dương vàng rực xuyên thấu đội hình quái & sạc Năng lượng Nhật Thực!', maxStacks: 6, heroExclusive: 'eclipse_valkyrie', customEffectKind: 'ultra10_skill' },
+  { id: 'ev_eclipse_crescents', name: 'Nguyệt Thực Song Trảm', tag: 'NHẬT THỰC · 2/5', color: '#c084fc', desc: 'Chém bão lưỡi trăng khuyết tím đỏ 360 độ xé nát quái vật áp sát và xóa đạn địch!', maxStacks: 6, heroExclusive: 'eclipse_valkyrie', customEffectKind: 'void_slash' },
+  { id: 'ev_corona_resonance', name: 'Cộng Hưởng Vành Nhật Thực', tag: 'NHẬT THỰC · 3/5', color: '#38bdf8', desc: 'Tăng +35% Sát thương khi Biến Hình [K] & giảm 40% lượng năng lượng tiêu hao ở Dạng Nguyệt Thực!', maxStacks: 6, heroExclusive: 'eclipse_valkyrie', customEffectKind: 'passive_hyper' },
+  { id: 'ev_dual_wings', name: 'Song Dực Quang Ảnh', tag: 'NHẬT THỰC · 4/5', color: '#ffe066', desc: '+30 Tốc chạy · +10% Tỷ lệ Chí Mạng · Giảm 14% Hồi chiêu toàn bộ kỹ năng!', maxStacks: 6, heroExclusive: 'eclipse_valkyrie', customEffectKind: 'passive_hyper' },
+  { id: 'ev_zenith_nova', name: 'Thiên Đỉnh Siêu Tân Tinh', tag: 'NHẬT THỰC · 5/5', color: '#ff6b6b', desc: 'Mỗi 4s bung siêu tân tinh nhật thực nổ tung bầy quái và hồi ngay +6% HP!', maxStacks: 6, heroExclusive: 'eclipse_valkyrie', customEffectKind: 'shockwave' },
 ];
+
+export const AWAKENED_FUSIONS: AwakenedFusionConfig[] = [
+  {
+    id: 'solar_thunder_halberd',
+    name: 'Kích Thiên Lôi Thái Dương',
+    tag: 'THỨC TỈNH · LÔI QUANG',
+    color: '#ffd43b',
+    glowColor: '#00f0ff',
+    desc: 'Hợp thể Chùy Sấm & Sét Giật Chuỗi → Tự động phóng Kích Thiên Lôi xuyên thủng hàng quái & giáng bão sét liên hoàn!',
+    requiredSkills: ['hammer_throw', 'chain_bolt'],
+    cooldownSec: 1.45,
+  },
+  {
+    id: 'inferno_saw_tempest',
+    name: 'Bão Đĩa Cưa Địa Ngục',
+    tag: 'THỨC TỈNH · HỎA CƯA',
+    color: '#ff6b6b',
+    glowColor: '#ffa94d',
+    desc: 'Hợp thể Khiên Lửa & Đĩa Cưa Nảy → Ném đại đĩa cưa rực lửa nảy bật 8 mục tiêu kèm vụ nổ dung nham!',
+    requiredSkills: ['flame_shield_barrier', 's_ricochet_discs'],
+    cooldownSec: 1.35,
+  },
+  {
+    id: 'void_chrono_scythe',
+    name: 'Lưỡi Hái Hư Không Vĩnh Cửu',
+    tag: 'THỨC TỈNH · THỜI KHÔNG',
+    color: '#c084fc',
+    glowColor: '#74c0fc',
+    desc: 'Hợp thể Lưỡi Hái Hồi Mã & Ngưng Đọng Thời Gian → Phóng cặp đại liềm đóng băng thời gian chém kép toàn vùng!',
+    requiredSkills: ['s_phantom_boomerang', 's_chrono_field'],
+    cooldownSec: 1.65,
+  },
+  {
+    id: 'plasma_rail_matrix',
+    name: 'Siêu Pháo Quang Tử Laser',
+    tag: 'THỨC TỈNH · QUANG TỬ',
+    color: '#00f0ff',
+    glowColor: '#66d9e8',
+    desc: 'Hợp thể Chùm Laser & Pháo Railgun → Bắn chùm siêu tia xuyên giáp tuyệt đối & cầu Plasma hủy diệt!',
+    requiredSkills: ['laser_stream_salvo', 's_railgun_turret'],
+    cooldownSec: 1.55,
+  },
+  {
+    id: 'frost_phoenix_crown',
+    name: 'Vương Miện Phượng Hoàng Băng Hỏa',
+    tag: 'THỨC TỈNH · SONG LONG',
+    color: '#ff922b',
+    glowColor: '#74c0fc',
+    desc: 'Hợp thể Hỏa Long Thần & Phượng Hoàng Lửa → Phóng luồng Băng Hỏa Phượng Hoàng vừa đốt cháy vừa đóng băng Boss!',
+    requiredSkills: ['summon_fire_dragon', 's_phoenix_rebirth'],
+    cooldownSec: 1.7,
+  },
+  {
+    id: 'eclipse_gravity_cannon',
+    name: 'Đại Pháo Trọng Lực Nhật Thực',
+    tag: 'THỨC TỈNH · TRỌNG LỰC',
+    color: '#a855f7',
+    glowColor: '#ff2a4b',
+    desc: 'Hợp thể Ném Bom Nổ & Giếng Trọng Lực → Hút gom đàn quái vào tâm hố đen và kích nổ siêu bom trọng lực!',
+    requiredSkills: ['bomb_toss', 's_gravity_well'],
+    cooldownSec: 2.1,
+  },
+];
+
+export function getAwakenedFusionById(id: AwakenedWeaponId): AwakenedFusionConfig | undefined {
+  return AWAKENED_FUSIONS.find((f) => f.id === id);
+}
+
+export function getAwakenedCompletionForCandidate(
+  ownedSkills: Record<string, number>,
+  awakenedIds: string[],
+  candidateSkillId: string
+): AwakenedFusionConfig | null {
+  for (const fus of AWAKENED_FUSIONS) {
+    if (awakenedIds.includes(fus.id)) continue;
+    const [a, b] = fus.requiredSkills;
+    if (candidateSkillId === a && (ownedSkills[b] || 0) > 0) return fus;
+    if (candidateSkillId === b && (ownedSkills[a] || 0) > 0) return fus;
+  }
+  return null;
+}
+
+export function getAwakenedPartnerHintForCandidate(
+  ownedSkills: Record<string, number>,
+  awakenedIds: string[],
+  candidateSkillId: string
+): { fusion: AwakenedFusionConfig; partnerName: string } | null {
+  for (const fus of AWAKENED_FUSIONS) {
+    if (awakenedIds.includes(fus.id)) continue;
+    const [a, b] = fus.requiredSkills;
+    if (candidateSkillId === a || candidateSkillId === b) {
+      const partnerId = candidateSkillId === a ? b : a;
+      if ((ownedSkills[partnerId] || 0) === 0) {
+        const partnerMeta = SKILL_POOL.find((s) => s.id === partnerId);
+        return { fusion: fus, partnerName: partnerMeta?.name || partnerId };
+      }
+    }
+  }
+  return null;
+}
 
 type RawHeroSkinEntry = Omit<
   HeroSkinConfig,
@@ -4369,6 +4531,43 @@ const HERO_SKINS_RAW: RawHeroSkinEntry[] = [
     paletteOverrides: { K: '#090312', d: '#1e1033', D: '#3b0764', M: '#c026d3', m: '#701a75', R: '#e879f9', H: '#f5d0fe', r: '#4a044e', v: '#9333ea', Y: '#38bdf8', W: '#ffffff' },
     desc: 'Hình thái tinh vân hư không tối thượng chỉ dành cho Chúa Tể vượt Tầng 20 Tháp Vô Tận.',
   },
+  // ECLIPSE_VALKYRIE (2 signature skins)
+  {
+    id: 'valkyrie_solar_seraph',
+    heroId: 'eclipse_valkyrie',
+    name: 'Thiên Sứ Quang Minh',
+    title: 'Chiến Giáp Thái Dương Hoàng Kim',
+    rarityLabel: 'VIP · THẦN THOẠI',
+    badgeColor: '#ffd43b',
+    dropWeight: 1.8,
+    motif: 'divine',
+    capeColor: '#f59f00',
+    capeDarkColor: '#7c2d12',
+    auraColor: '#ffd43b',
+    wingColor: '#fff3bf',
+    trimColor: '#38bdf8',
+    eyeColor: '#38bdf8',
+    paletteOverrides: { M: '#ffd43b', m: '#d97706', R: '#38bdf8', H: '#ffffff', Y: '#fff3bf', D: '#451a03' },
+    desc: 'Bộ chiến giáp Thái Dương dát vàng sáng chói với đôi cánh quang tử lam rực rỡ.',
+  },
+  {
+    id: 'valkyrie_eclipse_monarch',
+    heroId: 'eclipse_valkyrie',
+    name: 'Nữ Hoàng Hắc Nguyệt',
+    title: 'Huyết Nguyệt Nhật Thực Tối Thượng',
+    rarityLabel: 'VIP · ĐỘC TÔN',
+    badgeColor: '#c084fc',
+    dropWeight: 0.75,
+    motif: 'void',
+    capeColor: '#7e22ce',
+    capeDarkColor: '#1e062c',
+    auraColor: '#ff2a4b',
+    wingColor: '#e879f9',
+    trimColor: '#ff2a4b',
+    eyeColor: '#ff2a4b',
+    paletteOverrides: { M: '#3b0764', m: '#140524', R: '#ff2a4b', H: '#f0abfc', Y: '#c084fc', D: '#090310' },
+    desc: 'Hóa thân Nữ Hoàng Nhật Thực khoác hắc giáp tím đen nạm hồng ngọc hủy diệt.',
+  },
 ];
 
 interface SkinSkillMetaEntry {
@@ -4763,6 +4962,22 @@ const SKIN_SKILL_CUSTOM_META: Record<string, SkinSkillMetaEntry> = {
     cooldownSec: 7.6,
     dmgMult: 15.8,
   },
+  valkyrie_solar_seraph: {
+    name: 'Thánh Quang Nhật Thực',
+    passiveName: 'Hào Quang Thiên Sứ',
+    activeSummary: 'Phóng 16 thánh thương nhật thực xuyên bản đồ & hồi +22% HP (x10.2 ST).',
+    passiveSummary: 'Mỗi 2.8s bắn 5 tia quang tử truy đuổi mục tiêu.',
+    cooldownSec: 8.2,
+    dmgMult: 10.2,
+  },
+  valkyrie_eclipse_monarch: {
+    name: 'Hắc Nguyệt Trảm Diệt',
+    passiveName: 'Ấn Ký Nguyệt Thực',
+    activeSummary: 'Mở kết giới hắc nguyệt phóng 22 lưỡi trăng khuyết & xóa đạn địch (x13.2 ST).',
+    passiveSummary: 'Mỗi 2.6s chém 5 trăng khuyết tím đỏ xuyên giáp.',
+    cooldownSec: 7.8,
+    dmgMult: 13.2,
+  },
 };
 
 const HERO_SKIN_TIER_SCALE: Record<HeroId, number> = {
@@ -4772,6 +4987,7 @@ const HERO_SKIN_TIER_SCALE: Record<HeroId, number> = {
   thief: 1.3,
   paladin: 1.55,
   celestial_god: 2.35,
+  eclipse_valkyrie: 2.75,
   abyss_sovereign: 3.6,
 };
 
@@ -5398,6 +5614,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     paladin: false,
     celestial_god: false,
     abyss_sovereign: false,
+    eclipse_valkyrie: false,
   },
   heroStars: {
     warrior: 0,
@@ -5407,6 +5624,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     paladin: 0,
     celestial_god: 0,
     abyss_sovereign: 0,
+    eclipse_valkyrie: 0,
   },
   selectedBiomeId: 'inferno',
   biomeMasteryLevels: {
@@ -5440,6 +5658,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
     paladin: 'default',
     celestial_god: 'default',
     abyss_sovereign: 'default',
+    eclipse_valkyrie: 'default',
   },
   unlockedGearSkins: {},
   equippedVehicleSkins: {},
@@ -5515,6 +5734,7 @@ export const DEFAULT_PERSISTENT_STATE: PersistentState = {
   },
   rememberLoadout: true,
   heroLoadouts: {},
+  loadoutPresets: [],
   unlockedPets: {
     mini_buggy: false,
     mini_tank: false,
@@ -5926,6 +6146,28 @@ export function loadPersistentState(): PersistentState {
       ),
       rememberLoadout: typeof parsed.rememberLoadout === 'boolean' ? parsed.rememberLoadout : true,
       heroLoadouts: objOrEmpty<Record<string, HeroSavedLoadout>>(parsed.heroLoadouts) as Record<string, HeroSavedLoadout>,
+      loadoutPresets: Array.isArray(parsed.loadoutPresets)
+        ? parsed.loadoutPresets
+            .filter(
+              (item): item is SavedLoadoutPreset =>
+                !!item &&
+                typeof item === 'object' &&
+                typeof (item as SavedLoadoutPreset).id === 'string' &&
+                typeof (item as SavedLoadoutPreset).name === 'string' &&
+                typeof (item as SavedLoadoutPreset).heroId === 'string' &&
+                !!(item as SavedLoadoutPreset).loadout &&
+                typeof (item as SavedLoadoutPreset).loadout === 'object'
+            )
+            .slice(0, 6)
+            .map((item) => ({
+              id: String(item.id).slice(0, 64),
+              name: String(item.name).trim().slice(0, 26) || 'Bộ Trang Bị',
+              heroId: item.heroId,
+              biomeId: item.biomeId,
+              loadout: item.loadout,
+              updatedAt: typeof item.updatedAt === 'number' && Number.isFinite(item.updatedAt) ? item.updatedAt : Date.now(),
+            }))
+        : [],
       unlockedPets: Object.entries(objOrEmpty<Record<string, unknown>>(parsed.unlockedPets)).reduce<Record<string, boolean>>(
         (acc, [k, v]) => {
           if (typeof v === 'boolean') acc[k] = v;
@@ -6337,7 +6579,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
 
   const maxHp = Math.round(
     base.maxHp +
-      stars * (heroId === 'abyss_sovereign' ? 240 : heroId === 'celestial_god' ? 95 : heroId === 'paladin' ? 50 : heroId === 'warrior' ? 32 : 20) +
+      stars * (heroId === 'abyss_sovereign' ? 240 : heroId === 'eclipse_valkyrie' ? 125 : heroId === 'celestial_god' ? 95 : heroId === 'paladin' ? 50 : heroId === 'warrior' ? 32 : 20) +
       vehStats.hpBonus +
       (shieldStats?.hpBonus || 0) +
       (armorCfg?.hpBonus || 0) +
@@ -6347,7 +6589,7 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
   );
   const speed = Math.round(
     base.speed +
-      (heroId === 'ranger' ? stars * 8 : stars * 5) +
+      (heroId === 'ranger' || heroId === 'eclipse_valkyrie' ? stars * 8 : stars * 5) +
       vehStats.speedBonus +
       (armorCfg?.speedBonus || 0) +
       heroForge.speedAdd +
@@ -6355,13 +6597,13 @@ export function getHeroComputedStats(st: PersistentState, heroId: HeroId) {
       heroArmorBonus.speedBonus
   );
   const baseDmg = Math.round(
-    (base.baseDmg + stars * (heroId === 'abyss_sovereign' ? 28 : heroId === 'celestial_god' ? 14 : heroId === 'warrior' ? 8 : 6)) *
+    (base.baseDmg + stars * (heroId === 'abyss_sovereign' ? 28 : heroId === 'eclipse_valkyrie' ? 16 : heroId === 'celestial_god' ? 14 : heroId === 'warrior' ? 8 : 6)) *
       (1 + (armorCfg?.dmgMultBonus || 0) + heroForge.dmgMultAdd + (skinCfg?.dmgPctBonus || 0) + heroArmorBonus.dmgPctBonus)
   );
   const critChance = Math.min(
     0.94,
     base.critChance +
-      stars * (heroId === 'thief' || heroId === 'abyss_sovereign' ? 0.04 : 0.025) +
+      stars * (heroId === 'thief' || heroId === 'abyss_sovereign' || heroId === 'eclipse_valkyrie' ? 0.04 : 0.025) +
       gunStats.critBonus +
       heroForgeLv * 0.015 +
       (skinCfg?.critBonus || 0)
@@ -7183,6 +7425,112 @@ export function switchHeroWithRemember(prev: PersistentState, nextHeroId: HeroId
   };
   return remember ? syncCurrentHeroLoadout(switched) : switched;
 }
+
+export function applyLoadoutPreset(
+  prev: PersistentState,
+  preset: { heroId: HeroId; biomeId?: BiomeId; loadout: HeroSavedLoadout }
+): PersistentState {
+  const nextHeroId = preset.heroId;
+  const saved = preset.loadout;
+
+  const isGunValid = (gid: GunId | 'none' | undefined): gid is GunId => {
+    if (!gid || gid === 'none') return false;
+    if (!prev.unlockedGuns?.[gid]) return false;
+    const cfg = getGunById(gid);
+    if (cfg.heroRestricted && cfg.heroRestricted !== nextHeroId) return false;
+    return true;
+  };
+
+  const isVehValid = (vid: VehicleId | undefined): vid is VehicleId => {
+    if (!vid) return false;
+    if (!prev.unlockedVehicles?.[vid]) return false;
+    const cfg = getVehicleById(vid);
+    if (cfg.heroRestricted && cfg.heroRestricted !== nextHeroId) return false;
+    return true;
+  };
+
+  const resolvedGun: GunId | 'none' =
+    saved.equippedGunId === 'none'
+      ? 'none'
+      : isGunValid(saved.equippedGunId)
+      ? saved.equippedGunId
+      : prev.unlockedGuns?.pistol_silver
+      ? 'pistol_silver'
+      : 'none';
+  const resolvedSecGun: GunId | 'none' = isGunValid(saved.secondaryGunId) ? saved.secondaryGunId : 'none';
+  const resolvedVeh: VehicleId = isVehValid(saved.equippedVehicleId) ? saved.equippedVehicleId : 'buggy_scout';
+  const resolvedMountedGun: GunId | 'none' =
+    saved.mountedGunId === 'none' ? 'none' : isGunValid(saved.mountedGunId) ? saved.mountedGunId : resolvedGun;
+  const resolvedShield: ShieldId | 'none' =
+    saved.equippedShieldId === 'none'
+      ? 'none'
+      : prev.unlockedShields?.[saved.equippedShieldId]
+      ? saved.equippedShieldId
+      : 'none';
+  const resolvedArmor: BossArmorId =
+    saved.equippedArmorId && saved.equippedArmorId !== 'none' && prev.unlockedArmors?.[saved.equippedArmorId]
+      ? saved.equippedArmorId
+      : 'none';
+  const resolvedAux: VehicleAuxGunId =
+    saved.vehicleAuxGunId &&
+    saved.vehicleAuxGunId !== 'none' &&
+    prev.unlockedVehicleAuxGuns?.[saved.vehicleAuxGunId]
+      ? saved.vehicleAuxGunId
+      : 'none';
+  const resolvedWing =
+    saved.equippedWingId && saved.equippedWingId !== 'none' && prev.unlockedWings?.[saved.equippedWingId]
+      ? saved.equippedWingId
+      : 'none';
+  const resolvedPet: PetId | 'none' =
+    saved.equippedPetId && saved.equippedPetId !== 'none' && prev.unlockedPets?.[saved.equippedPetId]
+      ? saved.equippedPetId
+      : 'none';
+
+  const nextVehSlots = { ...(prev.vehicleGunSlots || {}) };
+  if (Array.isArray(saved.vehicleGunSlots)) {
+    nextVehSlots[resolvedVeh] = [...saved.vehicleGunSlots];
+  }
+
+  const nextLoadouts: Record<string, HeroSavedLoadout> = { ...(prev.heroLoadouts || {}) };
+  if (prev.rememberLoadout && prev.selectedHeroId !== nextHeroId) {
+    nextLoadouts[prev.selectedHeroId] = snapshotHeroLoadout(prev);
+  }
+
+  return {
+    ...prev,
+    selectedHeroId: nextHeroId,
+    selectedBiomeId: preset.biomeId || prev.selectedBiomeId,
+    equippedGunId: resolvedGun,
+    secondaryGunId: resolvedSecGun,
+    equippedVehicleId: resolvedVeh,
+    mountedGunId: resolvedMountedGun,
+    vehicleAuxGunId: resolvedAux,
+    equippedShieldId: resolvedShield,
+    equippedArmorId: resolvedArmor,
+    equippedWingId: resolvedWing,
+    equippedAttachments: { ...(saved.equippedAttachments || {}) },
+    equippedHeroArmorPieces: { ...(saved.equippedHeroArmorPieces || {}) },
+    equippedVehicleArmorPlates: { ...(saved.equippedVehicleArmorPlates || {}) },
+    vehicleGunSlots: nextVehSlots,
+    equippedPetId: resolvedPet,
+    petLoadout: saved.petLoadout
+      ? {
+          ...DEFAULT_PET_LOADOUT,
+          ...saved.petLoadout,
+          equippedAttachments: {
+            ...DEFAULT_PET_LOADOUT.equippedAttachments,
+            ...(saved.petLoadout.equippedAttachments || {}),
+          },
+          equippedHeroArmorPieces: {
+            ...DEFAULT_PET_LOADOUT.equippedHeroArmorPieces,
+            ...(saved.petLoadout.equippedHeroArmorPieces || {}),
+          },
+        }
+      : getPetLoadoutState(prev),
+    heroLoadouts: nextLoadouts,
+  };
+}
+
 
 
 

@@ -2029,6 +2029,21 @@ function compileHiResHeroGrid(
     setPx(sy(37), sx(61), 'M');
     setPx(sy(67), sx(22), 'M');
     setPx(sy(67), sx(49), 'M');
+  } else if (heroId === 'eclipse_valkyrie') {
+    setPx(sy(4), sx(35), 'W');
+    setPx(sy(4), sx(36), 'W');
+    setPx(sy(11), sx(35), 'C');
+    setPx(sy(11), sx(36), 'C');
+    setPx(sy(42), sx(34), 'Y');
+    setPx(sy(42), sx(35), 'W');
+    setPx(sy(42), sx(36), 'W');
+    setPx(sy(42), sx(37), 'Y');
+    setPx(sy(43), sx(35), 'C');
+    setPx(sy(43), sx(36), 'C');
+    setPx(sy(38), sx(12), 'W');
+    setPx(sy(38), sx(59), 'W');
+    setPx(sy(68), sx(22), 'Y');
+    setPx(sy(68), sx(49), 'Y');
   }
 
   const spans: HiResSpan[] = [];
@@ -4572,42 +4587,53 @@ export function drawHeroClassAuraEffects(
   inVehicle = false,
   layer: 'ground' | 'ambient' = 'ground',
   stars = 0,
-  skinCfg?: HeroSkinConfig | null
+  skinCfg?: HeroSkinConfig | null,
+  valkyrieForm: 'solar' | 'eclipse' = 'solar'
 ) {
   ctx.save();
   ctx.translate(cx, cy);
 
   const starBoost = 1 + Math.min(0.35, stars * 0.07);
-  const auraColor = skinCfg
-    ? skinCfg.auraColor
-    : heroId === 'warrior'
-    ? '#ff6b6b'
-    : heroId === 'ranger'
-    ? '#51cf66'
-    : heroId === 'thief'
-    ? '#7950f2'
-    : heroId === 'wizard'
-    ? '#74c0fc'
-    : heroId === 'paladin'
-    ? '#ffd43b'
-    : heroId === 'celestial_god'
-    ? '#ffe066'
-    : '#ff1e3c';
-  const trimColor = skinCfg
-    ? skinCfg.trimColor
-    : heroId === 'warrior'
-    ? '#ffd43b'
-    : heroId === 'ranger'
-    ? '#a9e34b'
-    : heroId === 'thief'
-    ? '#20c997'
-    : heroId === 'wizard'
-    ? '#b197fc'
-    : heroId === 'paladin'
-    ? '#fff9db'
-    : heroId === 'celestial_god'
-    ? '#74c0fc'
-    : '#ff8787';
+  const auraColor =
+    heroId === 'eclipse_valkyrie'
+      ? valkyrieForm === 'eclipse'
+        ? '#c084fc'
+        : '#ffd43b'
+      : skinCfg
+      ? skinCfg.auraColor
+      : heroId === 'warrior'
+      ? '#ff6b6b'
+      : heroId === 'ranger'
+      ? '#51cf66'
+      : heroId === 'thief'
+      ? '#7950f2'
+      : heroId === 'wizard'
+      ? '#74c0fc'
+      : heroId === 'paladin'
+      ? '#ffd43b'
+      : heroId === 'celestial_god'
+      ? '#ffe066'
+      : '#ff1e3c';
+  const trimColor =
+    heroId === 'eclipse_valkyrie'
+      ? valkyrieForm === 'eclipse'
+        ? '#ff2a4b'
+        : '#38bdf8'
+      : skinCfg
+      ? skinCfg.trimColor
+      : heroId === 'warrior'
+      ? '#ffd43b'
+      : heroId === 'ranger'
+      ? '#a9e34b'
+      : heroId === 'thief'
+      ? '#20c997'
+      : heroId === 'wizard'
+      ? '#b197fc'
+      : heroId === 'paladin'
+      ? '#fff9db'
+      : heroId === 'celestial_god'
+      ? '#74c0fc'
+      : '#ff8787';
 
   if (layer === 'ground') {
     if (heroId === 'warrior') {
@@ -4924,6 +4950,28 @@ export function drawHeroClassAuraEffects(
         ctx.quadraticCurveTo(tx + wig, ty - 4 * s, tx + wig * 1.5, ty - 7 * s);
         ctx.stroke();
       }
+    } else if (heroId === 'eclipse_valkyrie') {
+      const baseR = 15.5 * s * starBoost;
+      const ry = 4.6 * s * starBoost;
+      ctx.strokeStyle = auraColor;
+      ctx.lineWidth = Math.max(1.8, s * 0.72);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = trimColor;
+      ctx.lineWidth = Math.max(1.2, s * 0.48);
+      ctx.setLineDash([4 * s, 2.5 * s]);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, baseR * 0.72, ry * 0.72, animTime * (valkyrieForm === 'eclipse' ? -2.2 : 1.5), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 6; k++) {
+        const a = animTime * (valkyrieForm === 'eclipse' ? 2.8 : 1.8) + (k * Math.PI * 2) / 6;
+        const px = Math.cos(a) * baseR;
+        const py = Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? auraColor : trimColor;
+        ctx.fillRect(Math.round(px - s * 0.55), Math.round(py - s * 0.55), Math.ceil(s * 1.1), Math.ceil(s * 1.1));
+      }
     }
   } else {
     // layer === 'ambient'
@@ -5185,6 +5233,27 @@ export function drawHeroClassAuraEffects(
           ctx.stroke();
         }
       }
+    } else if (heroId === 'eclipse_valkyrie') {
+      const isEc = valkyrieForm === 'eclipse';
+      for (let i = 0; i < 4; i++) {
+        const a = animTime * (isEc ? 4.0 : 2.6) + (i * Math.PI * 2) / 4;
+        const sx = Math.cos(a) * 12.2 * s;
+        const sy = -2 * s + Math.sin(a) * 4.5 * s;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = isEc ? (i % 2 === 0 ? '#c084fc' : '#ff2a4b') : i % 2 === 0 ? '#ffd43b' : '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(0, -2.2 * s);
+        ctx.lineTo(1.2 * s, 0);
+        ctx.lineTo(0, 2.2 * s);
+        ctx.lineTo(-1.2 * s, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-0.35 * s, -0.35 * s, Math.ceil(0.7 * s), Math.ceil(0.7 * s));
+        ctx.restore();
+      }
     }
   }
 
@@ -5295,7 +5364,8 @@ export function drawHeroSprite(
   heroForgeLv = 0,
   skinId = 'default',
   equippedHeroArmorPieces?: Partial<Record<HeroArmorPieceSlot, boolean>>,
-  phase2Active = false
+  phase2Active = false,
+  valkyrieForm: 'solar' | 'eclipse' = 'solar'
 ) {
   const skinCfg = getHeroSkinById(skinId);
   const s = Math.max(1.45, heroId === 'abyss_sovereign' ? scale * 1.08 : scale);
@@ -5473,6 +5543,30 @@ export function drawHeroSprite(
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
     ],
+    eclipse_valkyrie: [
+      '..BY...BBBB...YB..',
+      '...BY.BYYYYB.YB...',
+      '...BWBYYCCYYBWB...',
+      '....BYYWWWWYYB....',
+      '..BYYBSSSSSSBYYB..',
+      '..BYWBSSSSSSBWYB..',
+      '..BYYBSSSSSSBYYB..',
+      '...BBBsSSSSsBBB...',
+      '.BBBBCCCCCCCCBBBB.',
+      'yBYYWBPPWWPPBWYYBy',
+      'yBWWYBPYYYYPBYYWBy',
+      'yBMMMBPYCCYPBMMMBY',
+      '.BSSBDDDDDDDDBSSB.',
+      '..BBBPPYYYYPPBBB..',
+      '....BMMMBBMMMB....',
+      '....BYYMBBMYYB....',
+      '....BKKKBBKKKB....',
+      '...BPPPPBBPPPPB...',
+      '...BYYYYBBYYYYB...',
+      '...BmmmmBBmmmmB...',
+      '....BBBBBBBBBB....',
+      '..................',
+    ],
   };
 
   // Front view (facing toward player = 'down', 18x22)
@@ -5644,6 +5738,30 @@ export function drawHeroSprite(
       '...BHRRMBBMRRHB...',
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
+    ],
+    eclipse_valkyrie: [
+      '..BY...BBBB...YB..',
+      '...BY.BYYYYB.YB...',
+      '...BWBYYCCYYBWB...',
+      '....BYYWWWWYYB....',
+      '..BYYBSSSSSSBYYB..',
+      '..BYWBSSSSSSBWYB..',
+      '..BYYBSSSSSSBYYB..',
+      '...BBBsSSSSsBBB...',
+      '.BBBBCCCCCCCCBBBB.',
+      'yBYYWBPPWWPPBWYYBy',
+      'yBWWYBPYYYYPBYYWBy',
+      'yBMMMBPYCCYPBMMMBY',
+      '.BSSBDDDDDDDDBSSB.',
+      '..BBBPPYYYYPPBBB..',
+      '....BMMMBBMMMB....',
+      '....BYYMBBMYYB....',
+      '....BKKKBBKKKB....',
+      '...BPPPPBBPPPPB...',
+      '...BYYYYBBYYYYB...',
+      '...BmmmmBBmmmmB...',
+      '....BBBBBBBBBB....',
+      '..................',
     ],
   };
 
@@ -5817,40 +5935,64 @@ export function drawHeroSprite(
       '...BKKKKBBKKKKB...',
       '....BBBBBBBBBB....',
     ],
+    eclipse_valkyrie: [
+      '..BY...BBBB...YB..',
+      '...BY.BYYYYB.YB...',
+      '...BWBYYYYYYBWB...',
+      '....BYYYYYYYYB....',
+      '..BYYBYYYYYYBYYB..',
+      '..BYWBYYYYYYBWYB..',
+      '..BYYBYYYYYYBYYB..',
+      '...BBBBYYYYBBBB...',
+      '.BBBBCCCCCCCCBBBB.',
+      'yBYYWBPPPPPPBWYYBy',
+      'yBWWYBPCCCCPBYYWBy',
+      'yBMMMBPYWWYPBMMMBY',
+      '.BSSBDDDDDDDDBSSB.',
+      '..BBBPPYYYYPPBBB..',
+      '....BMMMBBMMMB....',
+      '....BYYMBBMYYB....',
+      '....BKKKBBKKKB....',
+      '...BPPPPBBPPPPB...',
+      '...BYYYYBBYYYYB...',
+      '...BmmmmBBmmmmB...',
+      '....BBBBBBBBBB....',
+      '..................',
+    ],
   };
 
-  // Masculine VIP War God: All heroes and skins are majestic male warriors
+  const isEclipseActive = heroId === 'eclipse_valkyrie' && valkyrieForm === 'eclipse';
   const paletteMap: Record<string, string> = {
     B: outline,
     S: '#ffe6d1',
     s: '#f2bfa0',
     E: '#192231',
     F: '#ff922b',
-    W: heroId === 'abyss_sovereign' ? '#ff2943' : '#f8f9fa',
-    Y: heroId === 'abyss_sovereign' ? '#a80d22' : '#ffd43b',
-    y: heroId === 'abyss_sovereign' ? '#5c0512' : '#e69f00',
-    R: heroId === 'abyss_sovereign' ? '#ff1833' : '#e03131',
-    H: heroId === 'abyss_sovereign' ? '#ff475e' : '#ff6b6b',
-    r: heroId === 'abyss_sovereign' ? '#590511' : '#9c1c1c',
+    W: heroId === 'abyss_sovereign' ? '#ff2943' : isEclipseActive ? '#f0abfc' : '#f8f9fa',
+    Y: heroId === 'abyss_sovereign' ? '#a80d22' : isEclipseActive ? '#c084fc' : '#ffd43b',
+    y: heroId === 'abyss_sovereign' ? '#5c0512' : isEclipseActive ? '#7e22ce' : '#e69f00',
+    R: heroId === 'abyss_sovereign' ? '#ff1833' : isEclipseActive ? '#ff2a4b' : '#e03131',
+    H: heroId === 'abyss_sovereign' ? '#ff475e' : isEclipseActive ? '#ff6b6b' : '#ff6b6b',
+    r: heroId === 'abyss_sovereign' ? '#590511' : isEclipseActive ? '#6b0718' : '#9c1c1c',
     G: '#37b24d',
     g: '#2b8a3e',
     L: '#8ce99a',
-    P: heroId === 'thief' ? '#2d333f' : heroId === 'paladin' ? '#1864ab' : heroId === 'abyss_sovereign' ? '#1a0408' : '#7950f2',
-    p: heroId === 'thief' ? '#181c24' : heroId === 'paladin' ? '#0c3b6e' : heroId === 'abyss_sovereign' ? '#0c0204' : '#5f3dc4',
-    v: heroId === 'thief' ? '#ffd43b' : heroId === 'paladin' ? '#74c0fc' : heroId === 'abyss_sovereign' ? '#9e0b1f' : '#b197fc',
-    C: heroId === 'abyss_sovereign' ? '#ff1833' : skinCfg ? skinCfg.auraColor : heroId === 'paladin' ? '#228be6' : heroId === 'celestial_god' ? '#3bc9db' : '#66d9e8',
-    c: heroId === 'abyss_sovereign' ? '#8f0a1c' : heroId === 'celestial_god' ? '#74c0fc' : '#22b8cf',
-    M: heroId === 'abyss_sovereign' ? '#cc142b' : '#dee2e6',
-    m: heroId === 'abyss_sovereign' ? '#700816' : '#868e96',
-    D: heroId === 'abyss_sovereign' ? '#36070f' : '#495057',
+    P: heroId === 'thief' ? '#2d333f' : heroId === 'paladin' ? '#1864ab' : heroId === 'abyss_sovereign' ? '#1a0408' : isEclipseActive ? '#220b38' : heroId === 'eclipse_valkyrie' ? '#1e1b4b' : '#7950f2',
+    p: heroId === 'thief' ? '#181c24' : heroId === 'paladin' ? '#0c3b6e' : heroId === 'abyss_sovereign' ? '#0c0204' : isEclipseActive ? '#0f041c' : '#5f3dc4',
+    v: heroId === 'thief' ? '#ffd43b' : heroId === 'paladin' ? '#74c0fc' : heroId === 'abyss_sovereign' ? '#9e0b1f' : isEclipseActive ? '#ff2a4b' : '#b197fc',
+    C: heroId === 'abyss_sovereign' ? '#ff1833' : isEclipseActive ? '#ff2a4b' : skinCfg ? skinCfg.auraColor : heroId === 'paladin' ? '#228be6' : heroId === 'celestial_god' ? '#3bc9db' : heroId === 'eclipse_valkyrie' ? '#38bdf8' : '#66d9e8',
+    c: heroId === 'abyss_sovereign' ? '#8f0a1c' : isEclipseActive ? '#a855f7' : heroId === 'celestial_god' ? '#74c0fc' : '#22b8cf',
+    M: heroId === 'abyss_sovereign' ? '#cc142b' : isEclipseActive ? '#581c87' : '#dee2e6',
+    m: heroId === 'abyss_sovereign' ? '#700816' : isEclipseActive ? '#2e1065' : '#868e96',
+    D: heroId === 'abyss_sovereign' ? '#36070f' : isEclipseActive ? '#180526' : '#495057',
     d: heroId === 'abyss_sovereign' ? '#1c0408' : '#2b3035',
     N: '#8d5524',
     n: '#5c3614',
     K: heroId === 'abyss_sovereign' ? '#0d0305' : '#1c2124',
     b: '#14171a',
-    h: heroId === 'abyss_sovereign' ? '#ff1833' : '#ffd43b',
-    l: heroId === 'abyss_sovereign' ? '#ff475e' : '#fff9db',
-    ...(skinCfg?.paletteOverrides || {}),
+    h: heroId === 'abyss_sovereign' ? '#ff1833' : isEclipseActive ? '#ff2a4b' : '#ffd43b',
+    l: heroId === 'abyss_sovereign' ? '#ff475e' : isEclipseActive ? '#f0abfc' : '#fff9db',
+    ...(isEclipseActive ? {} : skinCfg?.paletteOverrides || {}),
   };
 
   const heroThemeColors: Record<HeroId, { cape: string; capeDark: string; aura: string; wing: string }> = {
@@ -5861,6 +6003,9 @@ export function drawHeroSprite(
     paladin: { cape: '#1971c2', capeDark: '#0b396b', aura: '#74c0fc', wing: '#ffd43b' },
     celestial_god: { cape: '#ffffff', capeDark: '#3bc9db', aura: '#ffd43b', wing: '#ffffff' },
     abyss_sovereign: { cape: '#7a0616', capeDark: '#0a0203', aura: '#ff1833', wing: '#36070f' },
+    eclipse_valkyrie: isEclipseActive
+      ? { cape: '#7e22ce', capeDark: '#1b0529', aura: '#ff2a4b', wing: '#c084fc' }
+      : { cape: '#f59f00', capeDark: '#1e1b4b', aura: '#38bdf8', wing: '#ffd43b' },
   };
   const baseTheme = heroThemeColors[heroId] || heroThemeColors.warrior;
   const theme = skinCfg
@@ -6208,7 +6353,8 @@ export function drawHeroSprite(
       inVehicle,
       'ground',
       stars,
-      skinCfg
+      skinCfg,
+      valkyrieForm
     );
   }
 
@@ -6396,6 +6542,27 @@ export function drawHeroSprite(
     ctx.lineTo(ax + 1.4 * s, ay + 1.6 * s);
     ctx.closePath();
     ctx.fill();
+  } else if (heroId === 'eclipse_valkyrie') {
+    const vx = Math.round(startX - 2.3 * s);
+    const vy = Math.round(startY + 2.4 * s + wepBob);
+    const spearCol = isEclipseActive ? '#c084fc' : '#ffd43b';
+    const edgeGlow = isEclipseActive ? '#ff2a4b' : '#38bdf8';
+    ctx.fillStyle = outline;
+    ctx.fillRect(vx + s * 0.2, vy + s * 1.4, Math.ceil(1.6 * s), Math.ceil(13.2 * s));
+    ctx.fillStyle = spearCol;
+    ctx.fillRect(vx + s * 0.5, vy + s * 1.6, Math.ceil(1.0 * s), Math.ceil(12.6 * s));
+    ctx.fillStyle = edgeGlow;
+    ctx.beginPath();
+    ctx.moveTo(vx + 1.0 * s, vy - 2.8 * s);
+    ctx.lineTo(vx + 3.0 * s, vy + 2.0 * s);
+    ctx.lineTo(vx - 1.0 * s, vy + 2.0 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = spearCol;
+    ctx.lineWidth = Math.max(1.4, s * 0.6);
+    ctx.beginPath();
+    ctx.arc(vx + 1.0 * s, vy + 2.2 * s, 2.4 * s, isEclipseActive ? 0.2 : Math.PI * 0.8, isEclipseActive ? Math.PI * 1.5 : Math.PI * 2.2);
+    ctx.stroke();
   }
 
   // Distinct Motif Weapon Tip Transformation when skinCfg is active!
@@ -6606,6 +6773,13 @@ export function drawHeroSprite(
       ctx.fillRect(leftEyeX, eyeY, eyeW, Math.max(2, Math.round(1.4 * s)));
       ctx.fillRect(rightEyeX, eyeY, eyeW, Math.max(2, Math.round(1.4 * s)));
       ctx.fillStyle = '#ff6b7f';
+      ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
+      ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
+    } else if (heroId === 'eclipse_valkyrie') {
+      ctx.fillStyle = isEclipseActive ? '#ff2a4b' : '#38bdf8';
+      ctx.fillRect(leftEyeX, eyeY, eyeW, eyeH);
+      ctx.fillRect(rightEyeX, eyeY, eyeW, eyeH);
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(leftEyeX, eyeY, glintPx, glintPx);
       ctx.fillRect(rightEyeX, eyeY, glintPx, glintPx);
     } else if (heroId === 'celestial_god') {
@@ -7307,7 +7481,8 @@ export function drawHeroSprite(
     inVehicle,
     'ambient',
     stars,
-    skinCfg
+    skinCfg,
+    valkyrieForm
   );
 
   // 3. Modular Hero Body Armor Pieces (Prestigious ultra-detailed high-pixel engraved battle armor with set-bonus glow!)
@@ -7906,6 +8081,7 @@ export function drawHeldSwordSprite(
     paladin: '#ffd43b',
     celestial_god: '#fff3bf',
     abyss_sovereign: '#ff1e3c',
+    eclipse_valkyrie: '#c084fc',
   };
   const edgeCol = forgeLv > 0 ? '#ff2a4b' : edgeColors[heroId] || '#ffd43b';
 
@@ -7953,6 +8129,7 @@ export function drawSwordSlashEffect(
     paladin: '#ffd43b',
     celestial_god: '#fff3bf',
     abyss_sovereign: '#ff1e3c',
+    eclipse_valkyrie: '#c084fc',
   };
   const col = forgeLv > 0 ? '#ff2a4b' : colors[heroId] || '#ffd43b';
   const alpha = Math.max(0, Math.min(1, progress));

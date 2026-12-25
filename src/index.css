@@ -31,6 +31,7 @@
     color: #eef3ef;
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow: hidden;
+    overscroll-behavior: none;
   }
 
   button:focus-visible,
@@ -285,6 +286,9 @@ canvas,
 .pixel-canvas {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .armor-prestige-badge {
@@ -565,6 +569,12 @@ textarea {
   box-shadow: inset 0 1px 2px rgba(255, 146, 43, 0.5), inset 0 -1px 2px rgba(255, 30, 60, 0.5), 0 0 36px rgba(255, 30, 60, 0.65), 0 0 18px rgba(255, 107, 107, 0.4), 0 10px 32px rgba(0, 0, 0, 0.95);
 }
 
+.hero-hud-eclipse_valkyrie {
+  background: linear-gradient(135deg, rgba(24, 15, 42, 0.96) 0%, rgba(44, 24, 72, 0.94) 52%, rgba(46, 30, 12, 0.95) 100%);
+  border: 2px solid #c084fc;
+  box-shadow: inset 0 1px 2px rgba(255, 212, 59, 0.45), inset 0 -1px 2px rgba(192, 132, 252, 0.45), 0 0 32px rgba(192, 132, 252, 0.45), 0 0 16px rgba(255, 212, 59, 0.3), 0 8px 28px rgba(0, 0, 0, 0.9);
+}
+
 /* === GRAPHIC NOVEL 3D PAGE-TURN & PANEL ANIMATIONS (COMPOSITOR ONLY) === */
 @keyframes comicTurnNextPage {
   0% {
@@ -690,6 +700,429 @@ textarea {
   animation: comicAutoBarProgress 6000ms linear forwards;
 }
 
+/* === BOSS RUSH FULL-SCREEN CINEMATIC ANIMATIONS === */
+@keyframes bossRushSlamIn {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) translate3d(0, -16px, 0);
+    filter: brightness(2.1);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.94) translate3d(0, 2px, 0);
+    filter: brightness(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes bossRushSlashSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(120%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bossRushRaySpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes bossRushConfettiFall {
+  0% {
+    transform: translate3d(0, -24px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--drift-x, 28px), 108vh, 0) rotate(680deg);
+    opacity: 0.25;
+  }
+}
+
+@keyframes bossRushCountdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes bossRushVignettePulse {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.boss-rush-slam {
+  animation: bossRushSlamIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.boss-rush-slash {
+  animation: bossRushSlashSweep 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.boss-rush-ray-spin {
+  animation: bossRushRaySpin 14s linear infinite;
+}
+
+.boss-rush-confetti {
+  animation: bossRushConfettiFall linear infinite;
+}
+
+.boss-rush-countdown-pop {
+  animation: bossRushCountdownPop 0.72s ease-out forwards;
+}
+
+.boss-rush-vignette-pulse {
+  animation: bossRushVignettePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes victoryCardPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.88) translate3d(0, 18px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.02) translate3d(0, -3px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes victoryTitleShimmer {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 12px rgba(255, 212, 59, 0.45));
+  }
+  50% {
+    filter: brightness(1.22) drop-shadow(0 0 26px rgba(255, 212, 59, 0.85));
+  }
+}
+
+@keyframes victoryImpactShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-6px, 4px, 0);
+  }
+  30% {
+    transform: translate3d(6px, -4px, 0);
+  }
+  45% {
+    transform: translate3d(-4px, -3px, 0);
+  }
+  60% {
+    transform: translate3d(4px, 3px, 0);
+  }
+  75% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+}
+
+.victory-card-pop {
+  animation: victoryCardPop 0.45s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+.victory-title-shimmer {
+  animation: victoryTitleShimmer 1.8s ease-in-out infinite;
+}
+
+.victory-impact-shake {
+  animation: victoryImpactShake 0.55s ease-out both;
+}
+
+/* =========================================================
+   Smooth HUD Pulsing Animations & Glowing Micro-Particles
+   (GPU-composited transform/opacity/filter, reduced-motion safe)
+   ========================================================= */
+
+@keyframes hudStatGlowPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.6),
+      0 0 10px var(--hud-glow-soft, rgba(255, 212, 59, 0.18));
+    border-color: var(--hud-glow-border, rgba(255, 212, 59, 0.32));
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+      0 0 22px var(--hud-glow-strong, rgba(255, 212, 59, 0.42));
+    border-color: var(--hud-glow-border-hi, rgba(255, 212, 59, 0.72));
+  }
+}
+
+@keyframes hudValuePulse {
+  0%, 100% {
+    filter: brightness(1);
+    text-shadow: 0 0 6px var(--hud-glow-soft, rgba(255, 212, 59, 0.28));
+  }
+  50% {
+    filter: brightness(1.18);
+    text-shadow: 0 0 14px var(--hud-glow-strong, rgba(255, 212, 59, 0.68));
+  }
+}
+
+@keyframes hudCriticalPulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 10px rgba(255, 42, 75, 0.35),
+      0 0 10px rgba(255, 42, 75, 0.42);
+    border-color: rgba(255, 77, 79, 0.78);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 18px rgba(255, 107, 107, 0.55),
+      0 0 24px rgba(255, 42, 75, 0.85);
+    border-color: rgba(255, 168, 168, 0.98);
+    transform: translate3d(0, 0, 0) scale(1.015);
+  }
+}
+
+@keyframes hudComboPulse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 0 10px rgba(255, 146, 43, 0.55);
+    filter: brightness(1);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scale(1.07);
+    box-shadow: 0 0 20px rgba(255, 212, 59, 0.92), 0 0 32px rgba(255, 87, 34, 0.5);
+    filter: brightness(1.18);
+  }
+}
+
+@keyframes hudSparkRise {
+  0% {
+    transform: translate3d(0, 4px, 0) scale(0.35);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+    transform: translate3d(calc(var(--spark-drift, 6px) * 0.25), -2px, 0) scale(1);
+  }
+  65% {
+    opacity: 0.78;
+    transform: translate3d(calc(var(--spark-drift, 6px) * 0.75), calc(var(--spark-rise, -18px) * 0.75), 0) scale(0.85);
+  }
+  100% {
+    transform: translate3d(var(--spark-drift, 6px), var(--spark-rise, -18px), 0) scale(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes hudBarFlow {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(340%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes hudLedgerSheen {
+  0%, 100% {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 rgba(255, 255, 255, 0);
+  }
+  50% {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 12px var(--hud-glow-soft, rgba(255, 212, 59, 0.28));
+  }
+}
+
+@keyframes hudPlayAura {
+  0%, 100% {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
+      inset 0 -3px 0 rgba(124, 45, 18, 0.65),
+      0 0 26px rgba(255, 146, 43, 0.42);
+  }
+  50% {
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset 0 -3px 0 rgba(124, 45, 18, 0.6),
+      0 0 42px rgba(255, 212, 59, 0.72),
+      0 0 60px rgba(255, 107, 107, 0.24);
+  }
+}
+
+@keyframes hudRadarPing {
+  0%, 100% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1.38);
+    opacity: 1;
+  }
+}
+
+@keyframes hudAuraBreath {
+  0%, 100% {
+    opacity: 0.86;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.16);
+  }
+}
+
+.hud-stat-pulse {
+  position: relative;
+  overflow: hidden;
+  animation: hudStatGlowPulse var(--hud-pulse-dur, 3.2s) ease-in-out infinite;
+}
+
+.hud-value-pulse {
+  animation: hudValuePulse var(--hud-pulse-dur, 3.2s) ease-in-out infinite;
+}
+
+.hud-critical-pulse {
+  animation: hudCriticalPulse 0.85s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+.hud-combo-pulse {
+  animation: hudComboPulse 0.72s ease-in-out infinite;
+  will-change: transform, box-shadow;
+}
+
+.hud-ledger-chip {
+  position: relative;
+  overflow: hidden;
+  animation: hudLedgerSheen var(--hud-pulse-dur, 3.8s) ease-in-out infinite;
+}
+
+.hud-play-aura:not(:disabled) {
+  animation: hudPlayAura 2.4s ease-in-out infinite;
+}
+
+.hud-bar-flow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 48%,
+    rgba(255, 243, 191, 0.52) 55%,
+    transparent 100%
+  );
+  animation: hudBarFlow var(--hud-flow-dur, 2.8s) ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hud-spark-dot {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: hudSparkRise var(--spark-dur, 2.4s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hud-radar-ping {
+  animation: hudRadarPing 1.1s ease-in-out infinite;
+}
+
+.hud-aura-breath {
+  animation: hudAuraBreath 2.2s ease-in-out infinite;
+}
+
+/* Color accent presets for stat tiles & ledger chips */
+.hud-accent-coral {
+  --hud-glow-soft: rgba(255, 107, 107, 0.24);
+  --hud-glow-strong: rgba(255, 107, 107, 0.58);
+  --hud-glow-border: rgba(255, 107, 107, 0.28);
+  --hud-glow-border-hi: rgba(255, 135, 135, 0.72);
+}
+
+.hud-accent-sky {
+  --hud-glow-soft: rgba(116, 192, 252, 0.24);
+  --hud-glow-strong: rgba(56, 189, 248, 0.56);
+  --hud-glow-border: rgba(116, 192, 252, 0.28);
+  --hud-glow-border-hi: rgba(125, 211, 252, 0.72);
+}
+
+.hud-accent-gold {
+  --hud-glow-soft: rgba(255, 212, 59, 0.26);
+  --hud-glow-strong: rgba(255, 212, 59, 0.62);
+  --hud-glow-border: rgba(255, 212, 59, 0.3);
+  --hud-glow-border-hi: rgba(255, 224, 102, 0.78);
+}
+
+.hud-accent-emerald {
+  --hud-glow-soft: rgba(81, 207, 102, 0.24);
+  --hud-glow-strong: rgba(105, 219, 124, 0.56);
+  --hud-glow-border: rgba(81, 207, 102, 0.3);
+  --hud-glow-border-hi: rgba(140, 233, 154, 0.72);
+}
+
+.hud-accent-violet {
+  --hud-glow-soft: rgba(192, 132, 252, 0.26);
+  --hud-glow-strong: rgba(192, 132, 252, 0.62);
+  --hud-glow-border: rgba(192, 132, 252, 0.3);
+  --hud-glow-border-hi: rgba(229, 153, 247, 0.76);
+}
+
+.hud-accent-cyan {
+  --hud-glow-soft: rgba(34, 211, 238, 0.26);
+  --hud-glow-strong: rgba(34, 211, 238, 0.6);
+  --hud-glow-border: rgba(34, 211, 238, 0.32);
+  --hud-glow-border-hi: rgba(102, 217, 232, 0.78);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .vip-bar-sheen,
   .play-cta::after,
@@ -705,7 +1138,26 @@ textarea {
   .comic-shadow-prev,
   .comic-panel-enter,
   .comic-sfx-pop,
-  .comic-auto-bar {
+  .comic-auto-bar,
+  .boss-rush-slam,
+  .boss-rush-slash,
+  .boss-rush-ray-spin,
+  .boss-rush-confetti,
+  .boss-rush-countdown-pop,
+  .boss-rush-vignette-pulse,
+  .victory-card-pop,
+  .victory-title-shimmer,
+  .victory-impact-shake,
+  .hud-stat-pulse,
+  .hud-value-pulse,
+  .hud-critical-pulse,
+  .hud-combo-pulse,
+  .hud-ledger-chip,
+  .hud-play-aura,
+  .hud-bar-flow,
+  .hud-spark-dot,
+  .hud-radar-ping,
+  .hud-aura-breath {
     animation: none !important;
   }
 }

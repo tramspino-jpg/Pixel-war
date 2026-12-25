@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { HudSparkles } from './HudSparkles';
 import { AlertTriangle, BookOpen, Car, ChevronLeft, ChevronRight, Cloud, Crosshair, Crown, Diamond, Feather, Flame, Hammer, KeyRound, LogIn, LogOut, Maximize2, Music, PackageOpen, Play, RotateCw, ScrollText, Shield, ShieldAlert, Skull, SlidersHorizontal, Sparkles, Swords, Trophy, User, Volume2, VolumeX, Wrench, X } from 'lucide-react';
 import {
   BIOMES,
@@ -65,6 +66,7 @@ import { DailyQuestsModal } from './DailyQuestsModal';
 import { ForgeModal } from './ForgeModal';
 import { GachaModal } from './GachaModal';
 import { LeaderboardModal } from './LeaderboardModal';
+import { LoadoutPresetsBar } from './LoadoutPresetsBar';
 import { MossyChestModal } from './MossyChestModal';
 import { PetModal, PetPreviewCanvas } from './PetModal';
 import { ShopModal, ShopMode } from './ShopModal';
@@ -169,6 +171,7 @@ export const Lobby: React.FC<LobbyProps> = ({
   const [comboDir, setComboDir] = useState<FacingDir>('right');
   const [audioMixerOpen, setAudioMixerOpen] = useState(false);
   const [achievementModalOpen, setAchievementModalOpen] = useState(false);
+  const [mobileLobbyTab, setMobileLobbyTab] = useState<'gear' | 'shop' | 'challenge' | 'codex'>('gear');
   const [masterVol, setMasterVol] = useState(() => Math.round(audioEngine.getMasterVolume() * 100));
   const [sfxVol, setSfxVol] = useState(() => Math.round(audioEngine.getSfxVolume() * 100));
   const [bgmVol, setBgmVol] = useState(() => Math.round(audioEngine.getBgmVolume() * 100));
@@ -620,60 +623,281 @@ export const Lobby: React.FC<LobbyProps> = ({
           </div>
         </div>
 
-        {/* Tier 2: Unified Resource Ledger & Scrollable Armory Combat Dock */}
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          {/* Resource Ledger */}
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <div className="combat-chamfer-sm bg-[#151812] border border-[#ffd43b]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm" title="Xu Vàng">
-              <span className="inline-block w-2.5 h-2.5 rotate-45 bg-[#ffd43b] shadow-[0_0_8px_rgba(255,212,59,0.6)]" />
+        {/* Tier 2: Unified Resource Ledger & Responsive Navigation (4-Tab Hub on Mobile, Scroll Dock on Desktop) */}
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-1.5 sm:py-2 flex flex-col xl:flex-row xl:items-center justify-between gap-2 sm:gap-2.5">
+          {/* Resource Ledger (Single-row scroll on small phones, wraps nicely on desktop) */}
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1 sm:gap-1.5 shrink-0 pb-0.5 sm:pb-0">
+            <div className="combat-chamfer-sm hud-ledger-chip hud-accent-gold bg-[#151812] border border-[#ffd43b]/45 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0" title="Xu Vàng">
+              <span className="inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rotate-45 bg-[#ffd43b] shadow-[0_0_8px_rgba(255,212,59,0.85)] animate-pulse" />
               <span className="font-mono-num font-bold text-[#ffd43b]">{state.coins.toLocaleString()}</span>
             </div>
 
             <div
-              className="combat-chamfer-sm bg-[#0b1920] border border-[#22b8cf]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm hud-ledger-chip hud-accent-cyan bg-[#0b1920] border border-[#22b8cf]/50 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0"
+              style={{ animationDelay: '0.6s' }}
               title="Kim Cương (Rơi hiếm từ quái & Boss — dùng quay Máy Gacha khi hết chìa khóa)"
             >
-              <Diamond className="w-3.5 h-3.5 text-[#22d3ee]" />
+              <Diamond className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#22d3ee] drop-shadow-[0_0_6px_rgba(34,211,238,0.75)]" />
               <span className="font-mono-num font-bold text-[#66d9e8]">{(state.diamonds || 0).toLocaleString()}</span>
             </div>
 
             <div
-              className="combat-chamfer-sm bg-[#1f180b] border border-[#fcc419]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm hud-ledger-chip hud-accent-gold bg-[#1f180b] border border-[#fcc419]/50 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0"
+              style={{ animationDelay: '1.2s' }}
               title="Chìa Khóa Gacha (Hạ 1 Boss nhận 1 Chìa Khóa)"
             >
-              <KeyRound className="w-3.5 h-3.5 text-[#ffd43b]" />
+              <KeyRound className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#ffd43b] drop-shadow-[0_0_6px_rgba(255,212,59,0.65)]" />
               <span className="font-mono-num font-bold text-[#ffe066]">{state.gachaKeys || 0}</span>
             </div>
 
             <div
-              className="combat-chamfer-sm bg-[#1c1016] border border-[#ff6b6b]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm hud-ledger-chip hud-accent-coral bg-[#1c1016] border border-[#ff6b6b]/45 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0"
+              style={{ animationDelay: '1.8s' }}
               title="Đầu Lâu Xương (Chỉ Abyss Sovereign nhặt được)"
             >
-              <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
+              <Skull className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#ff8787]" />
               <span className="font-mono-num font-bold text-[#ffa8a8]">{state.skulls}</span>
             </div>
 
             <div
-              className="combat-chamfer-sm bg-[#181024] border border-[#cc5de8]/40 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm hud-ledger-chip hud-accent-violet bg-[#181024] border border-[#cc5de8]/45 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0"
+              style={{ animationDelay: '2.3s' }}
               title="Tiền Bóng Tối mua trang bị Abyss"
             >
-              <Flame className="w-3.5 h-3.5 text-[#cc5de8]" />
+              <Flame className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#cc5de8] drop-shadow-[0_0_6px_rgba(204,93,232,0.65)]" />
               <span className="font-mono-num font-bold text-[#e599f7]">{state.darkCoins}</span>
             </div>
 
             <div
-              className="combat-chamfer-sm bg-[#191329] border border-[#7048e8]/45 px-2.5 py-1 flex items-center gap-1.5 text-xs sm:text-sm"
+              className="combat-chamfer-sm hud-ledger-chip hud-accent-violet bg-[#191329] border border-[#7048e8]/50 px-2 sm:px-2.5 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-sm shrink-0"
+              style={{ animationDelay: '2.9s' }}
               title="Mảnh Thép Bóng Tối & Mảnh Rèn Giáp (Dùng trong Lò Rèn)"
             >
-              <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
-              <span className="font-mono-num font-bold text-[#e599f7]">
+              <Hammer className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#b197fc]" />
+              <span className="font-mono-num font-bold text-[#e599f7] whitespace-nowrap">
                 {state.darkSteel || 0} Thép · {state.armorFragments || 0} Giáp
               </span>
             </div>
           </div>
 
-          {/* Scrollable Armory & Feature Navigation Dock (Wheel + Left/Right Arrow Controls) */}
-          <div className="min-w-0 flex-1 flex items-center gap-1">
+          {/* Mobile 4-Tab Categorized Lobby Switcher (< md) */}
+          <div className="md:hidden w-full space-y-1.5">
+            <div className="grid grid-cols-4 gap-1 bg-[#0b1014]/90 p-1 rounded-lg border border-white/10">
+              {([
+                { id: 'gear', label: 'Trang Bị', icon: Swords, badge: 0 },
+                { id: 'shop', label: 'Quay & Shop', icon: Sparkles, badge: 0 },
+                { id: 'challenge', label: 'Thử Thách', icon: Trophy, badge: claimableQuests + claimableAchievementsCount },
+                { id: 'codex', label: 'Sổ Tay', icon: BookOpen, badge: 0 },
+              ] as const).map((tab) => {
+                const Icon = tab.icon;
+                const active = mobileLobbyTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      audioEngine.uiClick();
+                      setMobileLobbyTab(tab.id);
+                    }}
+                    className={`relative py-1.5 px-1 rounded-md text-[10px] font-black flex flex-col items-center justify-center gap-0.5 transition cursor-pointer ${
+                      active
+                        ? 'bg-[#ffd43b] text-[#111412] shadow-sm'
+                        : 'text-[#b5c7bc] hover:bg-white/5'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="leading-none truncate max-w-full">{tab.label}</span>
+                    {tab.badge > 0 && (
+                      <span className="absolute -top-1 -right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-[#ff4d6d] text-white text-[8px] font-mono-num font-black flex items-center justify-center shadow">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {mobileLobbyTab === 'gear' && (
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('hero'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#f59f00] text-[#111412] text-[10.5px] font-black flex items-center justify-center gap-1"
+                >
+                  <User className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Nhân Vật</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('gun'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#1b232a] border-[#ff922b]/50 text-[#ffe8cc] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Crosshair className="w-3.5 h-3.5 text-[#ffa94d] shrink-0" />
+                  <span className="truncate">Súng ({GUNS.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('car'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#152232] border-[#339af0]/50 text-[#d0ebff] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Car className="w-3.5 h-3.5 text-[#74c0fc] shrink-0" />
+                  <span className="truncate">Xe ({VEHICLES.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('shield'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#112824] border-[#20c997]/45 text-[#c3fae8] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Shield className="w-3.5 h-3.5 text-[#38d9a9] shrink-0" />
+                  <span className="truncate">Khiên ({SHIELDS.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('attachments'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#2a1a14] border-[#ff922b]/45 text-[#ffd8a8] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Wrench className="w-3.5 h-3.5 text-[#ffa94d] shrink-0" />
+                  <span className="truncate">Phụ Kiện</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('wings'); }}
+                  className="combat-btn min-h-[38px] px-2 py-1.5 bg-[#193047] border-[#74c0fc]/60 text-[#d0ebff] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Feather className="w-3.5 h-3.5 text-[#74c0fc] shrink-0" />
+                  <span className="truncate">Cánh (20)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setPetOpen(true); }}
+                  className="col-span-3 combat-btn min-h-[38px] px-2 py-1.5 bg-gradient-to-r from-[#0c3a4f] to-[#13546b] border-[#38bdf8]/70 text-[#e0f2fe] text-[11px] font-black flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#7dd3fc]" />
+                  <span>Pet Đồng Hành ({PETS.length}) &amp; Trang Bị Pet</span>
+                </button>
+              </div>
+            )}
+
+            {mobileLobbyTab === 'shop' && (
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setForgeOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-[#231838] border-[#9775fa]/50 text-[#e5dbff] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <Hammer className="w-3.5 h-3.5 text-[#b197fc]" />
+                  <span>Lò Rèn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setGachaOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-gradient-to-r from-[#ffd43b] via-[#fcc419] to-[#3bc9db] text-[#111412] text-[11px] font-black flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Gacha 3 Ô</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setMossyChestOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-[#152b1c] border-[#51cf66]/45 text-[#d3f9d8] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <PackageOpen className="w-3.5 h-3.5 text-[#69db7c]" />
+                  <span>Rương Rêu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setDarkShopOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-[#311222] border-[#f06595]/45 text-[#ffdeeb] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <Skull className="w-3.5 h-3.5 text-[#ff8787]" />
+                  <span>Shop Bóng Tối</span>
+                </button>
+              </div>
+            )}
+
+            {mobileLobbyTab === 'challenge' && (
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setDailyQuestsOpen(true); }}
+                  className={`combat-btn min-h-[40px] px-2 py-1.5 text-[10.5px] font-bold flex items-center justify-center gap-1 ${
+                    claimableQuests > 0
+                      ? 'bg-gradient-to-r from-[#ff922b] via-[#ffd43b] to-[#ff6b6b] text-[#111412]'
+                      : 'bg-[#261a11] border-[#ff922b]/60 text-[#ffe8cc]'
+                  }`}
+                >
+                  <ScrollText className={`w-3.5 h-3.5 shrink-0 ${claimableQuests > 0 ? 'text-[#111412]' : 'text-[#ffd43b]'}`} />
+                  <span className="truncate">Nhiệm Vụ{claimableQuests > 0 ? ` (${claimableQuests})` : ''}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setAchievementModalOpen(true); }}
+                  className={`combat-btn min-h-[40px] px-2 py-1.5 text-[10.5px] font-bold flex items-center justify-center gap-1 ${
+                    claimableAchievementsCount > 0
+                      ? 'bg-gradient-to-r from-[#ffd43b] via-[#ff922b] to-[#ff6b6b] text-[#111412]'
+                      : 'bg-[#1a2026] border-[#ffd43b]/50 text-[#ffd43b]'
+                  }`}
+                >
+                  <Trophy className={`w-3.5 h-3.5 shrink-0 ${claimableAchievementsCount > 0 ? 'text-[#111412]' : 'text-[#ffd43b]'}`} />
+                  <span className="truncate">Thành Tựu{claimableAchievementsCount > 0 ? ` (${claimableAchievementsCount})` : ''}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setLeaderboardOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2 py-1.5 bg-[#122638] border-[#22d3ee]/60 text-[#a5f3fc] text-[10.5px] font-bold flex items-center justify-center gap-1"
+                >
+                  <Trophy className="w-3.5 h-3.5 text-[#22d3ee] shrink-0" />
+                  <span className="truncate">Xếp Hạng</span>
+                </button>
+              </div>
+            )}
+
+            {mobileLobbyTab === 'codex' && (
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setBestiaryOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-gradient-to-r from-[#291b42] to-[#1d2b3a] border-[#ffd43b]/45 text-[#fff3bf] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
+                  <span>Bách Khoa</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setCodexFilter(curHero.id); setCodexOpen(true); }}
+                  className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-[#182520] border-white/20 text-[#dcebe2] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#8ce99a]" />
+                  <span>Sổ Kỹ Năng</span>
+                </button>
+                {onOpenIntroComic && (
+                  <button
+                    type="button"
+                    onClick={() => { audioEngine.uiClick(); onOpenIntroComic(); }}
+                    className="combat-btn min-h-[40px] px-2.5 py-1.5 bg-[#261c12] border-[#ffd43b]/45 text-[#fef3c7] text-[11px] font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-[#ffd43b]" />
+                    <span>Cốt Truyện</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { audioEngine.uiClick(); setShopMode('admin'); }}
+                  className={`combat-btn min-h-[40px] px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1.5 ${
+                    isAdminUnlocked
+                      ? 'bg-gradient-to-r from-[#ff4d6d] to-[#f59f00] text-white'
+                      : 'bg-[#2a121b] border-[#ff4d6d]/50 text-[#ffa8a8]'
+                  } ${onOpenIntroComic ? '' : 'col-span-2'}`}
+                >
+                  <Crown className="w-3.5 h-3.5 text-[#ffd43b]" />
+                  <span>{isAdminUnlocked ? 'ADMIN (MỞ)' : 'Admin'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Scrollable Armory & Feature Navigation Dock (Desktop md+) */}
+          <div className="hidden md:flex min-w-0 flex-1 items-center gap-1">
             <button
               type="button"
               onClick={() => {
@@ -936,7 +1160,7 @@ export const Lobby: React.FC<LobbyProps> = ({
       </header>
 
       {/* Main Command Stage */}
-      <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto p-4 sm:p-6 flex flex-col justify-between gap-6">
+      <main className="relative z-10 flex-1 w-full max-w-[1440px] mx-auto p-3 sm:p-6 flex flex-col justify-between gap-4 sm:gap-6">
         {cloudSyncError && (
           <div className="vip-glass-card border-[#ff6b6b]/60 bg-[#271016]/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 text-[#ffd8d8]">
@@ -1010,12 +1234,13 @@ export const Lobby: React.FC<LobbyProps> = ({
             <div className="combat-spike-divider" />
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-3">
             {HEROES.map((hero) => {
               const selected = state.selectedHeroId === hero.id;
               const unlocked = !!state.unlockedHeroes?.[hero.id];
               const hStars = state.heroStars?.[hero.id] || 0;
               const isHeroAbyss = hero.id === 'abyss_sovereign';
+              const isHeroEclipse = hero.id === 'eclipse_valkyrie';
 
               return (
                 <button
@@ -1028,9 +1253,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                     selected
                       ? isHeroAbyss
                         ? 'border-[#ff2a4b] ring-2 ring-[#ff2a4b]/70 bg-[#251019] -translate-y-1 shadow-[0_12px_28px_rgba(255,42,75,0.28)]'
+                        : isHeroEclipse
+                        ? 'border-[#c084fc] ring-2 ring-[#ffd43b]/75 bg-[#201633] -translate-y-1 shadow-[0_12px_28px_rgba(192,132,252,0.32)]'
                         : 'border-[#ffd43b] ring-2 ring-[#ffd43b]/70 bg-[#1a2624] -translate-y-1 shadow-[0_12px_28px_rgba(255,212,59,0.2)]'
                       : isHeroAbyss
                       ? 'bg-[#1a0f15]/90 hover:bg-[#23131b] border-[#ff2a4b]/35 hover:-translate-y-0.5'
+                      : isHeroEclipse
+                      ? 'bg-[#171126]/90 hover:bg-[#201736] border-[#c084fc]/40 hover:-translate-y-0.5'
                       : 'bg-[#131b1d]/90 hover:bg-[#192427] hover:-translate-y-0.5'
                   }`}
                 >
@@ -1039,9 +1268,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                       selected
                         ? isHeroAbyss
                           ? 'bg-[#ff2a4b] text-white'
+                          : isHeroEclipse
+                          ? 'bg-gradient-to-r from-[#ffd43b] to-[#c084fc] text-[#111412]'
                           : 'bg-[#ffd43b] text-[#111412]'
                         : isHeroAbyss
                         ? 'bg-[#33101a] text-[#ff8787]'
+                        : isHeroEclipse
+                        ? 'bg-[#2a1942] text-[#e599f7]'
                         : 'bg-white/[0.07] text-white'
                     }`}
                   >
@@ -1054,7 +1287,15 @@ export const Lobby: React.FC<LobbyProps> = ({
                   <div className="w-full h-24 rounded-lg bg-gradient-to-b from-[#2b3446] to-[#171d26] border border-white/10 flex items-center justify-center relative overflow-hidden">
                     <div
                       className="pointer-events-none absolute inset-x-4 bottom-2 h-4 rounded-full blur-md opacity-45"
-                      style={{ backgroundColor: isHeroAbyss ? '#ff2a4b' : selected ? '#ffd43b' : '#74c0fc' }}
+                      style={{
+                        backgroundColor: isHeroAbyss
+                          ? '#ff2a4b'
+                          : isHeroEclipse
+                          ? '#c084fc'
+                          : selected
+                          ? '#ffd43b'
+                          : '#74c0fc',
+                      }}
                     />
                     <HeroPreviewCanvas
                       heroId={hero.id}
@@ -1097,6 +1338,9 @@ export const Lobby: React.FC<LobbyProps> = ({
               );
             })}
           </div>
+
+          {/* Saved Hero Loadout Presets (Quick Swap up to 6 Named Builds) */}
+          <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="full" />
         </section>
 
         {/* 02. Selectable 5 Biomes & Terrain Mastery Stats */}
@@ -1277,42 +1521,48 @@ export const Lobby: React.FC<LobbyProps> = ({
                     <User className="w-3.5 h-3.5" />
                     <span>Trang Bị Cận Cảnh</span>
                   </button>
-                  <div className="font-mono-num text-xs sm:text-sm font-bold px-3 py-1.5 bg-[#090e10] border border-[#ffd43b]/35 rounded-lg text-[#ffd43b]">
-                    ★ {stars} / 5
+                  <div className="relative overflow-hidden hud-stat-pulse hud-accent-gold font-mono-num text-xs sm:text-sm font-bold px-3 py-1.5 bg-[#090e10] border border-[#ffd43b]/45 rounded-lg text-[#ffd43b]">
+                    <HudSparkles count={3} color="#ffe066" secondaryColor="#fff3bf" size="xs" speed="calm" seed={19} />
+                    <span className="relative z-10 hud-value-pulse">★ {stars} / 5</span>
                   </div>
                 </div>
               </div>
 
-              {/* 4-Column Stat Telemetry Grid */}
+              {/* 4-Column Stat Telemetry Grid with Smooth Pulsing Glow & Particle Motes */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="vip-stat-tile p-2.5 text-center">
-                  <div className="text-[11px] text-[#9cb09e]">Máu Tối Đa</div>
-                  <div className="font-mono-num text-lg font-bold text-[#ff8787] mt-0.5">{computed.maxHp}</div>
+                <div className="vip-stat-tile hud-stat-pulse hud-accent-coral p-2.5 text-center" style={{ '--hud-pulse-dur': '3.0s' } as React.CSSProperties}>
+                  <HudSparkles count={4} color="#ff8787" secondaryColor="#ffa8a8" size="xs" speed="calm" seed={1} />
+                  <div className="relative z-10 text-[11px] text-[#9cb09e]">Máu Tối Đa</div>
+                  <div className="relative z-10 font-mono-num text-lg font-bold text-[#ff8787] hud-value-pulse mt-0.5">{computed.maxHp}</div>
                 </div>
-                <div className="vip-stat-tile p-2.5 text-center">
-                  <div className="text-[11px] text-[#9cb09e]">Tốc Chạy</div>
-                  <div className="font-mono-num text-lg font-bold text-[#74c0fc] mt-0.5">{computed.speed}</div>
+                <div className="vip-stat-tile hud-stat-pulse hud-accent-sky p-2.5 text-center" style={{ '--hud-pulse-dur': '3.4s', animationDelay: '0.4s' } as React.CSSProperties}>
+                  <HudSparkles count={4} color="#74c0fc" secondaryColor="#a5d8ff" size="xs" speed="calm" seed={2} />
+                  <div className="relative z-10 text-[11px] text-[#9cb09e]">Tốc Chạy</div>
+                  <div className="relative z-10 font-mono-num text-lg font-bold text-[#74c0fc] hud-value-pulse mt-0.5">{computed.speed}</div>
                 </div>
-                <div className="vip-stat-tile p-2.5 text-center">
-                  <div className="text-[11px] text-[#9cb09e]">Sát Thương</div>
-                  <div className="font-mono-num text-lg font-bold text-[#ffd43b] mt-0.5">{computed.baseDmg}</div>
+                <div className="vip-stat-tile hud-stat-pulse hud-accent-gold p-2.5 text-center" style={{ '--hud-pulse-dur': '2.8s', animationDelay: '0.8s' } as React.CSSProperties}>
+                  <HudSparkles count={5} color="#ffd43b" secondaryColor="#ff922b" size="xs" speed="normal" seed={3} />
+                  <div className="relative z-10 text-[11px] text-[#9cb09e]">Sát Thương</div>
+                  <div className="relative z-10 font-mono-num text-lg font-bold text-[#ffd43b] hud-value-pulse mt-0.5">{computed.baseDmg}</div>
                 </div>
-                <div className="vip-stat-tile p-2.5 text-center">
-                  <div className="text-[11px] text-[#9cb09e]">Giáp Tổng</div>
-                  <div className="font-mono-num text-lg font-bold text-[#69db7c] mt-0.5">
+                <div className="vip-stat-tile hud-stat-pulse hud-accent-emerald p-2.5 text-center" style={{ '--hud-pulse-dur': '3.6s', animationDelay: '1.2s' } as React.CSSProperties}>
+                  <HudSparkles count={4} color="#69db7c" secondaryColor="#b2f2bb" size="xs" speed="calm" seed={4} />
+                  <div className="relative z-10 text-[11px] text-[#9cb09e]">Giáp Tổng</div>
+                  <div className="relative z-10 font-mono-num text-lg font-bold text-[#69db7c] hud-value-pulse mt-0.5">
                     {Math.round(computed.armorPct * 100)}%
                   </div>
                 </div>
               </div>
 
               {/* Hero Luck & VIP Drop Multiplier Banner */}
-              <div className="rounded-xl p-2.5 bg-gradient-to-r from-[#14231b] via-[#10242a] to-[#1c1224] border border-[#51cf66]/40 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-base">🍀</span>
+              <div className="relative overflow-hidden hud-stat-pulse hud-accent-emerald rounded-xl p-2.5 bg-gradient-to-r from-[#14231b] via-[#10242a] to-[#1c1224] border border-[#51cf66]/45 flex flex-wrap items-center justify-between gap-2">
+                <HudSparkles count={7} color="#69db7c" secondaryColor="#ffd43b" size="xs" speed="calm" seed={11} />
+                <div className="relative z-10 flex items-center gap-2">
+                  <span className="text-base hud-aura-breath">🍀</span>
                   <div>
                     <div className="text-[11px] font-bold text-[#8ce99a] flex items-center gap-1.5">
                       <span>VẬN MAY &amp; RƠI ĐỒ XỊN:</span>
-                      <span className="font-mono-num px-1.5 py-0.5 rounded bg-black/40 border border-white/10" style={{ color: computed.luck.color }}>
+                      <span className="font-mono-num px-1.5 py-0.5 rounded bg-black/40 border border-white/10 hud-value-pulse" style={{ color: computed.luck.color }}>
                         {computed.luck.tierName}
                       </span>
                     </div>
@@ -1321,10 +1571,10 @@ export const Lobby: React.FC<LobbyProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2.5 font-mono-num text-xs font-bold shrink-0">
-                  <span className="text-[#ffd43b]">Rơi Đồ x{computed.luck.dropLuckMult.toFixed(2)}</span>
-                  <span className="text-[#a5d8ff]">Buff Xịn x{computed.luck.buffRarityMult.toFixed(2)}</span>
-                  <span className="text-[#69db7c]">+{computed.luck.luckPercent}% May Mắn</span>
+                <div className="relative z-10 flex items-center gap-2.5 font-mono-num text-xs font-bold shrink-0">
+                  <span className="text-[#ffd43b] drop-shadow-[0_0_8px_rgba(255,212,59,0.45)]">Rơi Đồ x{computed.luck.dropLuckMult.toFixed(2)}</span>
+                  <span className="text-[#a5d8ff] drop-shadow-[0_0_8px_rgba(116,192,252,0.4)]">Buff Xịn x{computed.luck.buffRarityMult.toFixed(2)}</span>
+                  <span className="text-[#69db7c] drop-shadow-[0_0_8px_rgba(105,219,124,0.45)]">+{computed.luck.luckPercent}% May Mắn</span>
                 </div>
               </div>
 
@@ -1926,10 +2176,13 @@ export const Lobby: React.FC<LobbyProps> = ({
                 onStartGame();
               }}
               disabled={!isUnlocked}
-              className="pixel-btn play-cta w-full min-h-[56px] py-3.5 px-6 font-arcade font-bold text-2xl tracking-wider flex items-center justify-center gap-3 whitespace-nowrap"
+              className="pixel-btn play-cta hud-play-aura w-full min-h-[56px] py-3.5 px-6 font-arcade font-bold text-2xl tracking-wider flex items-center justify-center gap-3 whitespace-nowrap"
             >
-              <Play className="w-6 h-6 fill-[#141714]" />
-              <span>{isUnlocked ? 'VÀO TRẬN' : 'MỞ KHÓA TƯỚNG ĐỂ CHƠI'}</span>
+              {isUnlocked && (
+                <HudSparkles count={7} color="#fff3bf" secondaryColor="#ffd43b" size="sm" speed="normal" seed={27} />
+              )}
+              <Play className="relative z-10 w-6 h-6 fill-[#141714]" />
+              <span className="relative z-10">{isUnlocked ? 'VÀO TRẬN' : 'MỞ KHÓA TƯỚNG ĐỂ CHƠI'}</span>
             </button>
           </div>
         </section>

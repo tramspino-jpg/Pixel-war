@@ -5,7 +5,8 @@ export type HeroId =
   | 'wizard'
   | 'paladin'
   | 'celestial_god'
-  | 'abyss_sovereign';
+  | 'abyss_sovereign'
+  | 'eclipse_valkyrie';
 
 export type BiomeId = 'inferno' | 'ice' | 'ocean' | 'desert' | 'abyss_sanctum' | 'forest';
 
@@ -71,7 +72,8 @@ export interface BiomeTerrainFeature {
     | 'flame_zone'
     | 'boss_buff_heal'
     | 'boss_buff_speed'
-    | 'boss_buff_dmg';
+    | 'boss_buff_dmg'
+    | 'mystery_shrine';
   life: number;
   maxLife: number;
   tickTimer: number;
@@ -512,6 +514,25 @@ export interface SkillOffer {
   perk: RolledSkillPerk;
 }
 
+export type AwakenedWeaponId =
+  | 'solar_thunder_halberd'
+  | 'inferno_saw_tempest'
+  | 'void_chrono_scythe'
+  | 'plasma_rail_matrix'
+  | 'frost_phoenix_crown'
+  | 'eclipse_gravity_cannon';
+
+export interface AwakenedFusionConfig {
+  id: AwakenedWeaponId;
+  name: string;
+  tag: string;
+  color: string;
+  glowColor: string;
+  desc: string;
+  requiredSkills: [string, string];
+  cooldownSec: number;
+}
+
 export type SkinSkillEffectKind =
   | 'blaze_meteor_storm'
   | 'frost_glacial_nova'
@@ -696,6 +717,61 @@ export interface PersistentState {
   claimedTowerMilestones?: Record<string, boolean>;
   unlockedTitles?: Record<string, boolean>;
   equippedTitleId?: string;
+  loadoutPresets?: SavedLoadoutPreset[];
+}
+
+export interface SavedLoadoutPreset {
+  id: string;
+  name: string;
+  heroId: HeroId;
+  biomeId?: BiomeId;
+  loadout: HeroSavedLoadout;
+  updatedAt: number;
+}
+
+export interface ShrineChoiceOption {
+  id: string;
+  title: string;
+  tag: string;
+  color: string;
+  kind: 'pact' | 'blessing';
+  boonText: string;
+  curseText: string;
+  durationSec: number;
+  dmgPct?: number;
+  critPct?: number;
+  fireRatePct?: number;
+  speedPct?: number;
+  coinsPct?: number;
+  takenDmgPct?: number;
+  hpDrainPerSec?: number;
+  instantHealRatio?: number;
+  instantCoins?: number;
+  instantExp?: number;
+  clearCurses?: boolean;
+}
+
+export interface ActiveShrineMod {
+  id: string;
+  label: string;
+  color: string;
+  kind: 'boon' | 'curse';
+  remainingSec: number;
+  maxSec: number;
+  dmgPct: number;
+  critPct: number;
+  fireRatePct: number;
+  speedPct: number;
+  coinsPct: number;
+  takenDmgPct: number;
+  hpDrainPerSec: number;
+}
+
+export interface ShrineOfferState {
+  shrineId: number;
+  title: string;
+  subtitle: string;
+  options: ShrineChoiceOption[];
 }
 
 export interface WingConfig {
@@ -1204,6 +1280,18 @@ export interface RoadPickupEntity {
   armorId?: BossArmorId;
 }
 
+export type CasingStyle =
+  | 'brass'
+  | 'shotgun_red'
+  | 'rifle_gold'
+  | 'plasma_cell'
+  | 'cryo_vial'
+  | 'missile_tube'
+  | 'rail_slug'
+  | 'abyss_shard'
+  | 'laser_core'
+  | 'mag_box';
+
 export interface ParticleEntity {
   x: number;
   y: number;
@@ -1213,8 +1301,15 @@ export interface ParticleEntity {
   color: string;
   life: number;
   maxLife: number;
-  particleKind?: 'pixel' | 'spark' | 'smoke' | 'crit_shard' | 'trail' | 'flash' | 'ember';
+  particleKind?: 'pixel' | 'spark' | 'smoke' | 'crit_shard' | 'trail' | 'flash' | 'ember' | 'casing';
   drag?: number;
+  rot?: number;
+  vrot?: number;
+  gravity?: number;
+  groundY?: number;
+  bounces?: number;
+  casingStyle?: CasingStyle;
+  secondaryColor?: string;
 }
 
 export interface FloatingTextEntity {
@@ -1385,6 +1480,15 @@ export interface GameSession {
   bossSpawnCount: number;
   lastDemonKingWave?: number;
   attackTimer: number;
+  attackCycleMax?: number;
+  gunMagAmmo?: number;
+  gunMagMax?: number;
+  gunMagWeaponId?: string;
+  gunReloadTimer?: number;
+  gunReloadDuration?: number;
+  gunReloadColor?: string;
+  gunReloadFlashTimer?: number;
+  gunRecoilTimer?: number;
   lightningTimer: number;
   orbitAngle: number;
   defaultWeaponOrbitAngle: number;
@@ -1475,6 +1579,9 @@ export interface GameSession {
     vehicleAuxCd: number;
     riskSkillTick: number;
     skinSkillTick: number;
+    holyLance: number;
+    evCrescent: number;
+    evZenithNova: number;
   };
   player: PlayerRuntime;
   enemies: EnemyEntity[];
@@ -1542,12 +1649,57 @@ export interface GameSession {
   bossRushNextTimer?: number;
   bossRushVictory?: boolean;
   bossRushBanner?: { text: string; timer: number; maxTimer: number } | null;
+  valkyrieForm?: 'solar' | 'eclipse';
+  valkyrieEnergy?: number;
+  valkyrieTransformCd?: number;
+  valkyrieTransformMaxCd?: number;
+  valkyrieTransformTimer?: number;
+  awakenedWeapons?: AwakenedWeaponId[];
+  customAwakenedWeapons?: CustomAwakenedWeapon[];
+  fusedCoreIds?: string[];
+  awakenedTimers?: Record<string, number>;
+  awakenedBanner?: { id: string; name: string; desc: string; color: string; colorB?: string; timer: number; maxTimer: number } | null;
+  activeShrineMods?: ActiveShrineMod[];
+  shrineOffer?: ShrineOfferState | null;
+  shrineSpawnTimer?: number;
+  shrineClaimedCount?: number;
+}
+
+export type CustomAwakenedStyle =
+  | 'starburst_tempest'
+  | 'twin_orbital_beam'
+  | 'void_meteor_storm'
+  | 'hyper_nova_scythe';
+
+export interface CustomAwakenedWeapon {
+  id: string;
+  name: string;
+  tag: string;
+  desc: string;
+  coreAId: string;
+  coreBId: string;
+  coreAName: string;
+  coreBName: string;
+  color: string;
+  colorB: string;
+  style: CustomAwakenedStyle;
+  cooldownSec: number;
+}
+
+export interface FusionCoreCandidate {
+  id: string;
+  name: string;
+  kind: 'skill' | 'weapon';
+  level: number;
+  maxLevel: number;
+  color: string;
+  tag: string;
 }
 
 export interface RadarBlip {
   dx: number;
   dy: number;
-  kind: 'boss' | 'pickup' | 'god_chest' | 'enemy' | 'skull' | 'armor_loot' | 'diamond';
+  kind: 'boss' | 'pickup' | 'god_chest' | 'enemy' | 'skull' | 'armor_loot' | 'diamond' | 'shrine';
 }
 
 export interface HudSnapshot {
@@ -1595,6 +1747,11 @@ export interface HudSnapshot {
   gunSkillMaxCd: number;
   gunCharge: number;
   gunChargeMax: number;
+  gunMagAmmo?: number;
+  gunMagMax?: number;
+  gunReloadPct?: number;
+  gunReloading?: boolean;
+  gunChamberPct?: number;
   stamina: number;
   maxStamina: number;
   shieldActive: boolean;
@@ -1732,6 +1889,37 @@ export interface HudSnapshot {
   bossRushNextTimer?: number;
   bossRushVictory?: boolean;
   bossRushBanner?: { text: string; ratio: number } | null;
+  valkyrieForm?: 'solar' | 'eclipse';
+  valkyrieEnergy?: number;
+  valkyrieTransformCd?: number;
+  valkyrieTransformMaxCd?: number;
+  awakenedWeapons?: Array<{
+    id: string;
+    name: string;
+    tag: string;
+    color: string;
+    colorB?: string;
+    isCustom?: boolean;
+  }>;
+  fusionReadyCount?: number;
+  fusionCandidates?: FusionCoreCandidate[];
+  awakenedBanner?: {
+    id: string;
+    name: string;
+    desc: string;
+    color: string;
+    colorB?: string;
+    ratio: number;
+  } | null;
+  activeShrineMods?: Array<{
+    id: string;
+    label: string;
+    color: string;
+    kind: 'boon' | 'curse';
+    remainingSec: number;
+    ratio: number;
+  }>;
+  shrineOffer?: ShrineOfferState | null;
 }
 
 export interface DamageStatEntry {
@@ -1745,6 +1933,8 @@ export interface DamageStatEntry {
   color: string;
 }
 
+export type GraphicsQualityPreset = 'high' | 'balanced' | 'smooth';
+
 export interface GameViewSettings {
   cameraZoom: number;
   heroScale: number;
@@ -1755,6 +1945,8 @@ export interface GameViewSettings {
   screenShakeEnabled: boolean;
   showDamageNumbers: boolean;
   showBossTelegraphs: boolean;
+  graphicsQuality: GraphicsQualityPreset;
+  compactMobileHud: boolean;
 }
 
 export type SkullCommandMode = 'cursor' | 'guard' | 'hunt';

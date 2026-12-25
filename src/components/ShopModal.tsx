@@ -78,6 +78,7 @@ import {
 import { ActiveSessionAccountRef, getAdminPasscodeLockoutRemainingSec, verifyAdminPasscode } from '../utils/adminAccounts';
 import { audioEngine } from '../utils/audio';
 import { AdminPanel } from './AdminPanel';
+import { LoadoutPresetsBar } from './LoadoutPresetsBar';
 import { drawEquippedWingSprite } from '../utils/sprites';
 import {
   GunPreviewCanvas,
@@ -1159,6 +1160,10 @@ export const ShopModal: React.FC<ShopModalProps> = ({
               Ẩn
             </button>
           </div>
+        )}
+
+        {mode !== 'admin' && (
+          <LoadoutPresetsBar state={state} onUpdateState={onUpdateState} variant="compact" />
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 overflow-y-auto custom-scroll pr-1">
