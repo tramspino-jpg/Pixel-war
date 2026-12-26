@@ -1601,39 +1601,44 @@ export const GameView: React.FC<GameViewProps> = ({
                         </span>
                       </div>
 
-                      {/* Unique Glossy VIP HP Bar with Hero Signature Fill, Pulse Alert & Ember Particles */}
+                      {/* Unique Glossy VIP HP Bar with Two-Stage Smooth Low/Critical Pulsing Glow & Ember Particles */}
                       <div
                         className={`relative h-3.5 sm:h-5 bg-[#080a0e] border rounded overflow-hidden shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)] ${
-                            !hasImmortalShield && hpPct <= 35
-                              ? 'hud-critical-pulse border-[#ff4d4f]'
-                              : heroId === 'abyss_sovereign'
-                                ? 'border-[#ff1e3c] shadow-[0_0_12px_rgba(255,30,60,0.5)]'
-                                : heroId === 'eclipse_valkyrie'
-                                  ? 'border-[#c084fc] shadow-[0_0_12px_rgba(192,132,252,0.45)]'
-                                  : heroId === 'celestial_god'
-                                    ? 'border-[#38bdf8] shadow-[0_0_12px_rgba(56,189,248,0.4)]'
-                                    : heroId === 'paladin'
-                                      ? 'border-[#ffd43b] shadow-[0_0_10px_rgba(255,212,59,0.35)]'
-                                      : heroId === 'thief'
-                                        ? 'border-[#da77f2] shadow-[0_0_10px_rgba(218,119,242,0.3)]'
-                                        : heroId === 'ranger'
-                                          ? 'border-[#40c057] shadow-[0_0_10px_rgba(64,192,87,0.3)]'
-                                          : heroId === 'wizard'
-                                            ? 'border-[#9775fa] shadow-[0_0_10px_rgba(151,117,250,0.3)]'
-                                            : 'border-[#ced4da]'
+                            !hasImmortalShield && hpPct <= 20
+                              ? 'hud-critical-hp-glow border-[#ff2a4b]'
+                              : !hasImmortalShield && hpPct <= 35
+                                ? 'hud-low-hp-glow border-[#ff4d4f]'
+                                : heroId === 'abyss_sovereign'
+                                  ? 'border-[#ff1e3c] shadow-[0_0_12px_rgba(255,30,60,0.5)]'
+                                  : heroId === 'eclipse_valkyrie'
+                                    ? 'border-[#c084fc] shadow-[0_0_12px_rgba(192,132,252,0.45)]'
+                                    : heroId === 'celestial_god'
+                                      ? 'border-[#38bdf8] shadow-[0_0_12px_rgba(56,189,248,0.4)]'
+                                      : heroId === 'paladin'
+                                        ? 'border-[#ffd43b] shadow-[0_0_10px_rgba(255,212,59,0.35)]'
+                                        : heroId === 'thief'
+                                          ? 'border-[#da77f2] shadow-[0_0_10px_rgba(218,119,242,0.3)]'
+                                          : heroId === 'ranger'
+                                            ? 'border-[#40c057] shadow-[0_0_10px_rgba(64,192,87,0.3)]'
+                                            : heroId === 'wizard'
+                                              ? 'border-[#9775fa] shadow-[0_0_10px_rgba(151,117,250,0.3)]'
+                                              : 'border-[#ced4da]'
                         }`}
                       >
                         <div
-                          className={`relative h-full bg-gradient-to-r ${hpFillClass} transition-all duration-150 overflow-hidden`}
-                          style={{ width: `${hasImmortalShield ? 100 : hpPct}%` }}
+                          className={`relative h-full bg-gradient-to-r ${hpFillClass} ${!hasImmortalShield && hpPct <= 35 ? 'hud-fill-pulse-glow' : ''} transition-all duration-150 overflow-hidden`}
+                          style={{
+                            width: `${hasImmortalShield ? 100 : hpPct}%`,
+                            '--hud-fill-dur': !hasImmortalShield && hpPct <= 20 ? '0.78s' : '1.5s',
+                          } as React.CSSProperties}
                         >
                           <div className="vip-bar-sheen" />
-                          <div className="hud-bar-flow" style={{ '--hud-flow-dur': !hasImmortalShield && hpPct <= 35 ? '1.2s' : '2.9s' } as React.CSSProperties} />
+                          <div className="hud-bar-flow" style={{ '--hud-flow-dur': !hasImmortalShield && hpPct <= 20 ? '0.9s' : !hasImmortalShield && hpPct <= 35 ? '1.25s' : '2.9s' } as React.CSSProperties} />
                         </div>
                         {hasImmortalShield ? (
                           <HudSparkles count={5} color="#e9d5ff" secondaryColor="#c084fc" size="xs" speed="normal" seed={31} />
                         ) : hpPct <= 35 ? (
-                          <HudSparkles count={6} color="#ff6b6b" secondaryColor="#ffd43b" size="xs" speed="urgent" seed={32} />
+                          <HudSparkles count={hpPct <= 20 ? 8 : 6} color="#ff6b6b" secondaryColor="#ffd43b" size="xs" speed="urgent" seed={32} />
                         ) : null}
                         {/* 5-segment hero luxury notches */}
                         <div className="absolute inset-0 grid grid-cols-5 pointer-events-none">
@@ -1645,7 +1650,13 @@ export const GameView: React.FC<GameViewProps> = ({
                         </div>
                         <div className="absolute inset-0 px-1.5 sm:px-2 flex items-center justify-between font-mono-num text-[8px] sm:text-[11px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                           <span className="truncate">{hasImmortalShield ? 'BẤT TỬ' : `${hud.hp}/${hud.maxHp}`}</span>
-                          <span style={{ color: !hasImmortalShield && hpPct <= 35 ? '#ffc9c9' : heroTheme.accentColor }}>
+                          <span
+                            className={!hasImmortalShield && hpPct <= 35 ? 'hud-value-pulse' : ''}
+                            style={{
+                              color: !hasImmortalShield && hpPct <= 35 ? '#ffc9c9' : heroTheme.accentColor,
+                              '--hud-pulse-dur': !hasImmortalShield && hpPct <= 20 ? '0.8s' : '1.4s',
+                            } as React.CSSProperties}
+                          >
                             {hasImmortalShield ? '∞' : `${Math.ceil(hpPct)}%`}
                           </span>
                         </div>
@@ -1666,23 +1677,58 @@ export const GameView: React.FC<GameViewProps> = ({
                         </span>
                       </div>
 
-                      {/* Custom Stamina / Sinh Lực Bar */}
+                      {/* Custom Stamina / Sinh Lực Bar with Smooth Low/Critical Pulsing Glow */}
                       {(() => {
                         const staminaPct = Math.max(0, Math.min(100, ((hud.stamina ?? 120) / Math.max(1, hud.maxStamina ?? 120)) * 100));
+                        const isEnergyCritical = staminaPct <= 15;
+                        const isEnergyLow = staminaPct <= 30;
                         return (
-                          <div className="relative h-1.5 sm:h-2.5 bg-[#080a0e] border border-[#22d3ee]/60 rounded overflow-hidden shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)] mt-0.5 sm:mt-1">
+                          <div
+                            className={`relative h-1.5 sm:h-2.5 bg-[#080a0e] border rounded overflow-hidden shadow-[inset_0_1px_4px_rgba(0,0,0,0.85)] mt-0.5 sm:mt-1 ${
+                              isEnergyCritical
+                                ? 'hud-critical-energy-glow border-[#ff6b6b]'
+                                : isEnergyLow
+                                  ? 'hud-low-energy-glow border-[#ffd43b]/80'
+                                  : 'border-[#22d3ee]/60'
+                            }`}
+                          >
                             <div
-                              className={`relative h-full bg-gradient-to-r ${staminaPct <= 15 ? 'from-[#7f1d1d] via-[#dc2626] to-[#ff6b6b] animate-pulse' : 'from-[#0369a1] via-[#0284c7] to-[#22d3ee]'} transition-all duration-150 overflow-hidden`}
-                              style={{ width: `${staminaPct}%` }}
+                              className={`relative h-full bg-gradient-to-r ${
+                                isEnergyCritical
+                                  ? 'from-[#7f1d1d] via-[#dc2626] to-[#ff922b] hud-fill-pulse-glow'
+                                  : isEnergyLow
+                                    ? 'from-[#b45309] via-[#f59e0b] to-[#fde047] hud-fill-pulse-glow'
+                                    : 'from-[#0369a1] via-[#0284c7] to-[#22d3ee]'
+                              } transition-all duration-150 overflow-hidden`}
+                              style={{
+                                width: `${staminaPct}%`,
+                                '--hud-fill-dur': isEnergyCritical ? '0.82s' : '1.45s',
+                              } as React.CSSProperties}
                             >
                               <div className="vip-bar-sheen" />
+                              <div
+                                className="hud-bar-flow"
+                                style={{ '--hud-flow-dur': isEnergyCritical ? '0.95s' : isEnergyLow ? '1.35s' : '3.6s' } as React.CSSProperties}
+                              />
                             </div>
+                            {isEnergyLow && (
+                              <HudSparkles
+                                count={isEnergyCritical ? 5 : 3}
+                                color={isEnergyCritical ? '#ff6b6b' : '#ffd43b'}
+                                secondaryColor={isEnergyCritical ? '#ffa94d' : '#22d3ee'}
+                                size="xs"
+                                speed={isEnergyCritical ? 'urgent' : 'normal'}
+                                seed={39}
+                              />
+                            )}
                             <div className="absolute inset-0 px-1.5 flex items-center justify-between font-mono-num text-[8px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                               <span className="inline-flex items-center gap-0.5">
-                                <Zap className="w-2.5 h-2.5 text-[#22d3ee]" />
+                                <Zap className={`w-2.5 h-2.5 ${isEnergyCritical ? 'text-[#ffa8a8]' : isEnergyLow ? 'text-[#ffe066]' : 'text-[#22d3ee]'}`} />
                                 <span>SINH LỰC</span>
                               </span>
-                              <span>{Math.ceil(hud.stamina ?? 120)} / {hud.maxStamina ?? 120}</span>
+                              <span className={isEnergyLow ? 'hud-value-pulse' : ''} style={isEnergyLow ? ({ color: isEnergyCritical ? '#ffc9c9' : '#fff3bf', '--hud-pulse-dur': isEnergyCritical ? '0.82s' : '1.4s' } as React.CSSProperties) : undefined}>
+                                {Math.ceil(hud.stamina ?? 120)} / {hud.maxStamina ?? 120}
+                              </span>
                             </div>
                           </div>
                         );
@@ -1694,21 +1740,30 @@ export const GameView: React.FC<GameViewProps> = ({
                         const en = Math.max(0, Math.min(100, hud.valkyrieEnergy));
                         const cd = hud.valkyrieTransformCd || 0;
                         const canTransform = cd <= 0 && (isEclipse || en >= 20);
+                        const isValkLow = isEclipse && en <= 25;
                         return (
                           <div className="flex items-center gap-1.5 mt-1 pointer-events-auto">
                             <div
                               className={`relative flex-1 h-3 bg-[#090612] border rounded overflow-hidden ${
-                                isEclipse ? 'border-[#c084fc] shadow-[0_0_8px_rgba(192,132,252,0.45)]' : 'border-[#ffd43b]/70'
+                                isValkLow
+                                  ? 'hud-critical-energy-glow border-[#ff6b6b]'
+                                  : isEclipse
+                                    ? 'border-[#c084fc] shadow-[0_0_8px_rgba(192,132,252,0.45)]'
+                                    : 'border-[#ffd43b]/70'
                               }`}
                             >
                               <div
-                                className={`h-full transition-all duration-150 ${
+                                className={`relative h-full transition-all duration-150 overflow-hidden ${
                                   isEclipse
                                     ? 'bg-gradient-to-r from-[#6b21a8] via-[#c084fc] to-[#ff4d6d]'
                                     : 'bg-gradient-to-r from-[#d97706] via-[#f59e0b] to-[#fef08a]'
-                                }`}
-                                style={{ width: `${en}%` }}
-                              />
+                                } ${isValkLow ? 'hud-fill-pulse-glow' : ''}`}
+                                style={{ width: `${en}%`, '--hud-fill-dur': '0.9s' } as React.CSSProperties}
+                              >
+                                {isValkLow && (
+                                  <div className="hud-bar-flow" style={{ '--hud-flow-dur': '1.0s' } as React.CSSProperties} />
+                                )}
+                              </div>
                               <div className="absolute inset-0 px-1.5 flex items-center justify-between font-mono-num text-[8px] font-black text-white drop-shadow">
                                 <span>{isEclipse ? '🌑 NGUYỆT THỰC (+45% DMG)' : '☀️ THÁI DƯƠNG'}</span>
                                 <span>{en}%</span>
